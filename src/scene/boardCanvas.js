@@ -223,6 +223,25 @@ export class BoardCanvasRenderer {
     ctx.restore();
   }
 
+  /**
+   * Set a font at targetPx, shrinking only until `text` fits within
+   * maxWidth (round 3.1: Urdu Nastaliq is bigger now but must still fit
+   * its row/box — the title, the row names and the strips shrink to fit
+   * rather than overflowing or getting cut). Never grows above
+   * targetPx. Returns the size used. The board re-renders every second,
+   * so once the Nastaliq webfont has loaded the measurements are exact.
+   */
+  _fitFont(ctx, text, targetPx, maxWidth, family, weight = 700) {
+    let px = targetPx;
+    while (px > 12) {
+      ctx.font = `${weight} ${px}px ${family}`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+      px -= 2;
+    }
+    ctx.font = `${weight} ${px}px ${family}`;
+    return px;
+  }
+
   render(state) {
     const ctx = this.ctx;
     const W = this.width;
@@ -250,8 +269,11 @@ export class BoardCanvasRenderer {
     ctx.shadowBlur = 10;
     ctx.fillStyle = '#ffffff';
     if (ur) {
-      ctx.font = `700 46px ${NASTALIQ}`;
-      ctx.fillText('اوقاتِ نماز', W / 2, 304);
+      // Board title is the biggest Urdu on the board (62px vs 46px row
+      // names, round 3.1) — shrunk to fit the arch if it ever runs wide,
+      // and nudged 4px up so the taller Nastaliq clears the mosque name.
+      this._fitFont(ctx, 'اوقاتِ نماز', 62, 640, NASTALIQ);
+      ctx.fillText('اوقاتِ نماز', W / 2, 300);
     } else {
       ctx.font = '800 58px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
       ctx.fillText('PRAYER TIMES', W / 2, 304);
@@ -316,7 +338,7 @@ export class BoardCanvasRenderer {
         ctx.save();
         ctx.fillStyle = '#072025';
         ctx.font = ur
-          ? `700 13px ${NASTALIQ}`
+          ? `700 15px ${NASTALIQ}`
           : '800 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -332,7 +354,9 @@ export class BoardCanvasRenderer {
       ctx.fillStyle = ink;
       if (ur) {
         ctx.textAlign = 'right';
-        ctx.font = `700 34px ${NASTALIQ}`;
+        // Row names 34px -> 46px (round 3.1), shrunk to fit the name slot
+        // (right edge at boxLeft+boxWidth-34, icon starts near W/2+44).
+        this._fitFont(ctx, row.label, 46, 260, NASTALIQ);
         ctx.fillText(row.label, boxLeft + boxWidth - 34, y + 2);
       } else {
         ctx.textAlign = 'left';
@@ -358,7 +382,9 @@ export class BoardCanvasRenderer {
         ctx.textAlign = 'left';
         if (isCombined) {
           ctx.fillStyle = ink;
-          ctx.font = `700 24px ${NASTALIQ}`;
+          // Combined-time Urdu 24px -> 30px (round 3.1), fit to the time
+          // slot (left edge at boxLeft+32, icon starts near W/2-44).
+          this._fitFont(ctx, row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', 30, 230, NASTALIQ);
           ctx.fillText(row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', boxLeft + 32, y + 2);
         } else {
           ctx.fillStyle = ink;
@@ -398,9 +424,12 @@ export class BoardCanvasRenderer {
       : state.isTahajjudActive
         ? `✦ TAHAJJUD ACTIVE  •  Started ${state.tahajjudTime}`
         : `✦ Tahajjud ${state.tahajjudTime}  •  Fajr Dawn ${state.fajrAstroTime || state.times.fajr}`;
-    ctx.font = ur
-      ? `700 22px ${NASTALIQ}`
-      : '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    if (ur) {
+      // Tahajjud Urdu 22px -> 26px (round 3.1), fit to the pill width.
+      this._fitFont(ctx, tahText, 26, 600, NASTALIQ);
+    } else {
+      ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    }
     ctx.fillText(tahText, W / 2, tahY + 1);
 
     // Sunrise • Zenith • Sunset Strip
@@ -408,12 +437,10 @@ export class BoardCanvasRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ebd083';
     if (ur) {
-      ctx.font = `700 20px ${NASTALIQ}`;
-      ctx.fillText(
-        `طلوع آفتاب ${state.sunrise}  •  زوال ${state.zenith || '--:--'}  •  غروب آفتاب ${state.sunset}`,
-        W / 2,
-        sunY
-      );
+      // Sun strip Urdu 20px -> 24px (round 3.1), fit to the board width.
+      const sunText = `طلوع آفتاب ${state.sunrise}  •  زوال ${state.zenith || '--:--'}  •  غروب آفتاب ${state.sunset}`;
+      this._fitFont(ctx, sunText, 24, 820, NASTALIQ);
+      ctx.fillText(sunText, W / 2, sunY);
     } else {
       ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
       ctx.fillText(
@@ -428,7 +455,12 @@ export class BoardCanvasRenderer {
     const isSoon = state.minutesRemaining !== null && state.minutesRemaining <= 20;
     this._draw3DBox(ctx, 134, cdY - 28, W - 268, 56, 28, isSoon ? 'gold' : 'normal');
     ctx.fillStyle = isSoon ? '#ffffff' : '#fae39c';
-    ctx.font = '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+    // Urdu mode: Nastaliq first in the stack so the Urdu words in the
+    // countdown ("اگلی نماز: ظہر — …") render in Nastaliq at 29px instead
+    // of a small system fallback; Latin digits keep Inter.
+    ctx.font = ur
+      ? `800 29px ${NASTALIQ}, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif`
+      : '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
     ctx.fillText(state.countdownText || 'Next: Fajr — 00:00:00', W / 2, cdY + 1);
   }
 }

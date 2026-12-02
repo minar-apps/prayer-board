@@ -20,8 +20,8 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-C0sAFREy.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CulF2eYg.css">
+    <script type="module" crossorigin src="./assets/index-DoPJzG93.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C1vncMDl.css">
   </head>
   <body>
     <div id="app">
@@ -326,18 +326,10 @@
         </div>
       </div>
 
-      <!-- Flat view — third zoom stage: the board straight-on, filling the screen -->
-      <div id="flat-view" class="flat-view hidden" role="dialog" aria-label="Prayer board, flat view">
-        <div class="flat-view-bar">
-          <span id="flat-view-title" class="flat-view-title" data-i18n="drawer.title">Mosque Prayer Board</span>
-          <button id="btn-close-flat" class="close-btn" type="button" aria-label="Close flat view">✕</button>
-        </div>
-        <div id="flat-view-strip" class="flat-view-strip hidden"></div>
-        <div class="flat-view-body" id="flat-view-body">
-          <canvas id="flat-board-canvas"></canvas>
-        </div>
-        <div class="flat-view-hint" data-i18n="flat.hint">Tap anywhere to return to the room</div>
-      </div>
+      <!-- Close-up red strip: mirrors the 3D wall-bar text at the top of the
+           screen while the Close-up view is open (the wall bar itself is
+           cropped out at that zoom). Shown/hidden by main.js. -->
+      <div id="closeup-strip" class="closeup-strip hidden"></div>
     </div>
 
   </body>

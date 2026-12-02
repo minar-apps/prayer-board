@@ -100,8 +100,11 @@ export class MosqueScene {
     };
 
     // View modes: 'room' (default: whole mosque room, both arched windows
-    // visible, zoomed in just a little past a bare fit) and 'board'
-    // (zoomed in on the prayer board).
+    // visible, zoomed in just a little past a bare fit), 'board' (zoomed
+    // in on the prayer board) and 'closeup' (third zoom stage: the same
+    // 3D room, zoomed about the card as far as it can go while the whole
+    // board still fits cleanly inside the safe area — a bit of 3D, like
+    // in the environment, not straight-on flat).
     this.viewMode = 'room';
     // Notified whenever the view mode changes (HUD button label follows it).
     this.onViewModeChange = null;
@@ -119,7 +122,7 @@ export class MosqueScene {
     // Tap (not drag) on a prayer row on the board: set by main.js.
     this.onBoardTap = null;
     // Tap on the board in Board view that hits no prayer row: set by
-    // main.js — advances to the flat straight-on view (third zoom stage).
+    // main.js — advances to the close-up view (third zoom stage).
     this.onBoardTapMiss = null;
     this._tap = { x: 0, y: 0, time: 0, moved: false };
     // Prayer rows on the board canvas (same geometry as boardCanvas.render):
@@ -336,21 +339,27 @@ export class MosqueScene {
     this.stage.appendChild(this.hitLayer);
   }
 
-  /** Switch between 'room' (default) and 'board' (close-up). Animated in JS. */
+  /** Switch between 'room' (default), 'board' (close-up) and 'closeup'
+   * (third zoom stage: same 3D room, zoomed further in on the board).
+   * Animated in JS. */
   setViewMode(mode) {
-    if (mode !== 'board' && mode !== 'room') return;
+    if (mode !== 'board' && mode !== 'room' && mode !== 'closeup') return;
     if (mode === this.viewMode) {
       this._layoutStage();
       return;
     }
     this.viewMode = mode;
     if (mode === 'room') this.setFocusZoom(1);
+    this._syncBarDisplay();
     this._startViewTransition();
     this.onViewModeChange?.();
   }
 
   toggleViewMode() {
-    this.setViewMode(this.viewMode === 'room' ? 'board' : 'room');
+    // Cycle Room -> Board -> Close-up -> Room.
+    const next =
+      this.viewMode === 'room' ? 'board' : this.viewMode === 'board' ? 'closeup' : 'room';
+    this.setViewMode(next);
     return this.viewMode;
   }
 
@@ -368,7 +377,9 @@ export class MosqueScene {
    * Room view fits the whole 896x1200 photo, zoomed in just a little past
    * a bare fit (ROOM_ZOOM) so the room feels close while both arched
    * windows stay fully visible. Board view zooms closer (~1.26x) centered
-   * on the display board.
+   * on the display board. Close-up zooms as far as it can go while the
+   * whole board still fits cleanly inside the safe area — a bit of 3D,
+   * like in the environment, not straight-on flat.
    */
   _computeLayout(mode) {
     const vw = window.innerWidth;
@@ -386,7 +397,7 @@ export class MosqueScene {
       }
       marginL = -stageW / 2;
       marginT = -stageH / 2;
-    } else {
+    } else if (mode === 'board') {
       // Board view — GROW IN PLACE (round 3.1): the close-up zooms about
       // the card's own centre. The card centre stays where it is in Room
       // view; the stage is translated only the minimum needed to keep the
@@ -396,43 +407,73 @@ export class MosqueScene {
       // frame — and the 3D perspective look is kept (no straightening or
       // flattening; Musty did not pick between the two close-up options,
       // so the conservative one is used).
-      const q = this.quadNorm;
-      const { cx: qcx, cy: qcy } = this._quadCenter();
-      const qMinX = Math.min(q[0][0], q[3][0]);
-      const qMaxX = Math.max(q[1][0], q[2][0]);
-      const qMinY = Math.min(q[0][1], q[1][1]);
-      const qMaxY = Math.max(q[2][1], q[3][1]);
-      const qw = qMaxX - qMinX;
-      const qh = qMaxY - qMinY;
-      const boxW = vw * 0.8;
-      const boxH = vh * 0.62;
-      const stageWByW = boxW / qw;
-      const stageWByH = (boxH / qh) * imgAspect;
-      stageW = Math.min(stageWByW, stageWByH);
-      stageH = stageW / imgAspect;
-      // Room-view card centre (screen px): grow about this point.
-      const room = this._computeLayout('room');
-      const roomCx = vw / 2 + room.marginL + qcx * room.stageW;
-      const roomCy = vh / 2 + room.marginT + qcy * room.stageH;
-      // Card half-extents at board scale.
-      const hw = (qw / 2) * stageW;
-      const hh = (qh / 2) * stageH;
-      // Safe area: clear of the top bar and the bottom HUD, 20px sides.
-      const safe = { left: 20, right: vw - 20, top: 84, bottom: vh - 178 };
-      // Translate only the minimum to keep the card fully visible; if it
-      // cannot fit with a margin on an axis, centre it on that axis.
-      const fitCentre = (c, half, lo, hi) => {
-        if (c - half < lo) c = lo + half;
-        if (c + half > hi) c = hi - half;
-        if (c - half < lo || c + half > hi) c = (lo + hi) / 2;
-        return c;
-      };
-      const cx = fitCentre(roomCx, hw, safe.left, safe.right);
-      const cy = fitCentre(roomCy, hh, safe.top, safe.bottom);
-      marginL = cx - qcx * stageW - vw / 2;
-      marginT = cy - qcy * stageH - vh / 2;
+      return this._fitCardInBox(vw * 0.8, vh * 0.62);
+    } else {
+      // Close-up — third zoom stage (replaces the old flat 2D overlay):
+      // the same 3D room, zoomed about the card as far as it can go
+      // while the whole board still fits cleanly inside the safe area
+      // (clear of the top bar and the bottom HUD) with a sliver of room
+      // visible at the edges, so it still reads as the environment — a
+      // bit of 3D, not straight-on flat. The board keeps its wall angle
+      // and perspective; only the framing is closer. The red wall bar
+      // above the board is cropped out at this zoom, so its text is
+      // mirrored in a DOM strip at the top of the screen instead
+      // (main.js, updateCloseupStrip).
+      return this._fitCardInBox(vw - 40, vh - 270);
     }
     return { stageW, stageH, marginL, marginT };
+  }
+
+  /**
+   * Fit the board card inside a target box on screen, growing in place
+   * about the card's own centre. Shared by 'board' and 'closeup': the
+   * card centre stays where it is in Room view; the stage is translated
+   * only the minimum needed to keep the card fully visible inside the
+   * safe area (clear of the top bar and the bottom HUD). The card and
+   * the frame move together — the card never slides sideways relative
+   * to the frame — and the 3D perspective look is kept.
+   */
+  _fitCardInBox(boxW, boxH) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const imgAspect = 896 / 1200; // 0.7467
+    const q = this.quadNorm;
+    const { cx: qcx, cy: qcy } = this._quadCenter();
+    const qMinX = Math.min(q[0][0], q[3][0]);
+    const qMaxX = Math.max(q[1][0], q[2][0]);
+    const qMinY = Math.min(q[0][1], q[1][1]);
+    const qMaxY = Math.max(q[2][1], q[3][1]);
+    const qw = qMaxX - qMinX;
+    const qh = qMaxY - qMinY;
+    const stageWByW = boxW / qw;
+    const stageWByH = (boxH / qh) * imgAspect;
+    const stageW = Math.min(stageWByW, stageWByH);
+    const stageH = stageW / imgAspect;
+    // Room-view card centre (screen px): grow about this point.
+    const room = this._computeLayout('room');
+    const roomCx = vw / 2 + room.marginL + qcx * room.stageW;
+    const roomCy = vh / 2 + room.marginT + qcy * room.stageH;
+    // Card half-extents at this scale.
+    const hw = (qw / 2) * stageW;
+    const hh = (qh / 2) * stageH;
+    // Safe area: clear of the top bar and the bottom HUD, 20px sides.
+    const safe = { left: 20, right: vw - 20, top: 84, bottom: vh - 178 };
+    // Translate only the minimum to keep the card fully visible; if it
+    // cannot fit with a margin on an axis, centre it on that axis.
+    const fitCentre = (c, half, lo, hi) => {
+      if (c - half < lo) c = lo + half;
+      if (c + half > hi) c = hi - half;
+      if (c - half < lo || c + half > hi) c = (lo + hi) / 2;
+      return c;
+    };
+    const cx = fitCentre(roomCx, hw, safe.left, safe.right);
+    const cy = fitCentre(roomCy, hh, safe.top, safe.bottom);
+    return {
+      stageW,
+      stageH,
+      marginL: cx - qcx * stageW - vw / 2,
+      marginT: cy - qcy * stageH - vh / 2
+    };
   }
 
   /** Centre of the card quad (bounding-box centre) in normalized coords. */
@@ -666,19 +707,30 @@ export class MosqueScene {
    * main.js with the already-translated text (or null outside the three
    * windows); redraws only when the text or language actually changes.
    * The bar follows the Sky preview scrubber because `prohibited` in
-   * main.js already follows currentMinutesFloat.
+   * main.js already follows currentMinutesFloat. In Close-up the bar
+   * stays hidden — its lower half is still visible there, clipped by
+   * the top bar, colliding with the DOM strip that carries the same
+   * text (a double red bar) — the strip carries the message instead.
    */
   setProhibitedBar(text, ur) {
     if (text === this._barText && ur === this._barUr) return;
     this._barText = text;
     this._barUr = ur;
     if (!text) {
-      this.barWrap.style.display = 'none';
+      this._syncBarDisplay();
       return;
     }
     this._drawBarSource(text, ur);
-    this.barWrap.style.display = 'block';
+    this._syncBarDisplay();
     this._warpBar();
+  }
+
+  /** The wall bar shows in Room and Board views only — never in Close-up
+   * (see setProhibitedBar). Called whenever the text or the view mode
+   * changes. */
+  _syncBarDisplay() {
+    this.barWrap.style.display =
+      this._barText && this.viewMode !== 'closeup' ? 'block' : 'none';
   }
 
   /**
@@ -1098,12 +1150,12 @@ export class MosqueScene {
 
   /**
    * Tap handling. Room view: any tap on the board zooms in to the close-up
-   * (the board is too small there to pick a row). Board view: a tap on a
-   * prayer row opens that prayer's detail sheet; a tap on the board that
-   * hits no row advances to the flat straight-on view (third zoom stage);
-   * a tap anywhere OUTSIDE the board zooms back out to Room view. Drags
-   * never reach here (tap-vs-drag check in _bindEvents: within ~10px
-   * and <400ms).
+   * (the board is too small there to pick a row). Board and Close-up
+   * views: a tap on a prayer row opens that prayer's detail sheet; a tap
+   * on the board that hits no row advances one stage (Board -> Close-up,
+   * Close-up -> Room); a tap anywhere OUTSIDE the board zooms back out
+   * to Room view. Drags never reach here (tap-vs-drag check in
+   * _bindEvents: within ~10px and <400ms).
    */
   _handleTap(clientX, clientY) {
     const br = this.boardWrap.getBoundingClientRect();
@@ -1136,10 +1188,12 @@ export class MosqueScene {
         return;
       }
     }
-    // Board view, tap on the board but on no prayer row: advance to the
-    // flat view (main.js); a tap outside the board goes back to Room.
+    // Tap on the board but on no prayer row: Board view advances to the
+    // close-up (main.js); Close-up goes back to Room. A tap outside the
+    // board goes back to Room.
     if (inBoard) {
-      this.onBoardTapMiss?.();
+      if (this.viewMode === 'board') this.onBoardTapMiss?.();
+      else this.setViewMode('room');
       return;
     }
     this.setViewMode('room');

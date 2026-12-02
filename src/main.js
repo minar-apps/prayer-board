@@ -104,10 +104,9 @@ const I18N = {
     'hud.ghusl': "Today is Jumu'ah — it is Sunnah to take a shower (ghusl) before Jumu'ah",
     'hud.room': 'Room',
     'hud.board': 'Board',
-    'hud.flat': 'Flat',
+    'hud.closeup': 'Close-up',
     'hud.sky': 'Sky',
     'hud.settings': 'Settings',
-    'flat.hint': 'Tap anywhere to return to the room',
     'countdown.next': 'Next: {label} — {time}',
     'subtitle.effective': 'Effective',
     'subtitle.prescribed': 'Prescribed Times',
@@ -233,10 +232,9 @@ const I18N = {
     'hud.ghusl': 'آج جمعہ ہے — جمعہ کے لیے غسل کرنا سنت ہے',
     'hud.room': 'کمرہ',
     'hud.board': 'بورڈ',
-    'hud.flat': 'سیدھا',
+    'hud.closeup': 'قریب سے',
     'hud.sky': 'آسمان',
     'hud.settings': 'ترتیبات',
-    'flat.hint': 'کمرے میں واپس جانے کے لیے کہیں بھی تھپتھپائیں',
     'countdown.next': 'اگلی نماز: {label} — {time}',
     'subtitle.effective': 'نافذ',
     'subtitle.prescribed': 'مقررہ اوقات',
@@ -767,11 +765,14 @@ function tick() {
   }
   mosqueScene.setProhibitedBar(barText, appState.lang === 'ur');
   mosqueScene.refreshBoardTexture();
-  // Flat view (third zoom stage): keep its red strip in step with the
-  // same wall-bar text, and redraw the flat board so it always shows
-  // the current rows, times, icons, language and preview time.
-  updateFlatStrip(barText);
-  if (flatOpen) drawFlatBoard();
+  // Close-up view (third zoom stage): the 3D wall bar above the board
+  // is cropped out at that zoom, so mirror its text in the DOM red
+  // strip at the top of the screen whenever the close-up is open.
+  // updateCloseupStrip is cheap to call every tick: it only touches
+  // the DOM when the text, the view, or the alarm-banner stacking
+  // actually changes.
+  closeupBarText = barText;
+  updateCloseupStrip();
 
   // Update 3D Sky & Lighting
   mosqueScene.updateLighting(
@@ -922,15 +923,22 @@ const syncRoomBtn = () => {
   const isRoom = mosqueScene.isRoomView();
   elRoomBtn.classList.toggle('active', isRoom);
   elRoomBtn.setAttribute('aria-pressed', String(isRoom));
-  // The button always goes to the NEXT view: Room -> Board, Board -> Flat, Flat -> Room.
-  elRoomBtn.textContent = flatOpen
-    ? `🪟 ${t('hud.room')}`
-    : isRoom
-      ? `▣ ${t('hud.board')}`
-      : `▯ ${t('hud.flat')}`;
+  // The button always goes to the NEXT view: Room -> Board, Board ->
+  // Close-up, Close-up -> Room.
+  const mode = mosqueScene.viewMode;
+  elRoomBtn.textContent =
+    mode === 'closeup'
+      ? `🪟 ${t('hud.room')}`
+      : mode === 'board'
+        ? `🔍 ${t('hud.closeup')}`
+        : `▣ ${t('hud.board')}`;
 };
-// Keep the HUD button in step when the view changes from a tap on the scene.
-mosqueScene.onViewModeChange = () => syncRoomBtn();
+// Keep the HUD button (and the close-up red strip) in step when the view
+// changes from a tap on the scene.
+mosqueScene.onViewModeChange = () => {
+  syncRoomBtn();
+  updateCloseupStrip();
+};
 if (elRoomBtn) {
   elRoomBtn.addEventListener('click', () => {
     closeNamazSheet();
@@ -938,81 +946,54 @@ if (elRoomBtn) {
   });
 }
 
-// Flat view — third zoom stage: the board straight-on, filling the screen.
-// A plain 2D overlay drawing the board canvas flat (no CSS 3D/matrix3d,
-// so it renders identically on iOS). Tap the board in Board view to get
-// here; tap anywhere (or the toggle) to go back to Room.
-let flatOpen = false;
-let flatBarText = null;
-const elFlatView = document.getElementById('flat-view');
-const elFlatCanvas = document.getElementById('flat-board-canvas');
-const elFlatStrip = document.getElementById('flat-view-strip');
-const elFlatBody = document.getElementById('flat-view-body');
-function drawFlatBoard() {
-  const availW = Math.max(50, elFlatBody.clientWidth);
-  const availH = Math.max(50, elFlatBody.clientHeight);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const scale = Math.min((availW * dpr) / 896, (availH * dpr) / 1200);
-  const w = Math.max(2, Math.round(896 * scale));
-  const h = Math.max(2, Math.round(1200 * scale));
-  if (elFlatCanvas.width !== w || elFlatCanvas.height !== h) {
-    elFlatCanvas.width = w;
-    elFlatCanvas.height = h;
+// Close-up view — third zoom stage: the same 3D room, zoomed further in
+// on the board (a camera move inside the scene, not a flat overlay — the
+// flat 2D overlay was too flat; Musty wants a bit of 3D, like in the
+// environment). The 3D wall bar above the board is cropped out at this
+// zoom, so its text is mirrored in a DOM red strip at the top of the
+// screen while the close-up is open. The strip stacks below the Azan
+// alarm banner when that is showing (same 66px / 134px stacking the old
+// DOM prohibited banner used).
+let closeupBarText = null;
+let closeupStripText = null;
+let closeupStripTop = null;
+const elCloseupStrip = document.getElementById('closeup-strip');
+function updateCloseupStrip() {
+  const show = mosqueScene.viewMode === 'closeup' && !!closeupBarText;
+  // Rebuild the text only when it actually changes.
+  if (closeupBarText !== closeupStripText) {
+    closeupStripText = closeupBarText;
+    elCloseupStrip.textContent = '';
+    if (closeupBarText) {
+      String(closeupBarText)
+        .split('\n')
+        .forEach((line, i) => {
+          const span = document.createElement('span');
+          if (i > 0) span.className = 'closeup-strip-sub';
+          span.textContent = line;
+          elCloseupStrip.appendChild(span);
+        });
+    }
   }
-  const ctx = elFlatCanvas.getContext('2d');
-  ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(boardRenderer.canvas, 0, 0, w, h);
-}
-// Red strip at the top of the flat board, same text as the wall bar
-// (one line for the strict windows, two lines for the after-'Asr bar).
-// Only touches the DOM when the text actually changes.
-function updateFlatStrip(barText) {
-  if (barText === flatBarText) return;
-  flatBarText = barText;
-  if (!barText) {
-    elFlatStrip.classList.add('hidden');
-    return;
+  // Stack below the Azan alarm banner when it is showing.
+  const alarmVisible = elAlarmBanner && !elAlarmBanner.classList.contains('hidden');
+  const top = alarmVisible ? 134 : 66;
+  if (top !== closeupStripTop) {
+    closeupStripTop = top;
+    elCloseupStrip.style.top = `${top}px`;
   }
-  elFlatStrip.textContent = '';
-  String(barText)
-    .split('\n')
-    .forEach((line, i) => {
-      const span = document.createElement('span');
-      if (i > 0) span.className = 'flat-strip-sub';
-      span.textContent = line;
-      elFlatStrip.appendChild(span);
-    });
-  elFlatStrip.classList.remove('hidden');
-}
-function openFlatView() {
-  if (flatOpen) return;
-  flatOpen = true;
-  drawFlatBoard();
-  updateFlatStrip(flatBarText);
-  elFlatView.classList.remove('hidden');
-  syncRoomBtn();
-}
-function closeFlatView() {
-  if (!flatOpen) return;
-  flatOpen = false;
-  elFlatView.classList.add('hidden');
-  mosqueScene.setViewMode('room');
-  syncRoomBtn();
+  elCloseupStrip.classList.toggle('hidden', !show);
 }
 function cycleView() {
-  if (flatOpen) closeFlatView();
-  else if (mosqueScene.isRoomView()) mosqueScene.setViewMode('board');
-  else openFlatView();
+  const mode = mosqueScene.viewMode;
+  if (mode === 'room') mosqueScene.setViewMode('board');
+  else if (mode === 'board') mosqueScene.setViewMode('closeup');
+  else mosqueScene.setViewMode('room');
   syncRoomBtn();
+  updateCloseupStrip();
 }
-// Any tap on the flat view returns to Room; the scene stays in Board
-// view underneath while flat is open, and closeFlatView resets it.
-elFlatView.addEventListener('click', () => closeFlatView());
-window.addEventListener('resize', () => {
-  if (flatOpen) drawFlatBoard();
-});
-// Board view, tap on the board but on no prayer row: advance to Flat.
-mosqueScene.onBoardTapMiss = () => openFlatView();
+// Board view, tap on the board but on no prayer row: advance to Close-up.
+mosqueScene.onBoardTapMiss = () => mosqueScene.setViewMode('closeup');
 on('btn-open-settings', 'click', () => openDrawer('settings'));
 // Language switch (top bar + top of Settings): flips the whole board EN ↔ UR.
 const toggleLang = () => setLang(appState.lang === 'ur' ? 'en' : 'ur');
@@ -1754,7 +1735,10 @@ function openNamazSheet(key) {
   toggle.checked = !!appState.alarmEnabled[key];
 
   // Zoom into the board (board view + a little extra zoom) and show the sheet.
-  mosqueScene.setViewMode('board');
+  // From Room view, go to Board view; from Board or Close-up, stay where
+  // the user already is (dropping back to Board from Close-up would lose
+  // their place).
+  if (mosqueScene.isRoomView()) mosqueScene.setViewMode('board');
   syncRoomBtn();
   mosqueScene.setFocusZoom(1.18);
   elNamazSheet.classList.remove('hidden');

@@ -1313,34 +1313,16 @@ html[lang='ur'] .chip-btn {
   background: #fff;
 }
 
-/* Flat view — third zoom stage: the board straight-on, filling the screen.
-   A plain 2D overlay (no CSS 3D/matrix3d, so it renders identically on iOS). */
-.flat-view {
+/* Close-up red strip — mirrors the 3D wall-bar text at the top of the
+   screen while the Close-up view is open (the wall bar itself is cropped
+   out at that zoom). Positioned like the Azan alarm banner (top 66px,
+   or 134px when the alarm banner is showing); main.js sets style.top.
+   Same red as the wall bar, same two-line shape as the old flat strip. */
+.closeup-strip {
   position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  flex-direction: column;
-  background: rgba(4, 18, 16, 0.97);
-}
-.flat-view.hidden { display: none; }
-.flat-view-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 8px;
-}
-.flat-view-title {
-  flex: 1;
-  text-align: center;
-  color: var(--cream, #f6f3eb);
-  font-weight: 700;
-  font-size: 15px;
-}
-.flat-view-strip {
-  flex: none;
-  margin: 0 12px 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 520px);
   padding: 10px 14px;
   border-radius: 10px;
   background: #c62828;
@@ -1350,33 +1332,12 @@ html[lang='ur'] .chip-btn {
   font-size: 16px;
   line-height: 1.35;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  z-index: 30;
 }
-.flat-view-strip.hidden { display: none; }
-.flat-view-strip .flat-strip-sub {
+.closeup-strip.hidden { display: none; }
+.closeup-strip .closeup-strip-sub {
   display: block;
   font-weight: 600;
   font-size: 13px;
   opacity: 0.92;
-}
-.flat-view-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10px;
-  overflow: hidden;
-}
-#flat-board-canvas {
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 10px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
-}
-.flat-view-hint {
-  flex: none;
-  text-align: center;
-  color: var(--gold-dim);
-  font-size: 13px;
-  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
 }

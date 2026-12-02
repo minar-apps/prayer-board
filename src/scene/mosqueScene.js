@@ -631,12 +631,30 @@ export class MosqueScene {
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = 'rgba(0,0,0,0.4)';
     ctx.shadowBlur = 4;
-    if (ur) {
+    // Two-line text ("main\nsub", used by the after-'Asr bar): the main
+    // line is bigger, the condition line smaller. Single-line text
+    // (the strict windows) draws as before, centred.
+    const lines = String(text).split('\n');
+    if (lines.length > 1) {
+      const [mainLine, subLine] = lines;
+      if (ur) {
+        this._barFitFont(ctx, mainLine, 30, W - 64, '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif');
+        ctx.fillText(mainLine, W / 2, 33);
+        this._barFitFont(ctx, subLine, 19, W - 64, '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif');
+        ctx.fillText(subLine, W / 2, 71);
+      } else {
+        this._barFitFont(ctx, mainLine, 30, W - 64, '-apple-system, BlinkMacSystemFont, "Inter", sans-serif', 800);
+        ctx.fillText(mainLine, W / 2, 33);
+        this._barFitFont(ctx, subLine, 20, W - 64, '-apple-system, BlinkMacSystemFont, "Inter", sans-serif', 600);
+        ctx.fillText(subLine, W / 2, 70);
+      }
+    } else if (ur) {
       this._barFitFont(ctx, text, 34, W - 64, '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif');
+      ctx.fillText(text, W / 2, H / 2 + 1);
     } else {
       this._barFitFont(ctx, text, 34, W - 64, '-apple-system, BlinkMacSystemFont, "Inter", sans-serif', 800);
+      ctx.fillText(text, W / 2, H / 2 + 1);
     }
-    ctx.fillText(text, W / 2, H / 2 + 1);
     ctx.restore();
   }
 

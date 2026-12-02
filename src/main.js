@@ -129,6 +129,9 @@ const I18N = {
     'times.today': 'Today',
     'settings.language': 'Language',
     'settings.languageHelp': 'Switch the whole board between English and Urdu.',
+    'settings.guide': 'Guide — how to install & use',
+    'settings.guideOpen': 'Open guide',
+    'settings.guideHelp': 'Step-by-step pictures: install the board on iPhone or Android, and how to use it.',
     'mosques.title': 'Mosques — Location & Nearest',
     'mosques.location': 'Your Location / City',
     'mosques.searchPlaceholder': 'Search any city (e.g. Calgary, London, Chicago)...',
@@ -202,7 +205,9 @@ const I18N = {
     'prohibited.title': 'No prayers right now',
     'prohibited.sunrise': 'sunrise',
     'prohibited.zenith': 'zenith',
-    'prohibited.sunset': 'sunset'
+    'prohibited.sunset': 'sunset',
+    'prohibited.afterAsr': 'No prayers until sunset',
+    'prohibited.afterAsrCond': "If you have prayed 'Asr — 'Asr can still be prayed"
   },
   ur: {
     'prayer.fajr': 'فجر',
@@ -251,6 +256,9 @@ const I18N = {
     'times.today': 'آج',
     'settings.language': 'زبان',
     'settings.languageHelp': 'پورا بورڈ انگریزی اور اردو کے درمیان بدلیں۔',
+    'settings.guide': 'رہنما — انسٹال اور استعمال کا طریقہ',
+    'settings.guideOpen': 'رہنما کھولیں',
+    'settings.guideHelp': 'مرحلہ وار تصاویر: بورڈ کو آئی فون یا اینڈرائیڈ پر انسٹال کریں اور اسے استعمال کرنا سیکھیں۔',
     'mosques.title': 'مساجد — مقام اور قریبی مساجد',
     'mosques.location': 'آپ کا مقام / شہر',
     'mosques.searchPlaceholder': 'کوئی شہر تلاش کریں...',
@@ -324,7 +332,9 @@ const I18N = {
     'prohibited.title': 'ابھی نماز نہیں',
     'prohibited.sunrise': 'طلوع آفتاب',
     'prohibited.zenith': 'زوال',
-    'prohibited.sunset': 'غروب آفتاب'
+    'prohibited.sunset': 'غروب آفتاب',
+    'prohibited.afterAsr': 'غروبِ آفتاب تک کوئی نماز نہیں',
+    'prohibited.afterAsrCond': 'اگر آپ نے عصر پڑھ لی ہے تو — عصر ابھی پڑھی جا سکتی ہے'
   }
 };
 
@@ -490,8 +500,7 @@ function computeCurrentBoardData() {
   // sunrise); zenith is ONE minute only (zenith − 1 min → zenith); the
   // sun turning pale (~15 min before sunset) until sunset. The sunset
   // window ENDS at sunset, so Maghrib (listed after sunset) is never
-  // blocked. The after-Fajr / after-'Asr nafl-only periods are NOT
-  // included.
+  // blocked. The after-Fajr nafl-only period is NOT included.
   let prohibited = null;
   if (currentMinutesFloat >= sunriseMin && currentMinutesFloat < sunriseMin + 15) {
     prohibited = 'sunrise';
@@ -500,6 +509,21 @@ function computeCurrentBoardData() {
   } else if (currentMinutesFloat >= sunsetMin - 15 && currentMinutesFloat < sunsetMin) {
     prohibited = 'sunset';
   }
+
+  // After-'Asr wall bar (Musty, 2026-12-02): from the board's 'Asr time
+  // until sunset the wall bar above the board reads "No prayers until
+  // sunset" (Sahih Muslim 831). Time-based only — the app cannot know
+  // whether the user has actually prayed 'Asr. The strict sunset window
+  // (last 15 min before sunset) takes precedence over this bar, and
+  // nothing shows after sunset. 'Asr time is parsed from the board time
+  // ("Combined with Jumu'ah — 2:00 PM" on Fridays still yields 2:00 PM).
+  const asrMatch = String(finalTimes.asr).match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  const asrMin = parseTimeToMinutes(finalTimes.asr)
+    ?? (asrMatch ? parseTimeToMinutes(`${asrMatch[1]}:${asrMatch[2]} ${asrMatch[3]}`) : null)
+    ?? astro.minutes.asr;
+  const afterAsr = asrMin != null
+    && currentMinutesFloat >= asrMin
+    && currentMinutesFloat < sunsetMin;
 
   // Build ordered prayer list for countdown & alarms
   const prayersList = [
@@ -626,6 +650,7 @@ function computeCurrentBoardData() {
     zenithMin,
     sunsetMin,
     prohibited,
+    afterAsr,
     tahajjudMin,
     tahajjudStr,
     fajrAstroStr: astro.formatted.fajr,
@@ -723,15 +748,20 @@ function tick() {
     minutesRemaining: data.minutesRemaining,
     isFriday: data.isFriday
   });
-  // Prohibited-times bar on the WALL ABOVE the board (a plane in the
-  // 3D scene, not a flat DOM banner and not drawn on the board): the
-  // translated text, or null outside the three windows. It follows the
-  // Sky preview scrubber because `prohibited` already follows
+  // Wall bar above the board (a plane in the 3D scene, not a flat DOM
+  // banner and not drawn on the board). Priority: the three strict
+  // prohibited windows first ("No prayers right now — sunset" etc.),
+  // then the after-'Asr bar ("No prayers until sunset") from 'Asr time
+  // until sunset, else null. It follows the Sky preview scrubber
+  // because `prohibited` and `afterAsr` already follow
   // currentMinutesFloat.
-  mosqueScene.setProhibitedBar(
-    data.prohibited ? `${t('prohibited.title')} — ${t(`prohibited.${data.prohibited}`)}` : null,
-    appState.lang === 'ur'
-  );
+  let barText = null;
+  if (data.prohibited) {
+    barText = `${t('prohibited.title')} — ${t(`prohibited.${data.prohibited}`)}`;
+  } else if (data.afterAsr) {
+    barText = t('prohibited.afterAsr') + '\n' + t('prohibited.afterAsrCond');
+  }
+  mosqueScene.setProhibitedBar(barText, appState.lang === 'ur');
   mosqueScene.refreshBoardTexture();
 
   // Update 3D Sky & Lighting
@@ -899,6 +929,53 @@ on('btn-open-settings', 'click', () => openDrawer('settings'));
 const toggleLang = () => setLang(appState.lang === 'ur' ? 'en' : 'ur');
 on('btn-lang-toggle', 'click', toggleLang);
 on('btn-lang-toggle-settings', 'click', toggleLang);
+
+// Guide viewer — rendered guide pages, opened from Settings. The guide
+// itself stays English; only the Settings entry is translated.
+const GUIDE_PAGE_COUNT = 5;
+let guidePage = 1;
+let guideImages = null;
+const elGuideViewer = document.getElementById('guide-viewer');
+const elGuideImg = document.getElementById('guide-page-img');
+const elGuideLabel = document.getElementById('guide-page-label');
+const elGuidePrev = document.getElementById('btn-guide-prev');
+const elGuideNext = document.getElementById('btn-guide-next');
+function showGuidePage(n) {
+  guidePage = Math.min(Math.max(n, 1), GUIDE_PAGE_COUNT);
+  if (guideImages) elGuideImg.src = guideImages[guidePage - 1];
+  elGuideImg.alt = `Guide page ${guidePage} of ${GUIDE_PAGE_COUNT}`;
+  elGuideLabel.textContent = `${guidePage} of ${GUIDE_PAGE_COUNT}`;
+  elGuidePrev.disabled = guidePage === 1;
+  elGuideNext.disabled = guidePage === GUIDE_PAGE_COUNT;
+}
+async function openGuide() {
+  closeDrawer();
+  // The pages live in a lazily-imported module (src/data/guideImages.js)
+  // so the 1.1 MB of pictures only downloads when the guide is opened.
+  if (!guideImages) {
+    const mod = await import('./data/guideImages.js');
+    guideImages = mod.GUIDE_IMAGES;
+  }
+  showGuidePage(1);
+  elGuideViewer.classList.remove('hidden');
+}
+function closeGuide() {
+  elGuideViewer.classList.add('hidden');
+}
+on('btn-open-guide', 'click', openGuide);
+on('btn-close-guide', 'click', closeGuide);
+on('btn-guide-prev', 'click', () => showGuidePage(guidePage - 1));
+on('btn-guide-next', 'click', () => showGuidePage(guidePage + 1));
+// Swipe left/right to turn pages; tap the dark backdrop to close.
+let guideTouchX = null;
+elGuideViewer.addEventListener('touchstart', (e) => { guideTouchX = e.changedTouches[0].clientX; }, { passive: true });
+elGuideViewer.addEventListener('touchend', (e) => {
+  if (guideTouchX === null) return;
+  const dx = e.changedTouches[0].clientX - guideTouchX;
+  guideTouchX = null;
+  if (Math.abs(dx) > 50) showGuidePage(guidePage + (dx < 0 ? 1 : -1));
+}, { passive: true });
+elGuideViewer.addEventListener('click', (e) => { if (e.target === elGuideViewer) closeGuide(); });
 backdrop.addEventListener('click', closeDrawer);
 
 document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -1436,15 +1513,9 @@ const PRAYER_DETAILS = {
       ur: 'جو شخص دو ٹھنڈے وقتوں کی نمازوں کو پابندی سے ادا کر دے گا، وہ جنت میں جائے گا۔',
       ref: 'Sahih al-Bukhari 574'
     },
-    noteEn: 'No voluntary prayer after Asr until sunset.',
-    noteUr: 'عصر کے بعد غروبِ آفتاب تک کوئی نفلی نماز نہیں۔',
-    // Once 'Asr is prayed, no nafl prayers until sunset — Sahih Muslim 831
-    // ('Uqbah ibn 'Amir, three-times hadith: "after the 'Asr prayer till
-    // the sun sets"). Nafl only — fard and qada are still allowed.
-    // Urdu is a DRAFT for Musty to check (as with the other Urdu lines).
-    afterNoteEn: "Once you have prayed 'Asr, no nafl prayers until sunset.",
-    afterNoteUr: 'عصر کی نماز پڑھنے کے بعد غروبِ آفتاب تک کوئی نفل نماز نہیں',
-    afterNoteRef: 'Sahih Muslim 831'
+    // No note on the 'Asr sheet (Musty, 2026-12-02): the after-'Asr
+    // "No prayers until sunset" message lives on the wall bar above the
+    // board instead, from 'Asr time until sunset.
   },
   maghrib: {
     label: 'Maghrib',
@@ -1580,23 +1651,15 @@ function openNamazSheet(key) {
   fazilaQuoteEl.textContent = ur ? d.fazila.ur : d.fazila.en;
   fazilaQuoteEl.dir = ur ? 'rtl' : 'ltr';
   document.getElementById('namaz-fazila-ref').textContent = d.fazila.ref;
+  // The note line is per-prayer; entries without one (currently 'Asr —
+  // its message lives on the wall bar) hide the line entirely.
   const noteEl = document.getElementById('namaz-note');
-  noteEl.textContent = ur ? d.noteUr : d.noteEn;
-  noteEl.dir = ur ? 'rtl' : 'ltr';
-  // 'Asr only: once 'Asr is prayed, no nafl prayers until sunset
-  // (Sahih Muslim 831). Only the 'Asr entry carries afterNoteEn, so this
-  // second line never appears on any other prayer sheet.
-  const afterNoteEl = document.getElementById('namaz-after-note');
-  const afterNoteRefEl = document.getElementById('namaz-after-note-ref');
-  if (d.afterNoteEn) {
-    afterNoteEl.textContent = ur ? d.afterNoteUr : d.afterNoteEn;
-    afterNoteEl.dir = ur ? 'rtl' : 'ltr';
-    afterNoteEl.classList.remove('hidden');
-    afterNoteRefEl.textContent = d.afterNoteRef || '';
-    afterNoteRefEl.classList.remove('hidden');
+  if (d.noteEn || d.noteUr) {
+    noteEl.textContent = ur ? d.noteUr : d.noteEn;
+    noteEl.dir = ur ? 'rtl' : 'ltr';
+    noteEl.classList.remove('hidden');
   } else {
-    afterNoteEl.classList.add('hidden');
-    afterNoteRefEl.classList.add('hidden');
+    noteEl.classList.add('hidden');
   }
   const toggle = document.getElementById('namaz-azan-toggle');
   toggle.checked = !!appState.alarmEnabled[key];

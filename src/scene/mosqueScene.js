@@ -2,8 +2,18 @@
  * Photorealistic 3D Parallax Mosque Environment
  * Uses 4 pixel-aligned photorealistic architectural renders (Night, Sunrise, Daylight, Sunset)
  * generated directly from IMG_4785.jpg, smoothly crossfading with real time of day,
- * with exact CSS matrix3d projective homography pinning the live ornate Baitul Ghaffār
- * display board seamlessly inside the 3D bronze wall frame + subtle 3D breathing camera motion.
+ * with the live ornate Baitul Ghaffār display board pre-warped in 2D canvas
+ * (horizontal-strip blits through the exact projective homography) so it sits
+ * seamlessly inside the 3D bronze wall frame + subtle 3D breathing camera motion.
+ *
+ * iOS WebKit note: the board used to be pinned with a CSS matrix3d homography.
+ * WebKit's compositor renders a matrix3d as its affine part only — the
+ * perspective divide is dropped — so on iPhones the card sheared into a
+ * black triangle + cream triangle while desktop Chromium rendered the full
+ * projective matrix correctly. The board now carries NO CSS 3D transform at
+ * all (its pixels are warped in 2D canvas, which is engine-independent);
+ * only the transparent hit layer still uses matrix3d, and that is fine
+ * because only its layout geometry matters for hit-testing.
  */
 
 function clamp(v, min, max) {
@@ -16,10 +26,16 @@ function smoothstep(edge0, edge1, x) {
 }
 
 /**
- * Solve 8x8 linear system to compute exact 2D projective homography -> CSS matrix3d()
- * mapping rectangle (0,0)-(w,h) to arbitrary screen quad (x0,y0)..(x3,y3).
+ * Solve the 8x8 linear system for the exact 2D projective homography
+ * mapping rectangle (0,0)-(w,h) to arbitrary quad (x0,y0)..(x3,y3).
+ * Returns the coefficients {h11,h12,h13,h21,h22,h23,h31,h32} of
+ *   x' = (h11*x + h12*y + h13) / (h31*x + h32*y + 1)
+ *   y' = (h21*x + h22*y + h23) / (h31*x + h32*y + 1)
+ * (h31/h32 are the perspective terms: the part iOS WebKit's compositor
+ * drops when a matrix3d is rasterized, which is why the visible board
+ * no longer uses a CSS transform at all — see _warpBoard.)
  */
-function computeMatrix3d(w, h, dst) {
+function solveHomography(w, h, dst) {
   const src = [
     [0, 0],
     [w, 0],
@@ -56,7 +72,12 @@ function computeMatrix3d(w, h, dst) {
     }
   }
   const [h11, h12, h13, h21, h22, h23, h31, h32] = b;
-  // Column-major 4x4 CSS matrix3d
+  return { h11, h12, h13, h21, h22, h23, h31, h32 };
+}
+
+/** The same homography as a CSS matrix3d() string (column-major 4x4). */
+function computeMatrix3d(w, h, dst) {
+  const { h11, h12, h13, h21, h22, h23, h31, h32 } = solveHomography(w, h, dst);
   return `matrix3d(${h11},${h21},0,${h31},${h12},${h22},0,${h32},0,0,1,0,${h13},${h23},0,1)`;
 }
 
@@ -201,21 +222,41 @@ export class MosqueScene {
       this.layers[key] = img;
     }
 
-    // Perspective-mapped live ornate display board canvas inside the bronze frame
+    // Live ornate display board, pre-warped in 2D canvas (see
+    // _refreshBoardTransform / _warpBoard): the source board canvas
+    // (boardCanvas, 896x1200, kept OFFSCREEN — it is never appended to
+    // the DOM) is blitted into this display canvas in horizontal strips
+    // through the exact projective homography, so the card lands on the
+    // bronze frame with NO CSS 3D transform on the board itself. iOS
+    // WebKit's compositor drops the perspective terms of a matrix3d
+    // homography and renders only its affine part, which sheared the
+    // card into a black/cream triangle pair on iPhones while desktop
+    // Chromium rendered the full projective matrix correctly.
+    // The wrapper is a plain, untransformed div positioned on the quad's
+    // bounding box (position/size set by _refreshBoardTransform).
     this.boardWrap = document.createElement('div');
     this.boardWrap.style.position = 'absolute';
-    this.boardWrap.style.left = '0';
-    this.boardWrap.style.top = '0';
-    this.boardWrap.style.width = `${this.boardCanvas.width}px`;
-    this.boardWrap.style.height = `${this.boardCanvas.height}px`;
-    this.boardWrap.style.transformOrigin = '0 0';
     this.boardWrap.style.pointerEvents = 'none';
     this.boardWrap.style.overflow = 'hidden';
 
-    this.boardCanvas.style.width = '100%';
-    this.boardCanvas.style.height = '100%';
-    this.boardCanvas.style.display = 'block';
-    this.boardWrap.appendChild(this.boardCanvas);
+    this.displayCanvas = document.createElement('canvas');
+    this.displayCanvas.style.width = '100%';
+    this.displayCanvas.style.height = '100%';
+    this.displayCanvas.style.display = 'block';
+    this.boardWrap.appendChild(this.displayCanvas);
+    this.displayCtx = this.displayCanvas.getContext('2d');
+    // Current warp geometry (homography + quad bbox), set by
+    // _refreshBoardTransform; null until the first layout.
+    this._warpH = null;
+    this._warpBox = null;
+    this._warpKey = null;
+    // Prohibited-times bar on the WALL ABOVE the board: its own source
+    // canvas (896x96), display wrapper/canvas, warp homography + bbox,
+    // and the currently shown translated text (null = hidden).
+    this._barText = null;
+    this._barUr = false;
+    this._barH = null;
+    this._barBox = null;
 
     // Subtle glass sheen overlay on the screen so it blends into the photorealistic room lighting
     this.glare = document.createElement('div');
@@ -228,10 +269,41 @@ export class MosqueScene {
 
     this.stage.appendChild(this.boardWrap);
 
-    // Transparent hit layer over the board, using the SAME matrix3d
-    // homography as boardWrap, with 5 invisible rows at the same canvas
-    // row positions as boardCanvas.render. Taps on a row open that prayer;
-    // drags still pan the camera (see _bindEvents tap-vs-drag check).
+    // Prohibited-times bar on the wall directly above the board: a
+    // separate plane in the stage (NOT on the board canvas, NOT a DOM
+    // banner). Its source is a small red canvas (896x96, text drawn in
+    // 2D), pre-warped through the board's own homography extended
+    // upward, so it sits on the wall at the board's angle and follows
+    // the board when the per-photo quad moves. Plain untransformed
+    // wrapper on the bar quad's bbox — no CSS matrix3d (iOS WebKit
+    // drops the perspective divide).
+    this.barCanvas = document.createElement('canvas');
+    this.barCanvas.width = 896;
+    this.barCanvas.height = 96;
+    this.barCtx = this.barCanvas.getContext('2d');
+
+    this.barWrap = document.createElement('div');
+    this.barWrap.style.position = 'absolute';
+    this.barWrap.style.pointerEvents = 'none';
+    this.barWrap.style.overflow = 'hidden';
+    this.barWrap.style.display = 'none';
+
+    this.barDisplay = document.createElement('canvas');
+    this.barDisplay.style.width = '100%';
+    this.barDisplay.style.height = '100%';
+    this.barDisplay.style.display = 'block';
+    this.barWrap.appendChild(this.barDisplay);
+    this.barDisplayCtx = this.barDisplay.getContext('2d');
+    this.stage.appendChild(this.barWrap);
+
+    // Transparent hit layer over the board, using the SAME projective
+    // homography (as a matrix3d) that the visible board is pre-warped
+    // through, with 5 invisible rows at the same canvas row positions
+    // as boardCanvas.render. It is invisible, so WebKit's dropped
+    // perspective terms do not matter here — only its layout geometry
+    // (which WebKit computes from the full matrix correctly) is used
+    // for hit-testing. Taps on a row open that prayer; drags still pan
+    // the camera (see _bindEvents tap-vs-drag check).
     this.hitLayer = document.createElement('div');
     this.hitLayer.style.position = 'absolute';
     this.hitLayer.style.left = '0';
@@ -403,33 +475,390 @@ export class MosqueScene {
     this._applyLayout(this._computeLayout(this.viewMode));
   }
 
-  /** Recompute the board homography from the current stage size + quad. */
-  _computeBoardMatrix() {
+  /**
+   * Re-pin the board (and its hit layer) inside the frame.
+   *
+   * The visible board is a plain, untransformed canvas positioned on the
+   * quad's bounding box; its pixels are pre-warped through the exact
+   * projective homography in _warpBoard() (horizontal-strip blits in 2D
+   * canvas). The board itself carries NO CSS 3D transform: iOS WebKit's
+   * compositor renders a matrix3d homography as its affine part only
+   * (the perspective divide is dropped), which sheared the card into a
+   * black triangle + cream triangle on iPhones while desktop Chromium
+   * rendered the full projective matrix. 2D canvas strip-warping is
+   * engine-independent, so the card now lands identically on both.
+   *
+   * The transparent hit layer keeps the matrix3d homography: it is
+   * invisible (only its layout geometry matters for hit-testing, and
+   * WebKit computes that from the full matrix correctly), so taps still
+   * land on the right prayer row. NEVER put a CSS transition on the hit
+   * layer's transform: the matrix must follow the stage size exactly,
+   * every frame. Round 2 wrote `transition = 'transform none'` here —
+   * but that is INVALID CSS, so the browser silently ignored it and the
+   * board kept the stale 'transform 0.25s linear' from the last photo
+   * crossfade. During a board↔room zoom the matrix then lagged 0.25s
+   * behind the stage size and the card visibly slid off the frame
+   * mid-zoom before catching up — the slide Musty saw. Always 'none',
+   * plain. The quad blending in updateLighting already animates
+   * smoothly, so the card glides with the frame with no CSS transition
+   * at all.
+   *
+   * The warp is only re-run when its inputs change (quad, stage size):
+   * the per-frame breathing rotation does not change them, so idle
+   * frames cost nothing. Content changes (the 1s tick redraw) re-warp
+   * via refreshBoardTexture().
+   */
+  _refreshBoardTransform() {
     const dst = this.quadNorm.map(([nx, ny]) => [nx * this.stageW, ny * this.stageH]);
-    return computeMatrix3d(this.boardCanvas.width, this.boardCanvas.height, dst);
+    // Quad bounding box (stage-local coords).
+    const xs = dst.map((p) => p[0]);
+    const ys = dst.map((p) => p[1]);
+    const bx = Math.min(...xs);
+    const by = Math.min(...ys);
+    const bw = Math.max(...xs) - bx;
+    const bh = Math.max(...ys) - by;
+    // Position the (untransformed) display wrapper on the bbox.
+    this.boardWrap.style.left = `${bx.toFixed(2)}px`;
+    this.boardWrap.style.top = `${by.toFixed(2)}px`;
+    this.boardWrap.style.width = `${bw.toFixed(2)}px`;
+    this.boardWrap.style.height = `${bh.toFixed(2)}px`;
+    // Clip the glass sheen to the quad itself (not the bbox rectangle).
+    const pct = dst.map(
+      ([x, y]) => `${(((x - bx) / bw) * 100).toFixed(2)}% ${(((y - by) / bh) * 100).toFixed(2)}%`
+    );
+    this.glare.style.clipPath = `polygon(${pct.join(', ')})`;
+    // Hit layer: same homography as the warp (layout geometry is correct
+    // in WebKit; only rasterization of the projective terms was broken).
+    if (this.hitLayer) {
+      this.hitLayer.style.transition = 'none';
+      this.hitLayer.style.transform = computeMatrix3d(
+        this.boardCanvas.width,
+        this.boardCanvas.height,
+        dst
+      );
+    }
+    // Re-warp only when the warp inputs actually changed.
+    const key = `${this.stageW.toFixed(2)}|${this.stageH.toFixed(2)}|${dst
+      .flat()
+      .map((v) => v.toFixed(2))
+      .join(',')}`;
+    if (key !== this._warpKey) {
+      this._warpKey = key;
+      this._warpH = solveHomography(this.boardCanvas.width, this.boardCanvas.height, dst);
+      this._warpBox = { bx, by, bw, bh };
+      // Bar quad: the board's homography extended upward past the
+      // board's top edge — the bar source (896x96) sits 12 source px
+      // above the board (source y -108..-12), sharing the board's wall
+      // plane and perspective. It is anchored to the board's position,
+      // not a fixed wall spot, so it stays glued above the board when
+      // the per-photo quad moves (day/night) or the stage zooms.
+      const projBar = (x, y) => {
+        const Hh = this._warpH;
+        const w = Hh.h31 * x + Hh.h32 * y + 1;
+        return [(Hh.h11 * x + Hh.h12 * y + Hh.h13) / w, (Hh.h21 * x + Hh.h22 * y + Hh.h23) / w];
+      };
+      const barDst = [projBar(0, -108), projBar(896, -108), projBar(896, -12), projBar(0, -12)];
+      const barXs = barDst.map((p) => p[0]);
+      const barYs = barDst.map((p) => p[1]);
+      const bbx = Math.min(...barXs);
+      const bby = Math.min(...barYs);
+      const bbw = Math.max(...barXs) - bbx;
+      const bbh = Math.max(...barYs) - bby;
+      this.barWrap.style.left = `${bbx.toFixed(2)}px`;
+      this.barWrap.style.top = `${bby.toFixed(2)}px`;
+      this.barWrap.style.width = `${bbw.toFixed(2)}px`;
+      this.barWrap.style.height = `${bbh.toFixed(2)}px`;
+      this._barH = solveHomography(896, 96, barDst);
+      // NOTE: _barH maps bar-source coords to STAGE coords (like the
+      // board's _warpH), and _warpBar subtracts the bbox exactly like
+      // _warpBoard does. Do NOT pre-shift barDst here: an earlier
+      // version built _barH from bbox-relative points, so _warpBar
+      // subtracted the bbox a second time and the bar warped to
+      // negative coordinates — a blank canvas.
+      this._barBox = { bx: bbx, by: bby, bw: bbw, bh: bbh };
+      this._warpBoard();
+      this._warpBar();
+    }
+  }
+
+  /** Rounded-rect path on ctx (the scene has no access to the board renderer's helper). */
+  _barRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /** Same fit-to-width font helper as the board renderer (shrink only, never grow). */
+  _barFitFont(ctx, text, targetPx, maxWidth, family, weight = 700) {
+    let px = targetPx;
+    while (px > 12) {
+      ctx.font = `${weight} ${px}px ${family}`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+      px -= 2;
+    }
+    ctx.font = `${weight} ${px}px ${family}`;
+    return px;
+  }
+
+  /** Draw the red prohibited-times bar into its source canvas (896x96). */
+  _drawBarSource(text, ur) {
+    const ctx = this.barCtx;
+    const W = 896;
+    const H = 96;
+    ctx.clearRect(0, 0, W, H);
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#a41616');
+    grad.addColorStop(0.5, '#8c1010');
+    grad.addColorStop(1, '#6e0b0b');
+    this._barRoundedRect(ctx, 0, 0, W, H, 18);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    this._barRoundedRect(ctx, 0, 0, W, H, 18);
+    ctx.strokeStyle = 'rgba(255, 120, 120, 0.85)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.4)';
+    ctx.shadowBlur = 4;
+    if (ur) {
+      this._barFitFont(ctx, text, 34, W - 64, '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif');
+    } else {
+      this._barFitFont(ctx, text, 34, W - 64, '-apple-system, BlinkMacSystemFont, "Inter", sans-serif', 800);
+    }
+    ctx.fillText(text, W / 2, H / 2 + 1);
+    ctx.restore();
   }
 
   /**
-   * Re-pin the board (and its hit layer) inside the frame.
-   * NEVER put a CSS transition on the board transform: the matrix must
-   * follow the stage size exactly, every frame. Round 2 wrote
-   * `transition = 'transform none'` here — but that is INVALID CSS, so
-   * the browser silently ignored it and the board kept the stale
-   * 'transform 0.25s linear' from the last photo crossfade. During a
-   * board↔room zoom the matrix then lagged 0.25s behind the stage size
-   * and the card visibly slid off the frame mid-zoom before catching up
-   * — the slide Musty saw. Always 'none', plain. The quad blending in
-   * updateLighting already animates smoothly, so the card glides with
-   * the frame with no CSS transition at all.
+   * Show/hide the wall bar above the board. Called every tick from
+   * main.js with the already-translated text (or null outside the three
+   * windows); redraws only when the text or language actually changes.
+   * The bar follows the Sky preview scrubber because `prohibited` in
+   * main.js already follows currentMinutesFloat.
    */
-  _refreshBoardTransform() {
-    const m = this._computeBoardMatrix();
-    this.boardWrap.style.transition = 'none';
-    this.boardWrap.style.transform = m;
-    if (this.hitLayer) {
-      this.hitLayer.style.transition = 'none';
-      this.hitLayer.style.transform = m;
+  setProhibitedBar(text, ur) {
+    if (text === this._barText && ur === this._barUr) return;
+    this._barText = text;
+    this._barUr = ur;
+    if (!text) {
+      this.barWrap.style.display = 'none';
+      return;
     }
+    this._drawBarSource(text, ur);
+    this.barWrap.style.display = 'block';
+    this._warpBar();
+  }
+
+  /**
+   * Pre-warp the bar source canvas into its display canvas through the
+   * bar homography — the same strip/triangle 2D-canvas warp as the
+   * board (exact affine per triangle, continuous across shared edges),
+   * just shorter (12 strips for a 96px-tall source). Only 2D canvas
+   * affine drawImage is used, so the result is identical in every
+   * engine, including iOS WebKit.
+   */
+  _warpBar() {
+    const H = this._barH;
+    const box = this._barBox;
+    if (!this._barText || !H || !box || !box.bw || !box.bh) return;
+    const { bx, by, bw, bh } = box;
+    const src = this.barCanvas;
+    const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+    const targetW = Math.min(Math.round(bw * scale), 1600);
+    const targetH = Math.round((targetW / bw) * bh);
+    const curW = this.barDisplay.width;
+    const curH = this.barDisplay.height;
+    if (
+      !curW ||
+      !curH ||
+      Math.abs(targetW - curW) / curW > 0.04 ||
+      Math.abs(targetH - curH) / curH > 0.04
+    ) {
+      this.barDisplay.width = targetW;
+      this.barDisplay.height = targetH;
+    }
+    const DW = this.barDisplay.width;
+    const DH = this.barDisplay.height;
+    const s = DW / bw;
+    const ctx = this.barDisplayCtx;
+    const SW = src.width;
+    const SH = src.height;
+    const STRIPS = 12;
+    const sh = SH / STRIPS;
+    const proj = (x, y) => {
+      const w = H.h31 * x + H.h32 * y + 1;
+      return [(H.h11 * x + H.h12 * y + H.h13) / w, (H.h21 * x + H.h22 * y + H.h23) / w];
+    };
+    const drawTri = (s0, s1, s2, d0, d1, d2) => {
+      const [sx0, sy0p] = s0;
+      const [sx1, sy1p] = s1;
+      const [sx2, sy2p] = s2;
+      const [dx0, dy0] = d0;
+      const [dx1, dy1] = d1;
+      const [dx2, dy2] = d2;
+      const det = (sx1 - sx0) * (sy2p - sy0p) - (sx2 - sx0) * (sy1p - sy0p);
+      if (Math.abs(det) < 1e-9) return;
+      const a = ((dx1 - dx0) * (sy2p - sy0p) - (dx2 - dx0) * (sy1p - sy0p)) / det;
+      const c = ((dx2 - dx0) * (sx1 - sx0) - (dx1 - dx0) * (sx2 - sx0)) / det;
+      const e = dx0 - a * sx0 - c * sy0p;
+      const b = ((dy1 - dy0) * (sy2p - sy0p) - (dy2 - dy0) * (sy1p - sy0p)) / det;
+      const d = ((dy2 - dy0) * (sx1 - sx0) - (dy1 - dy0) * (sx2 - sx0)) / det;
+      const f = dy0 - b * sx0 - d * sy0p;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.beginPath();
+      ctx.moveTo(dx0, dy0);
+      ctx.lineTo(dx1, dy1);
+      ctx.lineTo(dx2, dy2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.setTransform(a, b, c, d, e, f);
+      ctx.drawImage(src, 0, sy0p, SW, sh, 0, sy0p, SW, sh);
+      ctx.restore();
+    };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, DW, DH);
+    for (let i = 0; i < STRIPS; i++) {
+      const sy0 = i * sh;
+      const sy1 = sy0 + sh;
+      const TL = proj(0, sy0);
+      const TR = proj(SW, sy0);
+      const BR = proj(SW, sy1);
+      const BL = proj(0, sy1);
+      const toD = (p) => [(p[0] - bx) * s, (p[1] - by) * s];
+      const [dTL, dTR, dBR, dBL] = [TL, TR, BR, BL].map(toD);
+      drawTri([0, sy0], [SW, sy0], [SW, sy1], dTL, dTR, dBR);
+      drawTri([0, sy0], [SW, sy1], [0, sy1], dTL, dBR, dBL);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /**
+   * Pre-warp the offscreen source board (896x1200) into the visible
+   * display canvas through the current projective homography. The board
+   * is cut into 60 horizontal strips, each split along a diagonal into
+   * two triangles; every triangle is drawn with the exact affine
+   * through its three corners, clipped to its destination triangle.
+   * Adjacent triangles share an edge, so the mapping is continuous
+   * across every boundary — no gaps, no seams (a single affine per
+   * strip left a ~1px wedge gap at its fourth corner, which read as a
+   * faint horizontal line across smooth areas like the Fajr row).
+   * Only 2D canvas affine drawImage is used, so the result is
+   * identical in every engine. The display canvas backing store is
+   * sized for sharpness (2x–3x the CSS bbox) and is only resized when
+   * it drifts >4% from the target, so a zoom animation does not thrash
+   * allocations.
+   */
+  _warpBoard() {
+    const H = this._warpH;
+    const box = this._warpBox;
+    if (!H || !box || !box.bw || !box.bh) return;
+    const { bx, by, bw, bh } = box;
+    const src = this.boardCanvas;
+    // Backing scale (CSS px -> display px), clamped to [2, 3]: it must
+    // stay high enough that the warp never materially DOWNSCALES the
+    // 896x1200 source — a canvas 2D drawImage has no mipmaps, so a
+    // downscaled warp aliases the fine gold lattice into visible
+    // horizontal moiré lines (the GPU matrix3d version never showed
+    // them, because mipmapped texture filtering smooths the lattice).
+    // 2x is the floor (sharp on DPR-1 desktops, where the quad is big
+    // in CSS px so the warp is an upscale anyway); 3x is the cap (the
+    // iPhone's DPR, where board view then samples the source ~1:1).
+    const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+    const targetW = Math.min(Math.round(bw * scale), 1600);
+    const targetH = Math.round((targetW / bw) * bh);
+    const curW = this.displayCanvas.width;
+    const curH = this.displayCanvas.height;
+    if (
+      !curW ||
+      !curH ||
+      Math.abs(targetW - curW) / curW > 0.04 ||
+      Math.abs(targetH - curH) / curH > 0.04
+    ) {
+      this.displayCanvas.width = targetW;
+      this.displayCanvas.height = targetH;
+    }
+    const DW = this.displayCanvas.width;
+    const DH = this.displayCanvas.height;
+    // Display px per stage px (the backing preserves the bbox aspect,
+    // so one scale covers both axes).
+    const s = DW / bw;
+    const ctx = this.displayCtx;
+    const SW = src.width;
+    const SH = src.height;
+    const STRIPS = 60;
+    const sh = SH / STRIPS;
+    const proj = (x, y) => {
+      const w = H.h31 * x + H.h32 * y + 1;
+      return [(H.h11 * x + H.h12 * y + H.h13) / w, (H.h21 * x + H.h22 * y + H.h23) / w];
+    };
+    // Draw one source triangle (s0,s1,s2) into its destination triangle
+    // (d0,d1,d2, display px) with the exact affine through those three
+    // corners, clipped to the destination triangle. Adjacent triangles
+    // share an edge (two corners), and an affine maps a straight line
+    // to the straight line through its endpoints' images — so the
+    // mapping is CONTINUOUS across every shared edge: no gaps, no
+    // overlaps, no seams. (A single affine per strip cannot do this:
+    // its fourth corner misses the true homography corner by ~1px, so
+    // neighbouring strips leave a wedge-shaped gap that reads as a
+    // faint horizontal line across smooth areas like the Fajr row.)
+    const drawTri = (s0, s1, s2, d0, d1, d2) => {
+      const [sx0, sy0p] = s0;
+      const [sx1, sy1p] = s1;
+      const [sx2, sy2p] = s2;
+      const [dx0, dy0] = d0;
+      const [dx1, dy1] = d1;
+      const [dx2, dy2] = d2;
+      const det = (sx1 - sx0) * (sy2p - sy0p) - (sx2 - sx0) * (sy1p - sy0p);
+      if (Math.abs(det) < 1e-9) return;
+      const a = ((dx1 - dx0) * (sy2p - sy0p) - (dx2 - dx0) * (sy1p - sy0p)) / det;
+      const c = ((dx2 - dx0) * (sx1 - sx0) - (dx1 - dx0) * (sx2 - sx0)) / det;
+      const e = dx0 - a * sx0 - c * sy0p;
+      const b = ((dy1 - dy0) * (sy2p - sy0p) - (dy2 - dy0) * (sy1p - sy0p)) / det;
+      const d = ((dy2 - dy0) * (sx1 - sx0) - (dy1 - dy0) * (sx2 - sx0)) / det;
+      const f = dy0 - b * sx0 - d * sy0p;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.beginPath();
+      ctx.moveTo(dx0, dy0);
+      ctx.lineTo(dx1, dy1);
+      ctx.lineTo(dx2, dy2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.setTransform(a, b, c, d, e, f);
+      // Draw the whole source strip rect (its top is s0's y, sy0p);
+      // the clip restricts it to this triangle.
+      ctx.drawImage(src, 0, sy0p, SW, sh, 0, sy0p, SW, sh);
+      ctx.restore();
+    };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, DW, DH);
+    for (let i = 0; i < STRIPS; i++) {
+      const sy0 = i * sh;
+      const sy1 = sy0 + sh;
+      // Destination quad corners (display px) for this strip.
+      const TL = proj(0, sy0);
+      const TR = proj(SW, sy0);
+      const BR = proj(SW, sy1);
+      const BL = proj(0, sy1);
+      const toD = (p) => [(p[0] - bx) * s, (p[1] - by) * s];
+      const [dTL, dTR, dBR, dBL] = [TL, TR, BR, BL].map(toD);
+      // Split the strip along the TL-BR diagonal into two triangles.
+      drawTri([0, sy0], [SW, sy0], [SW, sy1], dTL, dTR, dBR);
+      drawTri([0, sy0], [SW, sy1], [0, sy1], dTL, dBR, dBL);
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   /**
@@ -577,10 +1006,18 @@ export class MosqueScene {
     // Adjust screen brightness slightly at night so it glows warmly without blinding
     const brightness = 0.92 + wDay * 0.08 + wSunset * 0.04;
     this.boardWrap.style.filter = `brightness(${brightness.toFixed(2)})`;
+    // The wall bar shares the room lighting so it does not glow flat at night.
+    this.barWrap.style.filter = `brightness(${brightness.toFixed(2)})`;
   }
 
   refreshBoardTexture() {
-    // Canvas is rendered directly in the DOM, no GPU upload needed!
+    // The board is a pre-warped 2D canvas: after the source canvas is
+    // redrawn (the 1s tick in main.js), re-blit it through the current
+    // homography into the display canvas. Geometry is unchanged, so
+    // only the strip warp runs — no layout work. The wall bar above
+    // the board re-warps with it (same geometry, tiny cost).
+    if (this._warpH) this._warpBoard();
+    this._warpBar();
   }
 
   resetCamera() {
@@ -650,12 +1087,26 @@ export class MosqueScene {
       return;
     }
     if (this.onBoardTap && this.hitRows) {
+      // Hit rows overlap after the projective warp (the top rows are
+      // compressed, so a row's rect can cover the next row's centre) —
+      // first-match would open the wrong prayer: tapping Zuhr's centre
+      // opened Fajr. Among all rows containing the tap, open the one
+      // whose centre is nearest the tap point.
+      let best = null;
+      let bestDist = Infinity;
       for (const { key, el } of this.hitRows) {
         const r = el.getBoundingClientRect();
         if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
-          this.onBoardTap(key);
-          return;
+          const dist = Math.abs(clientY - (r.top + r.height / 2));
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = key;
+          }
         }
+      }
+      if (best) {
+        this.onBoardTap(best);
+        return;
       }
     }
     if (!inBoard) this.setViewMode('room');

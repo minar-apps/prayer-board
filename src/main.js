@@ -89,6 +89,7 @@ const I18N = {
     'prayer.maghrib': 'Maghrib',
     'prayer.ishaa': "'Ishaa'",
     'prayer.tahajjud': 'Tahajjud',
+    'prayer.jumuah': "Jumu'ah",
     'sky.Night': 'Night',
     'sky.Tahajjud': 'Tahajjud',
     'sky.Dawn': 'Dawn',
@@ -100,6 +101,7 @@ const I18N = {
     'hud.now': 'Now: {label} ({time})',
     'hud.tahajjud': '✦ Tahajjud {time} • Zenith {zenith}',
     'hud.tahajjudActive': '✦ Tahajjud ACTIVE ({time}) • Zenith {zenith}',
+    'hud.ghusl': "Today is Jumu'ah — it is Sunnah to take a shower (ghusl) before Jumu'ah",
     'hud.room': 'Room',
     'hud.board': 'Board',
     'hud.sky': 'Sky',
@@ -194,7 +196,13 @@ const I18N = {
     'sheet.now': 'Now',
     'sheet.combinedNote': ' — currently Combined with Zuhr on this board',
     'sheet.combinedNoteMaghrib': ' — currently Combined with Maghrib on this board',
-    'override.combined': 'Combined'
+    'sheet.combinedNoteJumuah': " — currently Combined with Jumu'ah on this board",
+    'override.combined': 'Combined',
+    'location.directions': 'Get directions to {name} in Maps',
+    'prohibited.title': 'No prayers right now',
+    'prohibited.sunrise': 'sunrise',
+    'prohibited.zenith': 'zenith',
+    'prohibited.sunset': 'sunset'
   },
   ur: {
     'prayer.fajr': 'فجر',
@@ -203,6 +211,7 @@ const I18N = {
     'prayer.maghrib': 'مغرب',
     'prayer.ishaa': 'عشاء',
     'prayer.tahajjud': 'تہجد',
+    'prayer.jumuah': 'جمعہ',
     'sky.Night': 'رات',
     'sky.Tahajjud': 'تہجد',
     'sky.Dawn': 'فجر کا وقت',
@@ -214,6 +223,7 @@ const I18N = {
     'hud.now': 'ابھی: {label} ({time})',
     'hud.tahajjud': '✦ تہجد {time} • زوال {zenith}',
     'hud.tahajjudActive': '✦ تہجد جاری ہے ({time}) • زوال {zenith}',
+    'hud.ghusl': 'آج جمعہ ہے — جمعہ کے لیے غسل کرنا سنت ہے',
     'hud.room': 'کمرہ',
     'hud.board': 'بورڈ',
     'hud.sky': 'آسمان',
@@ -308,7 +318,13 @@ const I18N = {
     'sheet.now': 'ابھی',
     'sheet.combinedNote': ' — اس بورڈ پر فی الحال ظہر کے ساتھ ملی ہوئی ہے',
     'sheet.combinedNoteMaghrib': ' — اس بورڈ پر فی الحال مغرب کے ساتھ ملی ہوئی ہے',
-    'override.combined': 'مشترکہ'
+    'sheet.combinedNoteJumuah': ' — اس بورڈ پر فی الحال جمعہ کے ساتھ ملی ہوئی ہے',
+    'override.combined': 'مشترکہ',
+    'location.directions': 'نقشے میں {name} کا راستہ دیکھیں',
+    'prohibited.title': 'ابھی نماز نہیں',
+    'prohibited.sunrise': 'طلوع آفتاب',
+    'prohibited.zenith': 'زوال',
+    'prohibited.sunset': 'غروب آفتاب'
   }
 };
 
@@ -322,7 +338,14 @@ function t(key, vars) {
   return s;
 }
 
-const prayerLabel = (key) => t(`prayer.${key}`);
+// Jumu'ah (Friday) — on Fridays (activeDate.getDay() === 5) Zuhr becomes
+// Jumu'ah everywhere, at 1:30 PM by default (overrides.jumuah). The flag
+// is set by computeCurrentBoardData, which always runs before any label
+// is rendered.
+const JUMUAH_DEFAULT_MIN = 13 * 60 + 30; // 1:30 PM
+let fridayActive = false;
+const prayerLabel = (key) =>
+  key === 'zuhr' && fridayActive ? t('prayer.jumuah') : t(`prayer.${key}`);
 
 /** Apply the current language to all static text (elements with data-i18n). */
 function applyStaticI18n() {
@@ -420,11 +443,20 @@ function computeCurrentBoardData() {
           ishaa: astro.formatted.ishaa
         };
 
-  // Apply any user custom overrides
+  // Friday: Zuhr becomes Jumu'ah at 1:30 PM by default (overrides.jumuah
+  // persists until "Reset to Official" clears it). Non-Friday Zuhr is
+  // unchanged. A combined 'Asr reads "Combined with Jumu'ah" on Fridays.
+  const isFriday = activeDate.getDay() === 5;
+  fridayActive = isFriday;
+  const jumuahTime = appState.overrides.jumuah || formatMinutes12h(JUMUAH_DEFAULT_MIN);
+  const asrBase = appState.overrides.asr || baseTimes.asr;
   const finalTimes = {
     fajr: appState.overrides.fajr || baseTimes.fajr,
-    zuhr: appState.overrides.zuhr || baseTimes.zuhr,
-    asr: appState.overrides.asr || baseTimes.asr,
+    zuhr: isFriday ? jumuahTime : appState.overrides.zuhr || baseTimes.zuhr,
+    asr:
+      isFriday && String(asrBase).toLowerCase().includes('combined')
+        ? String(asrBase).replace(/Zuhr/i, "Jumu'ah")
+        : asrBase,
     maghrib: appState.overrides.maghrib || baseTimes.maghrib,
     ishaa: appState.overrides.ishaa || baseTimes.ishaa
   };
@@ -449,6 +481,24 @@ function computeCurrentBoardData() {
     currentMinutesFloat = appState.manualTimeMin;
   } else {
     currentMinutesFloat = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  }
+
+  // Prohibited (makruh) prayer times — Sahih Muslim 831: the sun rising
+  // until it is fully up, midday until the sun has passed the zenith,
+  // and the sun setting until it has fully set. Hanafi approximations
+  // (Nur al-Idah): sunrise until a spear's length (~15 min after
+  // sunrise); zenith is ONE minute only (zenith − 1 min → zenith); the
+  // sun turning pale (~15 min before sunset) until sunset. The sunset
+  // window ENDS at sunset, so Maghrib (listed after sunset) is never
+  // blocked. The after-Fajr / after-'Asr nafl-only periods are NOT
+  // included.
+  let prohibited = null;
+  if (currentMinutesFloat >= sunriseMin && currentMinutesFloat < sunriseMin + 15) {
+    prohibited = 'sunrise';
+  } else if (currentMinutesFloat >= zenithMin - 1 && currentMinutesFloat < zenithMin) {
+    prohibited = 'zenith';
+  } else if (currentMinutesFloat >= sunsetMin - 15 && currentMinutesFloat < sunsetMin) {
+    prohibited = 'sunset';
   }
 
   // Build ordered prayer list for countdown & alarms
@@ -564,6 +614,7 @@ function computeCurrentBoardData() {
   return {
     now,
     activeDate,
+    isFriday,
     table,
     tableEntry,
     nextChange,
@@ -574,6 +625,7 @@ function computeCurrentBoardData() {
     sunriseMin,
     zenithMin,
     sunsetMin,
+    prohibited,
     tahajjudMin,
     tahajjudStr,
     fajrAstroStr: astro.formatted.fajr,
@@ -621,6 +673,7 @@ const on = (id, evt, fn) => {
 const elAlarmBanner = document.getElementById('alarm-banner');
 const elAlarmBannerTitle = document.getElementById('alarm-banner-title');
 const elAlarmBannerSub = document.getElementById('alarm-banner-sub');
+const elLocationPill = document.getElementById('btn-location-pill');
 
 // Short in-app toast (round 3.4: the GPS tap used to give zero visible
 // feedback when nothing came back). Shows a plain message for a few
@@ -667,8 +720,18 @@ function tick() {
     zenith: data.zenithStr,
     sunset: data.sunsetStr,
     countdownText: data.countdownText,
-    minutesRemaining: data.minutesRemaining
+    minutesRemaining: data.minutesRemaining,
+    isFriday: data.isFriday
   });
+  // Prohibited-times bar on the WALL ABOVE the board (a plane in the
+  // 3D scene, not a flat DOM banner and not drawn on the board): the
+  // translated text, or null outside the three windows. It follows the
+  // Sky preview scrubber because `prohibited` already follows
+  // currentMinutesFloat.
+  mosqueScene.setProhibitedBar(
+    data.prohibited ? `${t('prohibited.title')} — ${t(`prohibited.${data.prohibited}`)}` : null,
+    appState.lang === 'ur'
+  );
   mosqueScene.refreshBoardTexture();
 
   // Update 3D Sky & Lighting
@@ -692,7 +755,13 @@ function tick() {
   // (white). currentPrayer is never null — the window rule always
   // yields one — but guard anyway. (A combined prayer can never be
   // current: ties go to the partner, so displayTime is a plain time.)
-  if (data.currentPrayer) {
+  // Friday ghusl reminder: while Jumu'ah is the Next prayer, the "Now:"
+  // line is replaced by the Sunnah-ghusl reminder; "Next: Jumu'ah" and
+  // the countdown stay underneath.
+  if (data.isFriday && data.nextPrayer && data.nextPrayer.key === 'zuhr') {
+    elHudNowLabel.textContent = t('hud.ghusl');
+    elHudNowLabel.classList.remove('hidden');
+  } else if (data.currentPrayer) {
     elHudNowLabel.textContent = t('hud.now', {
       label: data.currentPrayer.label,
       time: data.currentPrayer.displayTime
@@ -709,6 +778,9 @@ function tick() {
   elHudTahajjud.textContent = data.skyState.isTahajjudActive
     ? t('hud.tahajjudActive', { time: data.tahajjudStr, zenith: data.zenithStr })
     : t('hud.tahajjud', { time: data.tahajjudStr, zenith: data.zenithStr });
+
+  // Location pill tooltip names the mosque it will give directions to.
+  elLocationPill.title = t('location.directions', { name: appState.mosqueName });
 
   elDrawerSubtitle.textContent = `${appState.mosqueName} • ${data.subtitle}`;
   if (data.tableEntry) elActiveEff.textContent = data.tableEntry.label;
@@ -786,7 +858,20 @@ function switchTab(tabName) {
 }
 
 document.getElementById('btn-open-drawer').addEventListener('click', () => openDrawer('schedule'));
-document.getElementById('btn-location-pill').addEventListener('click', () => openDrawer('settings'));
+// Top-left location pill: Maps directions to the selected mosque — Apple
+// Maps on iOS/iPadOS, Google Maps everywhere else. The mosque is matched
+// by name in the directory (which holds the full address); if the board
+// is set to a place with no directory entry, the stored lat,lng is used
+// instead. Settings stay reachable from ☰ (top right) and ⚙ (bottom HUD).
+document.getElementById('btn-location-pill').addEventListener('click', () => {
+  const match = AHMADIYYA_MOSQUES.find((m) => m.name === appState.mosqueName);
+  const dest = match || { address: `${appState.lat},${appState.lng}` };
+  const isIOS =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const url = isIOS ? getAppleMapsUrl(dest) : getGoogleMapsUrl(dest);
+  window.open(url, '_blank', 'noopener');
+});
 document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
 // Bottom HUD: Room + Sky + Settings. The old Sky / Mosque / Times /
 // 20m buttons were removed — no listeners are bound for them.
@@ -853,7 +938,9 @@ function renderOverrideRows() {
 
   const items = [
     { key: 'fajr', label: prayerLabel('fajr') },
-    { key: 'zuhr', label: prayerLabel('zuhr') },
+    // On Fridays this row is Jumu'ah and edits overrides.jumuah (default
+    // 1:30 PM); on other days it is Zuhr and edits overrides.zuhr.
+    { key: 'zuhr', label: prayerLabel('zuhr'), overrideKey: data.isFriday ? 'jumuah' : 'zuhr' },
     { key: 'asr', label: prayerLabel('asr'), combinable: 'Combined with Zuhr' },
     { key: 'maghrib', label: prayerLabel('maghrib') },
     { key: 'ishaa', label: prayerLabel('ishaa'), combinable: 'Combined with Maghrib' }
@@ -888,7 +975,7 @@ function renderOverrideRows() {
       if (!e.target.value) return;
       const m = parseTimeToMinutes(e.target.value);
       if (m !== null) {
-        appState.overrides[item.key] = formatMinutes12h(m);
+        appState.overrides[item.overrideKey || item.key] = formatMinutes12h(m);
         saveState();
         tick();
       }
@@ -1385,6 +1472,27 @@ const elNamazBackdrop = document.getElementById('namaz-backdrop');
 function openNamazSheet(key) {
   const details = PRAYER_DETAILS[key];
   if (!details || !latestData) return;
+  // Friday: the Zuhr sheet becomes the Jumu'ah sheet (same internal
+  // 'zuhr' key). Jumu'ah is 2 Fard; the fazila is the ghusl hadith —
+  // Sahih al-Bukhari 877, English verified word-for-word on sunnah.com,
+  // Urdu as printed in Sahih al-Bukhari Vol. 2, p. 276 (new.alislam.org).
+  // Sunnah rakats before/after Jumu'ah are deliberately not listed here
+  // (they vary) — flag to Musty rather than guessing.
+  const jumuahDetails =
+    key === 'zuhr' && latestData.isFriday
+      ? {
+          rakats: '2 Fard',
+          window: 'After the sun declines until ‘Asr begins',
+          fazila: {
+            en: 'Anyone of you attending the Friday (prayers) should take a bath.',
+            ur: 'جب تم میں سے کوئی جمعہ کے دن آئے تو چاہیے کہ وہ نہالے۔',
+            ref: 'Sahih al-Bukhari 877'
+          },
+          noteEn: 'No prayer at the exact zenith (sun at its peak).',
+          noteUr: 'عین زوال کے وقت نماز نہیں۔'
+        }
+      : null;
+  const d = jumuahDetails ? { ...details, ...jumuahDetails } : details;
   namazSheetKey = key;
   const data = latestData;
   const prayer = data.prayersList.find((p) => p.key === key);
@@ -1401,7 +1509,7 @@ function openNamazSheet(key) {
       mins = partner.minutes;
       timeStr =
         appState.lang === 'ur'
-          ? `${key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ'} — ${partner.displayTime}`
+          ? `${key === 'asr' ? (data.isFriday ? 'جمعہ کے ساتھ' : 'ظہر کے ساتھ') : 'مغرب کے ساتھ'} — ${partner.displayTime}`
           : `${timeStr} — ${partner.displayTime}`;
     }
   }
@@ -1435,11 +1543,12 @@ function openNamazSheet(key) {
     status = t('sheet.noTime');
   }
 
-  let windowText = details.window;
+  let windowText = d.window;
   // Combined-prayer note: Asr gets the Zuhr note, Isha the Maghrib note.
   // (Round 3.1: the Isha note was missing — only Asr had one.)
   if (String(timeStr).toLowerCase().includes('combined')) {
-    if (key === 'asr') windowText += t('sheet.combinedNote');
+    if (key === 'asr')
+      windowText += data.isFriday ? t('sheet.combinedNoteJumuah') : t('sheet.combinedNote');
     else if (key === 'ishaa') windowText += t('sheet.combinedNoteMaghrib');
   }
 
@@ -1454,18 +1563,18 @@ function openNamazSheet(key) {
   document.getElementById('namaz-time').textContent = timeStr || '--:--';
   document.getElementById('namaz-status').textContent = status;
   document.getElementById('namaz-window').textContent = windowText;
-  document.getElementById('namaz-rakats').textContent = details.rakats;
+  document.getElementById('namaz-rakats').textContent = d.rakats;
   document.getElementById('namaz-countdown').textContent = countdown || '—';
   document.getElementById('namaz-azan-label').textContent = t('sheet.azanBefore', {
     n: appState.leadMinutes,
     name
   });
   const fazilaQuoteEl = document.getElementById('namaz-fazila-quote');
-  fazilaQuoteEl.textContent = ur ? details.fazila.ur : details.fazila.en;
+  fazilaQuoteEl.textContent = ur ? d.fazila.ur : d.fazila.en;
   fazilaQuoteEl.dir = ur ? 'rtl' : 'ltr';
-  document.getElementById('namaz-fazila-ref').textContent = details.fazila.ref;
+  document.getElementById('namaz-fazila-ref').textContent = d.fazila.ref;
   const noteEl = document.getElementById('namaz-note');
-  noteEl.textContent = ur ? details.noteUr : details.noteEn;
+  noteEl.textContent = ur ? d.noteUr : d.noteEn;
   noteEl.dir = ur ? 'rtl' : 'ltr';
   const toggle = document.getElementById('namaz-azan-toggle');
   toggle.checked = !!appState.alarmEnabled[key];

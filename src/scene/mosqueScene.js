@@ -102,48 +102,34 @@ export class MosqueScene {
       { key: 'ishaa', centerY: 844 }
     ];
 
-    // Exact normalized inner corners of the dark screen panel inside the
-    // bronze frame, measured DIRECTLY from each photo (pixel luminance
-    // edge-fitting on the 896x1200 renders, then visually confirmed by
-    // overlaying the quad on each photo — the green quad hugs the panel
-    // on all four). The four renders are NOT aligned: the panel sits
-    // lowest in daylight (top y 0.281), then sunrise (0.268), sunset
-    // (0.253), night (0.245). The round-2 cross-correlation estimate
-    // (night/sunset 32px higher, one shared daylight quad) was wrong in
-    // both magnitude and base: the old quads sat 20-70px ABOVE the panel
-    // on every photo, so the card overlapped the wall above the frame
-    // and left a dark strip of panel showing below it. Each photo gets
-    // its own measured quad; updateLighting blends them by the same
-    // weights as the crossfade so the card glides with the frame.
-    // Left/right panel edges are x 0.4196 / 0.7400 in every photo.
-    this.quadByPhoto = {
-      daylight: [
-        [0.4196, 0.2808], // Top-Left    (376, 337) px
-        [0.7400, 0.2308], // Top-Right   (663, 277) px
-        [0.7400, 0.6125], // Bottom-Right (663, 735) px
-        [0.4196, 0.6233] // Bottom-Left (376, 748) px
-      ],
-      sunrise: [
-        [0.4196, 0.2683], // (376, 322) px
-        [0.7400, 0.2167], // (663, 260) px
-        [0.7400, 0.6200], // (663, 744) px
-        [0.4196, 0.6317] // (376, 758) px
-      ],
-      sunset: [
-        [0.4196, 0.2533], // (376, 304) px
-        [0.7400, 0.1925], // (663, 231) px
-        [0.7400, 0.5850], // (663, 702) px
-        [0.4196, 0.5967] // (376, 716) px
-      ],
-      night: [
-        [0.4196, 0.2450], // (376, 294) px
-        [0.7400, 0.1942], // (663, 233) px
-        [0.7400, 0.5783], // (663, 694) px
-        [0.4196, 0.5908] // (376, 709) px
-      ]
-    };
-    // Current blended quad (starts at daylight).
-    this.quadNorm = this.quadByPhoto.daylight;
+    // ONE shared quad for the card in ALL photos (round 3.1). The four
+    // renders are NOT aligned — the panel sits lowest in daylight (top y
+    // 0.281), then sunrise (0.268), sunset (0.253), night (0.245) — and
+    // the round-3 fix gave each photo its own quad, blended by the same
+    // weights as the crossfade. That made the card MOVE whenever the
+    // photo changed (live time passing, or dragging the Sky slider):
+    // the card glided between the four frame positions instead of
+    // staying put. So the card now uses the INTERSECTION of the four
+    // measured frame quads — daylight's top edge + night's bottom edge
+    // (left/right edges are x 0.4196 / 0.7400 in every photo):
+    //   daylight TL(0.4196,0.2808) TR(0.7400,0.2308) BR(0.7400,0.6125) BL(0.4196,0.6233)
+    //   sunrise  TL(0.4196,0.2683) TR(0.7400,0.2167) BR(0.7400,0.6200) BL(0.4196,0.6317)
+    //   sunset   TL(0.4196,0.2533) TR(0.7400,0.1925) BR(0.7400,0.5850) BL(0.4196,0.5967)
+    //   night    TL(0.4196,0.2450) TR(0.7400,0.1942) BR(0.7400,0.5783) BL(0.4196,0.5908)
+    // Top edge = highest top = daylight's top; bottom edge = lowest
+    // bottom = night's bottom. The shared quad sits inside every frame:
+    //   daylight: top flush, bottom 0.032-0.034 (~39px) inside
+    //   sunrise:  top 0.013 (~15px) inside, bottom 0.041 (~50px) inside
+    //   sunset:   top 0.028 (~33px) inside, bottom 0.006-0.007 (~7px) inside
+    //   night:    top 0.036 (~43px) inside, bottom flush
+    // The card therefore NEVER moves when the photo changes: only the
+    // photo layers' opacity crossfades. No quad blending anywhere.
+    this.quadNorm = [
+      [0.4196, 0.2808], // Top-Left     (daylight top)
+      [0.7400, 0.2308], // Top-Right    (daylight top)
+      [0.7400, 0.5783], // Bottom-Right (night bottom)
+      [0.4196, 0.5908] // Bottom-Left  (night bottom)
+    ];
 
     this._buildDOM();
     this._layoutStage();
@@ -304,28 +290,62 @@ export class MosqueScene {
       marginL = -stageW / 2;
       marginT = -stageH / 2;
     } else {
-      // Board view: fit the frame quad (the card) into the viewport with
-      // an even margin, centred slightly above middle so the top bar and
-      // the bottom HUD stay clear. Computed from the CURRENT quad (which
-      // differs per photo) so the card is centred and fully visible, never
-      // cut off on any side — no more hardcoded 0.565/0.435 offsets tuned
-      // to the old, wrong quad. The target box (80% wide, 62% tall)
-      // leaves room for the 1.18x focus zoom when a prayer sheet opens.
+      // Board view — GROW IN PLACE (round 3.1): the close-up zooms about
+      // the card's own centre. The card centre stays where it is in Room
+      // view; the stage is translated only the minimum needed to keep the
+      // card fully visible with a margin on all sides (the safe area
+      // clears the top bar and the bottom HUD). The card and the frame
+      // move together — the card never slides sideways relative to the
+      // frame — and the 3D perspective look is kept (no straightening or
+      // flattening; Musty did not pick between the two close-up options,
+      // so the conservative one is used).
       const q = this.quadNorm;
-      const qcx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4;
-      const qcy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
-      const qw = Math.max(q[1][0], q[2][0]) - Math.min(q[0][0], q[3][0]);
-      const qh = Math.max(q[2][1], q[3][1]) - Math.min(q[0][1], q[1][1]);
+      const { cx: qcx, cy: qcy } = this._quadCenter();
+      const qMinX = Math.min(q[0][0], q[3][0]);
+      const qMaxX = Math.max(q[1][0], q[2][0]);
+      const qMinY = Math.min(q[0][1], q[1][1]);
+      const qMaxY = Math.max(q[2][1], q[3][1]);
+      const qw = qMaxX - qMinX;
+      const qh = qMaxY - qMinY;
       const boxW = vw * 0.8;
       const boxH = vh * 0.62;
       const stageWByW = boxW / qw;
       const stageWByH = (boxH / qh) * imgAspect;
       stageW = Math.min(stageWByW, stageWByH);
       stageH = stageW / imgAspect;
-      marginL = -qcx * stageW;
-      marginT = -qcy * stageH - vh * 0.04;
+      // Room-view card centre (screen px): grow about this point.
+      const room = this._computeLayout('room');
+      const roomCx = vw / 2 + room.marginL + qcx * room.stageW;
+      const roomCy = vh / 2 + room.marginT + qcy * room.stageH;
+      // Card half-extents at board scale.
+      const hw = (qw / 2) * stageW;
+      const hh = (qh / 2) * stageH;
+      // Safe area: clear of the top bar and the bottom HUD, 20px sides.
+      const safe = { left: 20, right: vw - 20, top: 84, bottom: vh - 178 };
+      // Translate only the minimum to keep the card fully visible; if it
+      // cannot fit with a margin on an axis, centre it on that axis.
+      const fitCentre = (c, half, lo, hi) => {
+        if (c - half < lo) c = lo + half;
+        if (c + half > hi) c = hi - half;
+        if (c - half < lo || c + half > hi) c = (lo + hi) / 2;
+        return c;
+      };
+      const cx = fitCentre(roomCx, hw, safe.left, safe.right);
+      const cy = fitCentre(roomCy, hh, safe.top, safe.bottom);
+      marginL = cx - qcx * stageW - vw / 2;
+      marginT = cy - qcy * stageH - vh / 2;
     }
     return { stageW, stageH, marginL, marginT };
+  }
+
+  /** Centre of the card quad (bounding-box centre) in normalized coords. */
+  _quadCenter() {
+    const q = this.quadNorm;
+    const minX = Math.min(q[0][0], q[3][0]);
+    const maxX = Math.max(q[1][0], q[2][0]);
+    const minY = Math.min(q[0][1], q[1][1]);
+    const maxY = Math.max(q[2][1], q[3][1]);
+    return { cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
   }
 
   /** Apply a computed layout and re-pin the board inside the bronze frame. */
@@ -336,17 +356,13 @@ export class MosqueScene {
     this.stage.style.height = `${stageH}px`;
     this.stage.style.marginLeft = `${marginL}px`;
     this.stage.style.marginTop = `${marginT}px`;
-    // Scale/rotation pivot: the room turns about the stage centre, but the
-    // board zooms about the card's own centre — otherwise the 1.18x focus
-    // zoom (prayer sheet open) drifts the card sideways and cuts an edge.
-    if (this.viewMode === 'board') {
-      const q = this.quadNorm;
-      const qcx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4;
-      const qcy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
-      this.stage.style.transformOrigin = `${(qcx * 100).toFixed(2)}% ${(qcy * 100).toFixed(2)}%`;
-    } else {
-      this.stage.style.transformOrigin = '50% 50%';
-    }
+    // Scale/rotation pivot: ALWAYS the card's own centre — the room and
+    // the board both zoom about the card, so the card never slides
+    // sideways relative to the frame during a zoom (round 3.1, grow in
+    // place). The pivot never moves between views, so there is nothing
+    // to interpolate mid-transition.
+    const { cx: qcx, cy: qcy } = this._quadCenter();
+    this.stage.style.transformOrigin = `${(qcx * 100).toFixed(2)}% ${(qcy * 100).toFixed(2)}%`;
     this.container.style.background =
       'radial-gradient(circle at 50% 42%, #1d262b 0%, #070d14 75%)';
     this._refreshBoardTransform();
@@ -376,9 +392,9 @@ export class MosqueScene {
    * 'transform 0.25s linear' from the last photo crossfade. During a
    * board↔room zoom the matrix then lagged 0.25s behind the stage size
    * and the card visibly slid off the frame mid-zoom before catching up
-   * — the slide Musty saw. The quad blending in updateLighting already
-   * animates smoothly, so the card glides with the frame with no CSS
-   * transition at all. Always 'none', plain.
+   * — the slide Musty saw. Always 'none', plain. The quad is constant
+   * now (round 3.1 shared quad), so there is no quad blending to lag
+   * behind anything either.
    */
   _refreshBoardTransform() {
     const m = this._computeBoardMatrix();
@@ -419,17 +435,6 @@ export class MosqueScene {
         marginL: from.marginL + (to.marginL - from.marginL) * e,
         marginT: from.marginT + (to.marginT - from.marginT) * e
       });
-      // Interpolate the scale pivot with the SAME progress: board view
-      // zooms about the card's centre, room view about the stage centre.
-      // _applyLayout sets the target origin in one step; if the origin
-      // flipped at the start of the transition the stage would jump
-      // ~20-40px on the first frame — the same slide Musty saw.
-      const q = this.quadNorm;
-      const qcx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4;
-      const qcy = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
-      const ox = this.viewMode === 'board' ? 0.5 + (qcx - 0.5) * e : qcx + (0.5 - qcx) * e;
-      const oy = this.viewMode === 'board' ? 0.5 + (qcy - 0.5) * e : qcy + (0.5 - qcy) * e;
-      this.stage.style.transformOrigin = `${(ox * 100).toFixed(2)}% ${(oy * 100).toFixed(2)}%`;
       if (t < 1) {
         this._viewAnimId = requestAnimationFrame(step);
       } else {
@@ -480,34 +485,12 @@ export class MosqueScene {
       wNight = t;
     }
 
-    // The four renders are not aligned: the panel sits lowest in daylight
-    // (top y 0.281), then sunrise (0.268), sunset (0.253), night (0.245).
-    // Blend the per-photo frame quads by the same weights as the crossfade,
-    // and re-pin the card, so the blue card glides with the frame when the
-    // day changes instead of sliding off it. (The frame stays put — the
-    // card follows it.)
-    const blended = [0, 1, 2, 3].map((i) => [
-      wNight * this.quadByPhoto.night[i][0] +
-        wSunrise * this.quadByPhoto.sunrise[i][0] +
-        wDay * this.quadByPhoto.daylight[i][0] +
-        wSunset * this.quadByPhoto.sunset[i][0],
-      wNight * this.quadByPhoto.night[i][1] +
-        wSunrise * this.quadByPhoto.sunrise[i][1] +
-        wDay * this.quadByPhoto.daylight[i][1] +
-        wSunset * this.quadByPhoto.sunset[i][1]
-    ]);
-    const moved = blended.some(
-      (pt, i) =>
-        Math.abs(pt[0] - this.quadNorm[i][0]) > 0.0005 ||
-        Math.abs(pt[1] - this.quadNorm[i][1]) > 0.0005
-    );
-    if (moved) {
-      this.quadNorm = blended;
-      // The per-frame recompute (view animation) or the immediate re-pin
-      // here already uses the latest quad — no CSS transition on the
-      // transform, ever (see _refreshBoardTransform).
-      if (!this._viewAnimId) this._refreshBoardTransform();
-    }
+    // The card uses ONE shared quad (the intersection of the four
+    // measured frames, set in the constructor), so it NEVER moves when
+    // the photo changes: only the photo layers' opacity crossfades
+    // below. No quad blending — blending was the bug: it made the card
+    // glide between the four frame positions whenever the day changed
+    // or the Sky slider was dragged (round 3.1).
 
     // Stack opacities cleanly (night base = 1, upper layers crossfade on top)
     this.layers.night.style.opacity = '1';

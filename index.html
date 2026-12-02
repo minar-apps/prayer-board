@@ -77,6 +77,7 @@
       <!-- Compact Bottom HUD -->
       <footer class="bottom-hud">
         <div class="hud-countdown">
+          <div class="hud-now-label" id="hud-now-label">Now: Fajr</div>
           <div class="hud-next-label" id="hud-next-label">Next: Maghrib</div>
           <div class="hud-timer" id="hud-timer">00:00:00</div>
           <div class="hud-tahajjud" id="hud-tahajjud">✦ Tahajjud: --:-- AM</div>
@@ -228,8 +229,11 @@
                   <div class="stack-btns">
                     <button id="btn-enable-notifs" class="btn-outline-full" data-i18n="azan.enableNotifs">🔔 Enable Browser / PWA Notifications</button>
                     <button id="btn-export-ics" class="btn-gold-full" data-i18n="azan.exportIcs">📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)</button>
-                    <button id="btn-wakelock" class="btn-outline-full" data-i18n="azan.wakelockOff">💡 Keep Screen Awake (Wall Display Mode: Off)</button>
+                    <button id="btn-wakelock" class="btn-outline-full" data-i18n="azan.wakelockOff">💡 Keep screen on (wall display)</button>
                   </div>
+                  <p class="helper-text small-note" data-i18n="azan.wakelockHelp">
+                    Stops the screen from sleeping while the board is open.
+                  </p>
                   <p class="helper-text small-note" data-i18n="azan.iphoneTip">
                     Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.
                   </p>

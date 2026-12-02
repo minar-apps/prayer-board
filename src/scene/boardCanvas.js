@@ -235,8 +235,44 @@ export class BoardCanvasRenderer {
     rows.forEach((row, idx) => {
       const y = startY + idx * rowGap;
       const isHighlighted = state.nextPrayerKey === row.key;
+      // Current prayer: the window we are in right now. Distinct from the
+      // next prayer's gold fill — a bright gold glow outline + a "NOW" pill.
+      // If current and next ever coincide, the next-prayer gold fill wins.
+      const isCurrent = !isHighlighted && state.currentPrayerKey === row.key;
 
       this._draw3DBox(ctx, boxLeft, y - boxHeight / 2, boxWidth, boxHeight, 24, isHighlighted);
+
+      if (isCurrent) {
+        // Bright gold glow outline around the current prayer's box.
+        ctx.save();
+        ctx.shadowColor = 'rgba(232, 192, 92, 0.9)';
+        ctx.shadowBlur = 18;
+        this._drawRoundedRect(ctx, boxLeft, y - boxHeight / 2, boxWidth, boxHeight, 24);
+        ctx.strokeStyle = 'rgba(255, 236, 168, 0.95)';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.restore();
+        // "NOW" pill sitting on the top-right edge of the box.
+        const pillW = 82;
+        const pillH = 22;
+        const pillX = boxLeft + boxWidth - pillW - 18;
+        const pillY = y - boxHeight / 2 - pillH / 2;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 3;
+        this._drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 11);
+        ctx.fillStyle = '#e8c05c';
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.fillStyle = '#072025';
+        ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('NOW', pillX + pillW / 2, pillY + pillH / 2 + 1);
+        ctx.restore();
+      }
 
       // Bold Prayer Name
       ctx.save();

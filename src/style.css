@@ -292,13 +292,24 @@ body,
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
 }
 
+/* Now directly above Next (round 3.1/3.2): the two lines stack in the left
+   column, the countdown timer sits to their right, vertically centred.
+   Grid, not flex row — the old mobile rule laid all four items side by
+   side, so Now was beside Next instead of above it. */
 .hud-countdown {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "now timer"
+    "next timer"
+    "tahajjud timer";
+  column-gap: 14px;
+  row-gap: 2px;
+  align-items: center;
 }
 
 .hud-next-label {
+  grid-area: next;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -310,6 +321,7 @@ body,
    light green as the current-prayer row on the board. The "Next:" line
    keeps its gold — only the current line is green. */
 .hud-now-label {
+  grid-area: now;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -318,6 +330,7 @@ body,
 }
 
 .hud-timer {
+  grid-area: timer;
   font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -326,6 +339,7 @@ body,
 }
 
 .hud-tahajjud {
+  grid-area: tahajjud;
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -1118,10 +1132,9 @@ details.details-card[open ] .details-summary::after {
     padding: 12px 14px;
   }
   .hud-countdown {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    /* Keep the grid stacking (Now above Next, timer right) on phones too:
+       the old row layout put Now beside Next. */
+    column-gap: 10px;
   }
   .hud-quick-actions {
     display: grid;

@@ -24,11 +24,16 @@ export class BoardCanvasRenderer {
     this.templateImg.src = templateUrl;
   }
 
-  _drawCrescentIcon(ctx, cx, cy, r = 21) {
+  _drawCrescentIcon(ctx, cx, cy, r = 21, dark = false) {
     ctx.save();
     const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    g.addColorStop(0, '#fff0a6');
-    g.addColorStop(1, '#c89124');
+    if (dark) {
+      g.addColorStop(0, '#2e7d32');
+      g.addColorStop(1, '#0d3d1c');
+    } else {
+      g.addColorStop(0, '#fff0a6');
+      g.addColorStop(1, '#c89124');
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0.25 * Math.PI, 1.75 * Math.PI, false);
@@ -48,12 +53,18 @@ export class BoardCanvasRenderer {
     ctx.restore();
   }
 
-  _drawSunIcon(ctx, cx, cy, r = 15) {
+  _drawSunIcon(ctx, cx, cy, r = 15, dark = false) {
     ctx.save();
     const g = ctx.createRadialGradient(cx - 3, cy - 3, 2, cx, cy, r * 1.4);
-    g.addColorStop(0, '#fff5b8');
-    g.addColorStop(0.6, '#ebb944');
-    g.addColorStop(1, '#ba841e');
+    if (dark) {
+      g.addColorStop(0, '#43a047');
+      g.addColorStop(0.6, '#2e7d32');
+      g.addColorStop(1, '#14532d');
+    } else {
+      g.addColorStop(0, '#fff5b8');
+      g.addColorStop(0.6, '#ebb944');
+      g.addColorStop(1, '#ba841e');
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -71,14 +82,19 @@ export class BoardCanvasRenderer {
     ctx.restore();
   }
 
-  _drawSunCloudIcon(ctx, cx, cy) {
+  _drawSunCloudIcon(ctx, cx, cy, dark = false) {
     ctx.save();
-    this._drawSunIcon(ctx, cx - 9, cy - 5, 11);
+    this._drawSunIcon(ctx, cx - 9, cy - 5, 11, dark);
     const g = ctx.createLinearGradient(cx - 18, cy - 4, cx + 24, cy + 18);
-    g.addColorStop(0, '#fce494');
-    g.addColorStop(1, '#c68f25');
+    if (dark) {
+      g.addColorStop(0, '#43a047');
+      g.addColorStop(1, '#14532d');
+    } else {
+      g.addColorStop(0, '#fce494');
+      g.addColorStop(1, '#c68f25');
+    }
     ctx.fillStyle = g;
-    ctx.strokeStyle = '#05262c';
+    ctx.strokeStyle = dark ? '#0d3d1c' : '#05262c';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(cx - 4, cy + 7, 10.5, Math.PI * 0.5, Math.PI * 1.5);
@@ -90,12 +106,18 @@ export class BoardCanvasRenderer {
     ctx.restore();
   }
 
-  _drawSunsetIcon(ctx, cx, cy) {
+  _drawSunsetIcon(ctx, cx, cy, dark = false) {
     ctx.save();
     const g = ctx.createLinearGradient(cx, cy - 20, cx, cy + 16);
-    g.addColorStop(0, '#fff5b8');
-    g.addColorStop(0.55, '#ebb944');
-    g.addColorStop(1, '#be8620');
+    if (dark) {
+      g.addColorStop(0, '#43a047');
+      g.addColorStop(0.55, '#2e7d32');
+      g.addColorStop(1, '#14532d');
+    } else {
+      g.addColorStop(0, '#fff5b8');
+      g.addColorStop(0.55, '#ebb944');
+      g.addColorStop(1, '#be8620');
+    }
     ctx.fillStyle = g;
     ctx.strokeStyle = g;
 
@@ -145,20 +167,29 @@ export class BoardCanvasRenderer {
   /**
    * Draw an Apple-inspired raised 3D-effect card (soft drop shadow, inner depth gradient,
    * crisp top specular rim highlight).
+   * variant: 'normal' (dark teal glass), 'gold' (changed-this-week / soon /
+   * active), 'green' (the current prayer — full-bar light green).
    */
-  _draw3DBox(ctx, x, y, w, h, r, isHighlighted = false) {
+  _draw3DBox(ctx, x, y, w, h, r, variant = 'normal') {
+    if (variant === true) variant = 'gold';
+    const isGold = variant === 'gold';
+    const isGreen = variant === 'green';
     ctx.save();
     // Soft 3D elevation shadow
-    ctx.shadowColor = isHighlighted ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.36)';
-    ctx.shadowBlur = isHighlighted ? 22 : 12;
-    ctx.shadowOffsetY = isHighlighted ? 8 : 5;
+    ctx.shadowColor = isGold ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.36)';
+    ctx.shadowBlur = isGold ? 22 : 12;
+    ctx.shadowOffsetY = isGold ? 8 : 5;
 
     this._drawRoundedRect(ctx, x, y, w, h, r);
     const fillGrad = ctx.createLinearGradient(x, y, x, y + h);
-    if (isHighlighted) {
+    if (isGold) {
       fillGrad.addColorStop(0, 'rgba(232, 192, 92, 0.92)');
       fillGrad.addColorStop(0.5, 'rgba(196, 152, 58, 0.88)');
       fillGrad.addColorStop(1, 'rgba(148, 108, 36, 0.92)');
+    } else if (isGreen) {
+      fillGrad.addColorStop(0, 'rgba(201, 242, 192, 0.97)');
+      fillGrad.addColorStop(0.5, 'rgba(170, 226, 160, 0.97)');
+      fillGrad.addColorStop(1, 'rgba(141, 206, 129, 0.97)');
     } else {
       fillGrad.addColorStop(0, 'rgba(14, 68, 76, 0.68)');
       fillGrad.addColorStop(1, 'rgba(4, 28, 33, 0.78)');
@@ -170,24 +201,56 @@ export class BoardCanvasRenderer {
     // Outer subtle bevel border
     ctx.save();
     this._drawRoundedRect(ctx, x, y, w, h, r);
-    ctx.strokeStyle = isHighlighted ? 'rgba(255, 236, 168, 0.92)' : 'rgba(226, 188, 98, 0.34)';
-    ctx.lineWidth = isHighlighted ? 2.6 : 1.5;
+    ctx.strokeStyle = isGold
+      ? 'rgba(255, 236, 168, 0.92)'
+      : isGreen
+        ? 'rgba(46, 125, 50, 0.85)'
+        : 'rgba(226, 188, 98, 0.34)';
+    ctx.lineWidth = isGold ? 2.6 : 1.5;
     ctx.stroke();
 
     // Top inner specular highlight for crisp 3D glass feel
     ctx.beginPath();
     ctx.moveTo(x + r, y + 1.5);
     ctx.lineTo(x + w - r, y + 1.5);
-    ctx.strokeStyle = isHighlighted ? 'rgba(255, 250, 224, 0.65)' : 'rgba(255, 255, 255, 0.16)';
+    ctx.strokeStyle = isGold
+      ? 'rgba(255, 250, 224, 0.65)'
+      : isGreen
+        ? 'rgba(255, 255, 255, 0.55)'
+        : 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.restore();
+  }
+
+  /**
+   * Set a font at targetPx, shrinking only until `text` fits within
+   * maxWidth (round 3.1: Urdu Nastaliq is bigger now but must still fit
+   * its row/box — the title, the row names and the strips shrink to fit
+   * rather than overflowing or getting cut). Never grows above
+   * targetPx. Returns the size used. The board re-renders every second,
+   * so once the Nastaliq webfont has loaded the measurements are exact.
+   */
+  _fitFont(ctx, text, targetPx, maxWidth, family, weight = 700) {
+    let px = targetPx;
+    while (px > 12) {
+      ctx.font = `${weight} ${px}px ${family}`;
+      if (ctx.measureText(text).width <= maxWidth) break;
+      px -= 2;
+    }
+    ctx.font = `${weight} ${px}px ${family}`;
+    return px;
   }
 
   render(state) {
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
+    // Urdu mode: prayer names in Nastaliq with correct shaping, rows
+    // mirrored (name right-aligned, time left-aligned).
+    const ur = state.lang === 'ur';
+    const UR_NAMES = { fajr: 'فجر', zuhr: 'ظہر', asr: 'عصر', maghrib: 'مغرب', ishaa: 'عشاء' };
+    const NASTALIQ = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif';
 
     ctx.clearRect(0, 0, W, H);
     if (this.templateLoaded) {
@@ -205,8 +268,16 @@ export class BoardCanvasRenderer {
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
     ctx.shadowBlur = 10;
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 58px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
-    ctx.fillText('PRAYER TIMES', W / 2, 304);
+    if (ur) {
+      // Board title is the biggest Urdu on the board (62px vs 46px row
+      // names, round 3.1) — shrunk to fit the arch if it ever runs wide,
+      // and nudged 4px up so the taller Nastaliq clears the mosque name.
+      this._fitFont(ctx, 'اوقاتِ نماز', 62, 640, NASTALIQ);
+      ctx.fillText('اوقاتِ نماز', W / 2, 300);
+    } else {
+      ctx.font = '800 58px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+      ctx.fillText('PRAYER TIMES', W / 2, 304);
+    }
     ctx.restore();
 
     ctx.fillStyle = '#f2d37c';
@@ -219,11 +290,11 @@ export class BoardCanvasRenderer {
 
     // 5 Prayer rows in raised 3D boxes with bold names & times
     const rows = [
-      { key: 'fajr',    label: 'Fajr',    time: state.times.fajr,    icon: 'crescent' },
-      { key: 'zuhr',    label: 'Zuhr',    time: state.times.zuhr,    icon: 'sun' },
-      { key: 'asr',     label: "'Asr",    time: state.times.asr,     icon: 'suncloud' },
-      { key: 'maghrib', label: 'Maghrib', time: state.times.maghrib, icon: 'sunset' },
-      { key: 'ishaa',   label: "'Ishaa'", time: state.times.ishaa,   icon: 'crescent' }
+      { key: 'fajr',    label: ur ? UR_NAMES.fajr : 'Fajr',    time: state.times.fajr,    icon: 'crescent' },
+      { key: 'zuhr',    label: ur ? UR_NAMES.zuhr : 'Zuhr',    time: state.times.zuhr,    icon: 'sun' },
+      { key: 'asr',     label: ur ? UR_NAMES.asr : "'Asr",    time: state.times.asr,     icon: 'suncloud' },
+      { key: 'maghrib', label: ur ? UR_NAMES.maghrib : 'Maghrib', time: state.times.maghrib, icon: 'sunset' },
+      { key: 'ishaa',   label: ur ? UR_NAMES.ishaa : "'Ishaa'", time: state.times.ishaa,   icon: 'crescent' }
     ];
 
     const startY = 468;
@@ -234,79 +305,162 @@ export class BoardCanvasRenderer {
 
     rows.forEach((row, idx) => {
       const y = startY + idx * rowGap;
-      const isHighlighted = state.nextPrayerKey === row.key;
+      // Row colours (Musty's design): the prayer whose time changed in
+      // this week's update gets the full-bar gold fill; the CURRENT prayer
+      // gets a full-bar light green fill with the NOW pill. If one prayer
+      // is both, green wins. The NEXT prayer gets no fill at all — it is
+      // shown only by the "Next: …" pill / countdown bar.
+      const isCurrent = state.currentPrayerKey === row.key;
+      const isChanged =
+        !isCurrent && (state.changedPrayerKeys || []).includes(row.key);
+      const variant = isCurrent ? 'green' : isChanged ? 'gold' : 'normal';
+      // Dark green ink on the light green row (white would wash out);
+      // white everywhere else. Icons go dark green on the green row.
+      const ink = isCurrent ? '#0b3d1e' : '#ffffff';
 
-      this._draw3DBox(ctx, boxLeft, y - boxHeight / 2, boxWidth, boxHeight, 24, isHighlighted);
+      this._draw3DBox(ctx, boxLeft, y - boxHeight / 2, boxWidth, boxHeight, 24, variant);
 
-      // Bold Prayer Name
+      if (isCurrent) {
+        // "NOW" pill sitting on the top-right edge of the box — gold pill
+        // with dark text so it stays readable on the light green.
+        const pillW = 82;
+        const pillH = 22;
+        const pillX = boxLeft + boxWidth - pillW - 18;
+        const pillY = y - boxHeight / 2 - pillH / 2;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 3;
+        this._drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 11);
+        ctx.fillStyle = '#e8c05c';
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.fillStyle = '#072025';
+        ctx.font = ur
+          ? `700 15px ${NASTALIQ}`
+          : '800 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ur ? 'ابھی' : 'NOW', pillX + pillW / 2, pillY + pillH / 2 + 1);
+        ctx.restore();
+      }
+
+      // Bold Prayer Name — Urdu mode mirrors the row: name right-aligned,
+      // time left-aligned (proper RTL board); the icon stays centred.
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.42)';
-      ctx.shadowBlur = 6;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '700 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
-      ctx.fillText(row.label, boxLeft + 34, y + 2);
+      ctx.shadowColor = isCurrent ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.42)';
+      ctx.shadowBlur = isCurrent ? 4 : 6;
+      ctx.fillStyle = ink;
+      if (ur) {
+        ctx.textAlign = 'right';
+        // Row names 34px -> 46px (round 3.1), shrunk to fit the name slot
+        // (right edge at boxLeft+boxWidth-34, icon starts near W/2+44).
+        this._fitFont(ctx, row.label, 46, 260, NASTALIQ);
+        ctx.fillText(row.label, boxLeft + boxWidth - 34, y + 2);
+      } else {
+        ctx.textAlign = 'left';
+        ctx.font = '700 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+        ctx.fillText(row.label, boxLeft + 34, y + 2);
+      }
       ctx.restore();
 
-      // Center Golden Icon
+      // Center Golden Icon (dark green on the light green current row).
       const iconX = W / 2 - 22;
-      if (row.icon === 'crescent') this._drawCrescentIcon(ctx, iconX, y, 20);
-      else if (row.icon === 'sun') this._drawSunIcon(ctx, iconX, y, 14);
-      else if (row.icon === 'suncloud') this._drawSunCloudIcon(ctx, iconX, y);
-      else if (row.icon === 'sunset') this._drawSunsetIcon(ctx, iconX, y);
+      if (row.icon === 'crescent') this._drawCrescentIcon(ctx, iconX, y, 20, isCurrent);
+      else if (row.icon === 'sun') this._drawSunIcon(ctx, iconX, y, 14, isCurrent);
+      else if (row.icon === 'suncloud') this._drawSunCloudIcon(ctx, iconX, y, isCurrent);
+      else if (row.icon === 'sunset') this._drawSunsetIcon(ctx, iconX, y, isCurrent);
 
-      // Bold Time
+      // Bold Time — Urdu mode: left-aligned; a combined time shows a
+      // single Urdu line ("ظہر کے ساتھ" / "مغرب کے ساتھ").
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.42)';
-      ctx.shadowBlur = 6;
-      ctx.textAlign = 'right';
+      ctx.shadowColor = isCurrent ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.42)';
+      ctx.shadowBlur = isCurrent ? 4 : 6;
       const isCombined = String(row.time).toLowerCase().includes('combined');
-      if (isCombined) {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        const parts = String(row.time).replace('Combined with ', 'Combined\nwith ').split('\n');
-        if (parts.length === 2) {
-          ctx.fillText(parts[0], boxLeft + boxWidth - 32, y - 13);
-          ctx.fillText(parts[1], boxLeft + boxWidth - 32, y + 17);
+      if (ur) {
+        ctx.textAlign = 'left';
+        if (isCombined) {
+          ctx.fillStyle = ink;
+          // Combined-time Urdu 24px -> 30px (round 3.1), fit to the time
+          // slot (left edge at boxLeft+32, icon starts near W/2-44).
+          this._fitFont(ctx, row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', 30, 230, NASTALIQ);
+          ctx.fillText(row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', boxLeft + 32, y + 2);
         } else {
-          ctx.fillText(row.time, boxLeft + boxWidth - 32, y);
+          ctx.fillStyle = ink;
+          ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+          ctx.fillText(row.time, boxLeft + 32, y + 2);
         }
       } else {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
-        ctx.fillText(row.time, boxLeft + boxWidth - 32, y + 2);
+        ctx.textAlign = 'right';
+        if (isCombined) {
+          ctx.fillStyle = ink;
+          ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+          const parts = String(row.time).replace('Combined with ', 'Combined\nwith ').split('\n');
+          if (parts.length === 2) {
+            ctx.fillText(parts[0], boxLeft + boxWidth - 32, y - 13);
+            ctx.fillText(parts[1], boxLeft + boxWidth - 32, y + 17);
+          } else {
+            ctx.fillText(row.time, boxLeft + boxWidth - 32, y);
+          }
+        } else {
+          ctx.fillStyle = ink;
+          ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+          ctx.fillText(row.time, boxLeft + boxWidth - 32, y + 2);
+        }
       }
       ctx.restore();
     });
 
     // Raised 3D Tahajjud Pill
     const tahY = 934;
-    this._draw3DBox(ctx, 134, tahY - 24, W - 268, 48, 24, state.isTahajjudActive);
+    this._draw3DBox(ctx, 134, tahY - 24, W - 268, 48, 24, state.isTahajjudActive ? 'gold' : 'normal');
     ctx.textAlign = 'center';
     ctx.fillStyle = state.isTahajjudActive ? '#ffffff' : '#f2d37c';
-    ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    const tahText = state.isTahajjudActive
-      ? `✦ TAHAJJUD ACTIVE  •  Started ${state.tahajjudTime}`
-      : `✦ Tahajjud ${state.tahajjudTime}  •  Fajr Dawn ${state.fajrAstroTime || state.times.fajr}`;
+    const tahText = ur
+      ? state.isTahajjudActive
+        ? `✦ تہجد جاری ہے  •  شروع ${state.tahajjudTime}`
+        : `✦ تہجد ${state.tahajjudTime}  •  فجر ${state.fajrAstroTime || state.times.fajr}`
+      : state.isTahajjudActive
+        ? `✦ TAHAJJUD ACTIVE  •  Started ${state.tahajjudTime}`
+        : `✦ Tahajjud ${state.tahajjudTime}  •  Fajr Dawn ${state.fajrAstroTime || state.times.fajr}`;
+    if (ur) {
+      // Tahajjud Urdu 22px -> 26px (round 3.1), fit to the pill width.
+      this._fitFont(ctx, tahText, 26, 600, NASTALIQ);
+    } else {
+      ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    }
     ctx.fillText(tahText, W / 2, tahY + 1);
 
     // Sunrise • Zenith • Sunset Strip
     const sunY = 998;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ebd083';
-    ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    ctx.fillText(
-      `Sunrise ${state.sunrise}  •  Zenith ${state.zenith || '--:--'}  •  Sunset ${state.sunset}`,
-      W / 2,
-      sunY
-    );
+    if (ur) {
+      // Sun strip Urdu 20px -> 24px (round 3.1), fit to the board width.
+      const sunText = `طلوع آفتاب ${state.sunrise}  •  زوال ${state.zenith || '--:--'}  •  غروب آفتاب ${state.sunset}`;
+      this._fitFont(ctx, sunText, 24, 820, NASTALIQ);
+      ctx.fillText(sunText, W / 2, sunY);
+    } else {
+      ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+      ctx.fillText(
+        `Sunrise ${state.sunrise}  •  Zenith ${state.zenith || '--:--'}  •  Sunset ${state.sunset}`,
+        W / 2,
+        sunY
+      );
+    }
 
     // Live 3D Countdown Bar
     const cdY = 1058;
     const isSoon = state.minutesRemaining !== null && state.minutesRemaining <= 20;
-    this._draw3DBox(ctx, 134, cdY - 28, W - 268, 56, 28, isSoon);
+    this._draw3DBox(ctx, 134, cdY - 28, W - 268, 56, 28, isSoon ? 'gold' : 'normal');
     ctx.fillStyle = isSoon ? '#ffffff' : '#fae39c';
-    ctx.font = '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+    // Urdu mode: Nastaliq first in the stack so the Urdu words in the
+    // countdown ("اگلی نماز: ظہر — …") render in Nastaliq at 29px instead
+    // of a small system fallback; Latin digits keep Inter.
+    ctx.font = ur
+      ? `800 29px ${NASTALIQ}, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif`
+      : '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
     ctx.fillText(state.countdownText || 'Next: Fajr — 00:00:00', W / 2, cdY + 1);
   }
 }

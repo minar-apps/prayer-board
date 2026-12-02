@@ -7,6 +7,9 @@
   --gold: #e7c062;
   --gold-bright: #f8de8b;
   --gold-dim: rgba(231, 192, 98, 0.7);
+  /* Same light green as the current-prayer row on the board (its middle
+     gradient stop): used for the HUD "Now:" line only (round 3.1). */
+  --green-light: #a5e39a;
   --text-main: #f6f3eb;
   --text-muted: rgba(235, 229, 214, 0.72);
   --radius-lg: 18px;
@@ -143,6 +146,25 @@ body,
   animation: pulseGlow 1.5s infinite;
 }
 
+/* Language switch (top bar): pill-shaped, shows the language to switch to. */
+.lang-btn {
+  width: auto;
+  min-width: 38px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', sans-serif;
+  line-height: 1;
+}
+
+/* Same switch at the top of Settings. */
+.lang-btn-settings {
+  padding: 7px 14px;
+  font-size: 13px;
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', sans-serif;
+}
+
 @keyframes pulseGlow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(240, 198, 92, 0.45); }
   50% { box-shadow: 0 0 0 8px rgba(240, 198, 92, 0); }
@@ -178,6 +200,26 @@ body,
   font-size: 12px;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+/* Short in-app toast (GPS feedback, etc.): centred pill above the HUD,
+   auto-hides after a few seconds. */
+.app-toast {
+  position: fixed;
+  bottom: calc(168px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(92vw, 480px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(18, 46, 50, 0.96);
+  border: 1px solid var(--gold-bright);
+  color: var(--text-main);
+  font-size: 13px;
+  text-align: center;
+  z-index: 60;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.48);
 }
 
 /* Sky Scrubber Floating Bar */
@@ -270,13 +312,24 @@ body,
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
 }
 
+/* Now directly above Next (round 3.1/3.2): the two lines stack in the left
+   column, the countdown timer sits to their right, vertically centred.
+   Grid, not flex row — the old mobile rule laid all four items side by
+   side, so Now was beside Next instead of above it. */
 .hud-countdown {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    "now timer"
+    "next timer"
+    "tahajjud timer";
+  column-gap: 14px;
+  row-gap: 2px;
+  align-items: center;
 }
 
 .hud-next-label {
+  grid-area: next;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -284,7 +337,20 @@ body,
   font-weight: 600;
 }
 
+/* "Now:" line above "Next:" (round 3.1): the current prayer, in the same
+   light green as the current-prayer row on the board. The "Next:" line
+   keeps its gold — only the current line is green. */
+.hud-now-label {
+  grid-area: now;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--green-light);
+  font-weight: 600;
+}
+
 .hud-timer {
+  grid-area: timer;
   font-size: 20px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -293,6 +359,7 @@ body,
 }
 
 .hud-tahajjud {
+  grid-area: tahajjud;
   font-size: 11px;
   color: var(--text-muted);
 }
@@ -318,6 +385,186 @@ body,
 
 .hud-btn:hover {
   background: rgba(231, 192, 98, 0.22);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+/* Collapsible <details> sections inside the drawer (Times / Settings) */
+details.details-card summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.details-card summary::-webkit-details-marker {
+  display: none;
+}
+.details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.details-summary .card-label {
+  margin-bottom: 0;
+}
+.details-summary::after {
+  content: '▾';
+  color: var(--gold);
+  font-size: 12px;
+  flex: none;
+  transition: transform 0.2s ease;
+}
+details.details-card[open ] .details-summary::after {
+  transform: rotate(180deg);
+}
+.panel-card-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+}
+.panel-card-inner > .panel-card {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+/* Namaz detail sheet (tap a prayer row) — bottom sheet, board stays visible */
+.namaz-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 10, 14, 0.35);
+  z-index: 30;
+}
+.namaz-sheet {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(94vw, 520px);
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: 10px 18px 18px;
+  border-radius: 22px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  z-index: 31;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55);
+}
+.namaz-sheet-handle {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  margin: 2px auto 10px;
+}
+.namaz-sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.namaz-sheet-eyebrow {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  font-weight: 700;
+}
+.namaz-sheet-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1.15;
+}
+.namaz-sheet-time {
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.namaz-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.namaz-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.namaz-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  flex: none;
+}
+.namaz-value {
+  text-align: right;
+  font-weight: 600;
+}
+
+/* Fazila (virtue) block in the prayer detail sheet. */
+.namaz-fazila {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(231, 192, 98, 0.1);
+  border: 1px solid rgba(231, 192, 98, 0.28);
+}
+.namaz-fazila-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  margin-bottom: 5px;
+}
+.namaz-fazila-quote {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  font-style: italic;
+  color: #fdf6dd;
+}
+.namaz-fazila-quote[dir='rtl'] {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  font-style: normal;
+  font-size: 16px;
+  line-height: 2;
+  text-align: right;
+}
+.namaz-fazila-ref {
+  margin: 5px 0 0;
+  font-size: 11px;
+  color: var(--gold-dim);
+  text-align: right;
+}
+
+/* Prohibited-times note in the prayer detail sheet. */
+.namaz-note {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.namaz-note[dir='rtl'] {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  font-size: 14px;
+  line-height: 1.9;
+  text-align: right;
+}
+.hud-btn.active {
+  background: rgba(231, 192, 98, 0.28);
   border-color: var(--gold);
   color: var(--gold-bright);
 }
@@ -381,7 +628,7 @@ body,
 
 .drawer-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   padding: 10px 14px 0;
   gap: 6px;
   border-bottom: 1px solid rgba(231, 192, 98, 0.15);
@@ -651,17 +898,33 @@ body,
   border-color: var(--gold);
 }
 
-.city-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
 .mosques-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* "Show more mosques" — the rest of the nearest list, collapsed. */
+.mosque-more {
+  margin-top: 2px;
+}
+.mosque-more-summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--gold-bright);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 4px;
+}
+.mosque-more-summary::-webkit-details-marker {
+  display: none;
+}
+.mosque-more-summary::after {
+  content: ' ▾';
+  color: var(--gold);
+}
+.mosque-more .mosques-list {
+  margin-top: 10px;
 }
 
 .mosque-card {
@@ -889,14 +1152,13 @@ body,
     padding: 12px 14px;
   }
   .hud-countdown {
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    /* Keep the grid stacking (Now above Next, timer right) on phones too:
+       the old row layout put Now beside Next. */
+    column-gap: 10px;
   }
   .hud-quick-actions {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
   .hud-btn {
     padding: 8px 4px;
@@ -905,4 +1167,94 @@ body,
   .sky-pill {
     display: none;
   }
+  /* The mobile HUD is taller (stacked), so the scrubber floats higher. */
+  .sky-scrubber {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---- Urdu mode ---- */
+/* Inter stays first in the stack: Latin text and numerals keep their
+   Inter shapes, while Urdu (Arabic-script) glyphs fall through to the
+   Nastaliq font automatically. Times keep Western numerals. */
+html[lang='ur'] body {
+  font-family: 'Inter', 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', sans-serif;
+}
+/* Numeric readouts keep Inter's tabular digits. */
+html[lang='ur'] .hud-timer,
+html[lang='ur'] input[type='time'],
+html[lang='ur'] input[type='date'],
+html[lang='ur'] .mosque-dist,
+html[lang='ur'] .sched-item span,
+html[lang='ur'] .namaz-sheet-time {
+  font-family: 'Inter', sans-serif;
+}
+/* The sheet title and big labels read best in full Nastaliq. */
+html[lang='ur'] .namaz-sheet-title {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  line-height: 1.9;
+}
+html[lang='ur'] .drawer-title,
+html[lang='ur'] .tab-btn,
+html[lang='ur'] .card-label,
+html[lang='ur'] .hud-btn,
+html[lang='ur'] .hud-now-label,
+html[lang='ur'] .hud-next-label,
+html[lang='ur'] .hud-tahajjud,
+html[lang='ur'] .namaz-sheet-eyebrow,
+html[lang='ur'] .namaz-label,
+html[lang='ur'] .namaz-value,
+html[lang='ur'] .namaz-fazila-quote,
+html[lang='ur'] .namaz-note,
+html[lang='ur'] .scrubber-title,
+html[lang='ur'] .chip-btn,
+html[lang='ur'] .helper-text {
+  line-height: 1.9;
+}
+/* Urdu text is bigger everywhere (round 3.1 — it was hard to read):
+   Nastaliq needs the size bump to stay legible; line-height 1.9 above
+   keeps descenders from clipping. English sizes are unchanged. */
+html[lang='ur'] .hud-now-label,
+html[lang='ur'] .hud-next-label {
+  font-size: 15px;
+}
+html[lang='ur'] .hud-tahajjud {
+  font-size: 14px;
+}
+html[lang='ur'] .hud-btn {
+  font-size: 15px;
+}
+html[lang='ur'] .drawer-title {
+  font-size: 23px;
+}
+html[lang='ur'] .tab-btn {
+  font-size: 16px;
+}
+html[lang='ur'] .card-label {
+  font-size: 15px;
+}
+html[lang='ur'] .helper-text {
+  font-size: 15px;
+}
+html[lang='ur'] .namaz-sheet-title {
+  font-size: 32px;
+}
+html[lang='ur'] .namaz-sheet-eyebrow {
+  font-size: 14px;
+}
+html[lang='ur'] .namaz-label,
+html[lang='ur'] .namaz-value {
+  font-size: 17px;
+}
+html[lang='ur'] .namaz-fazila-quote {
+  font-size: 17px;
+}
+html[lang='ur'] .namaz-note {
+  font-size: 15px;
+}
+html[lang='ur'] .scrubber-title {
+  font-size: 15px;
+}
+html[lang='ur'] .chip-btn {
+  font-size: 14px;
 }

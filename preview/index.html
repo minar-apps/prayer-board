@@ -17,11 +17,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-C2PHat0x.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-ClXxAxpc.css">
+    <script type="module" crossorigin src="./assets/index-C3VPzs8s.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BoFkjyoE.css">
   </head>
   <body>
     <div id="app">
@@ -44,6 +44,7 @@
             <span id="live-clock-text">--:--</span>
           </div>
 
+          <button id="btn-lang-toggle" class="glass-icon-btn lang-btn" title="Switch language / زبان بدلیں" aria-label="Switch language">اردو</button>
           <button id="btn-open-drawer" class="glass-icon-btn" title="Times & Settings" aria-label="Open Controls">
             ☰
           </button>
@@ -53,23 +54,23 @@
       <!-- Active Azan / 20-Min Reminder Toast Banner -->
       <div id="alarm-banner" class="alarm-banner hidden" role="alert">
         <div class="alarm-banner-content">
-          <div class="alarm-title" id="alarm-banner-title">🕌 Prayer Reminder</div>
-          <div class="alarm-sub" id="alarm-banner-sub">Next prayer starts in 20 minutes</div>
+          <div class="alarm-title" id="alarm-banner-title" data-i18n="alarm.title">🕌 Prayer Reminder</div>
+          <div class="alarm-sub" id="alarm-banner-sub" data-i18n="alarm.sub">Next prayer starts in 20 minutes</div>
         </div>
-        <button id="btn-dismiss-alarm" class="btn-gold-sm">Stop Azan</button>
+        <button id="btn-dismiss-alarm" class="btn-gold-sm" data-i18n="alarm.stop">Stop Azan</button>
       </div>
 
       <!-- Floating Time-of-Day Scrubber Popover (optional quick preview) -->
       <div id="sky-scrubber-bar" class="sky-scrubber hidden">
         <div class="scrubber-header">
-          <span class="scrubber-title">3D Sky Preview: <strong id="scrubber-time-label">Live</strong></span>
+          <span class="scrubber-title"><span data-i18n="scrubber.title">3D Sky Preview:</span> <strong id="scrubber-time-label">Live</strong></span>
           <div class="scrubber-presets">
-            <button class="chip-btn" data-preset="tahajjud">Tahajjud</button>
-            <button class="chip-btn" data-preset="sunrise">Sunrise</button>
-            <button class="chip-btn" data-preset="noon">Daylight</button>
-            <button class="chip-btn" data-preset="sunset">Sunset</button>
+            <button class="chip-btn" data-preset="tahajjud" data-i18n="scrubber.tahajjud">Tahajjud</button>
+            <button class="chip-btn" data-preset="sunrise" data-i18n="scrubber.sunrise">Sunrise</button>
+            <button class="chip-btn" data-preset="noon" data-i18n="scrubber.noon">Daylight</button>
+            <button class="chip-btn" data-preset="sunset" data-i18n="scrubber.sunset">Sunset</button>
             <button class="chip-btn" data-preset="night">9:42 PM</button>
-            <button class="chip-btn chip-live" data-preset="live">● Live</button>
+            <button class="chip-btn chip-live" data-preset="live" data-i18n="scrubber.live">● Live</button>
           </div>
         </div>
         <input id="sky-slider" type="range" min="0" max="1439" step="1" value="1080" aria-label="Preview time of day" />
@@ -84,11 +85,14 @@
         </div>
 
         <div class="hud-quick-actions">
+          <button id="btn-toggle-sky" class="hud-btn" title="Preview the sky at any time of day" aria-pressed="false">
+            ☀ <span data-i18n="hud.sky">Sky</span>
+          </button>
           <button id="btn-toggle-room" class="hud-btn" title="See the whole mosque room, both windows" aria-pressed="false">
             🪟 Room
           </button>
           <button id="btn-open-settings" class="hud-btn" title="Mosques, Azan & 3D View settings">
-            ⚙ Settings
+            ⚙ <span data-i18n="hud.settings">Settings</span>
           </button>
         </div>
       </footer>
@@ -98,60 +102,60 @@
       <aside id="control-drawer" class="control-drawer hidden" aria-label="Settings and Schedule">
         <div class="drawer-header">
           <div>
-            <h1 class="drawer-title">Mosque Prayer Board</h1>
+            <h1 class="drawer-title" data-i18n="drawer.title">Mosque Prayer Board</h1>
             <p class="drawer-subtitle" id="drawer-subtitle">Baitul Ghaffār • Tarbiyat.ca 2026</p>
           </div>
           <button id="btn-close-drawer" class="close-btn" aria-label="Close panel">✕</button>
         </div>
 
         <nav class="drawer-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="schedule" role="tab">Times</button>
-          <button class="tab-btn" data-tab="settings" role="tab">Settings</button>
+          <button class="tab-btn active" data-tab="schedule" role="tab" data-i18n="tabs.times">Times</button>
+          <button class="tab-btn" data-tab="settings" role="tab" data-i18n="tabs.settings">Settings</button>
         </nav>
 
         <div class="drawer-body">
           <!-- TAB 1: SCHEDULE & MANUAL OVERRIDES -->
           <section id="tab-schedule" class="tab-panel active">
             <div class="panel-card">
-              <div class="card-label">Timing Source</div>
+              <div class="card-label" data-i18n="times.source">Timing Source</div>
               <div class="segmented-control">
-                <button id="mode-tarbiyat" class="seg-btn active">Tarbiyat.ca 2026 Table</button>
-                <button id="mode-astro" class="seg-btn">City Prescribed (Al-Islam)</button>
+                <button id="mode-tarbiyat" class="seg-btn active" data-i18n="times.tarbiyat">Tarbiyat.ca 2026 Table</button>
+                <button id="mode-astro" class="seg-btn" data-i18n="times.astro">City Prescribed (Al-Islam)</button>
               </div>
-              <p class="helper-text" id="schedule-source-note">
+              <p class="helper-text" id="schedule-source-note" data-i18n-html="times.note">
                 Automatically follows the official 2026 Baitul Islam / GTA effective dates from
                 <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>.
               </p>
               <div class="effective-meta" id="effective-meta">
-                <span>Active: <strong id="active-effective-date">Dec 25</strong></span>
-                <span>Next change: <strong id="next-effective-date">Jan 2</strong></span>
+                <span><span data-i18n="times.active">Active:</span> <strong id="active-effective-date">Dec 25</strong></span>
+                <span><span data-i18n="times.nextChange">Next change:</span> <strong id="next-effective-date">Jan 2</strong></span>
               </div>
             </div>
 
             <div class="panel-card">
               <div class="card-header-row">
-                <div class="card-label">Quick Custom Override</div>
-                <button id="btn-reset-overrides" class="link-btn">Reset to Official</button>
+                <div class="card-label" data-i18n="times.override">Quick Custom Override</div>
+                <button id="btn-reset-overrides" class="link-btn" data-i18n="times.resetOfficial">Reset to Official</button>
               </div>
-              <p class="helper-text">Change any individual prayer time for your board anytime.</p>
+              <p class="helper-text" data-i18n="times.overrideHelp">Change any individual prayer time for your board anytime.</p>
               <div id="custom-override-rows" class="override-list"></div>
             </div>
 
             <details class="panel-card details-card">
               <summary class="details-summary">
-                <span class="card-label">2026 Effective Date Table</span>
+                <span class="card-label" data-i18n="times.table">2026 Effective Date Table</span>
               </summary>
               <div class="table-actions" style="margin-bottom:8px">
-                <button id="btn-export-json" class="link-btn" type="button">Export JSON</button>
+                <button id="btn-export-json" class="link-btn" type="button" data-i18n="times.exportJson">Export JSON</button>
                 <label class="link-btn file-label">
-                  Import 2027 JSON
+                  <span data-i18n="times.importJson">Import 2027 JSON</span>
                   <input id="input-import-json" type="file" accept=".json" hidden />
                 </label>
               </div>
               <div class="date-preview-row">
-                <label for="preview-date-input">Preview any date:</label>
+                <label for="preview-date-input" data-i18n="times.previewDate">Preview any date:</label>
                 <input id="preview-date-input" type="date" />
-                <button id="btn-reset-date" class="link-btn">Today</button>
+                <button id="btn-reset-date" class="link-btn" data-i18n="times.today">Today</button>
               </div>
               <div id="schedule-table-list" class="schedule-table-list"></div>
             </details>
@@ -159,69 +163,76 @@
 
           <!-- TAB 2: SETTINGS — Mosques, Azan & 3D View, each collapsible -->
           <section id="tab-settings" class="tab-panel">
+            <div class="panel-card lang-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="settings.language">Language</div>
+                <button id="btn-lang-toggle-settings" class="hud-btn lang-btn-settings" type="button">اردو</button>
+              </div>
+              <p class="helper-text" data-i18n="settings.languageHelp">Switch the whole board between English and Urdu.</p>
+            </div>
+
             <details class="panel-card details-card" open>
-              <summary class="details-summary"><span class="card-label">Mosques — Location &amp; Nearest</span></summary>
+              <summary class="details-summary"><span class="card-label" data-i18n="mosques.title">Mosques — Location &amp; Nearest</span></summary>
               <div class="panel-card-inner">
                 <div class="panel-card">
-                  <div class="card-label">Your Location / City</div>
+                  <div class="card-label" data-i18n="mosques.location">Your Location / City</div>
                   <div class="search-row">
-                    <input id="city-search-input" type="text" placeholder="Search any city (e.g. Calgary, London, Chicago)..." />
-                    <button id="btn-city-search" class="btn-gold-sm">Search</button>
+                    <input id="city-search-input" type="text" data-i18n-placeholder="mosques.searchPlaceholder" placeholder="Search any city (e.g. Calgary, London, Chicago)..." />
+                    <button id="btn-city-search" class="btn-gold-sm" data-i18n="mosques.search">Search</button>
                   </div>
                   <div id="city-search-results" class="search-results hidden"></div>
-                  <button id="btn-detect-gps" class="btn-outline-full">📍 Detect My Current Location (GPS)</button>
-                  <div class="city-chips" id="popular-city-chips"></div>
+                  <button id="btn-detect-gps" class="btn-outline-full" data-i18n="mosques.gps">📍 Detect My Current Location (GPS)</button>
                 </div>
                 <div class="panel-card">
-                  <div class="card-label">Nearest Ahmadiyya Mosques &amp; Namaz Centers</div>
-                  <p class="helper-text" id="mosque-distance-note">Sorted by distance from your selected location.</p>
+                  <div class="card-label" data-i18n="mosques.nearest">Nearest Ahmadiyya Mosques &amp; Namaz Centers</div>
+                  <p class="helper-text" id="mosque-distance-note" data-i18n="mosques.sorted">Sorted by distance from your selected location.</p>
                   <div id="nearest-mosques-list" class="mosques-list"></div>
                 </div>
               </div>
             </details>
 
             <details class="panel-card details-card">
-              <summary class="details-summary"><span class="card-label">Azan &amp; 20-Minute Alarms</span></summary>
+              <summary class="details-summary"><span class="card-label" data-i18n="azan.title">Azan &amp; 20-Minute Alarms</span></summary>
               <div class="panel-card-inner">
                 <div class="panel-card">
                   <div class="card-header-row">
-                    <div class="card-label">Azan Audio &amp; Pre-Prayer Alarm</div>
+                    <div class="card-label" data-i18n="azan.audio">Azan Audio &amp; Pre-Prayer Alarm</div>
                     <label class="switch">
                       <input id="toggle-master-alarm" type="checkbox" checked />
                       <span class="slider"></span>
                     </label>
                   </div>
                   <div class="alarm-controls-row">
-                    <button id="btn-test-azan" class="btn-gold">▶ Play Azan</button>
+                    <button id="btn-test-azan" class="btn-gold" data-i18n="azan.play">▶ Play Azan</button>
                     <div class="vol-wrap">
-                      <span>Vol</span>
+                      <span data-i18n="azan.vol">Vol</span>
                       <input id="azan-volume" type="range" min="0" max="1" step="0.05" value="0.85" />
                     </div>
                   </div>
                   <div class="lead-time-row">
-                    <label for="alarm-lead-minutes">Play Azan before prayer:</label>
+                    <label for="alarm-lead-minutes" data-i18n="azan.lead">Play Azan before prayer:</label>
                     <select id="alarm-lead-minutes">
-                      <option value="20" selected>20 minutes before</option>
-                      <option value="15">15 minutes before</option>
-                      <option value="10">10 minutes before</option>
-                      <option value="5">5 minutes before</option>
-                      <option value="0">At exact prayer time</option>
+                      <option value="20" selected data-i18n="azan.lead20">20 minutes before</option>
+                      <option value="15" data-i18n="azan.lead15">15 minutes before</option>
+                      <option value="10" data-i18n="azan.lead10">10 minutes before</option>
+                      <option value="5" data-i18n="azan.lead5">5 minutes before</option>
+                      <option value="0" data-i18n="azan.lead0">At exact prayer time</option>
                     </select>
                   </div>
                   <div id="prayer-alarm-toggles" class="prayer-toggles-grid"></div>
                 </div>
                 <div class="panel-card">
-                  <div class="card-label">Phone Notifications &amp; Locked-Screen Alarms</div>
-                  <p class="helper-text">
+                  <div class="card-label" data-i18n="azan.notifTitle">Phone Notifications &amp; Locked-Screen Alarms</div>
+                  <p class="helper-text" data-i18n-html="azan.notifHelp">
                     Enable browser notifications for when the app is open, and use <strong>Add to Phone Calendar (.ics)</strong>
                     for guaranteed native alarms 20 minutes before every prayer even when your phone is locked.
                   </p>
                   <div class="stack-btns">
-                    <button id="btn-enable-notifs" class="btn-outline-full">🔔 Enable Browser / PWA Notifications</button>
-                    <button id="btn-export-ics" class="btn-gold-full">📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)</button>
-                    <button id="btn-wakelock" class="btn-outline-full">💡 Keep Screen Awake (Wall Display Mode: Off)</button>
+                    <button id="btn-enable-notifs" class="btn-outline-full" data-i18n="azan.enableNotifs">🔔 Enable Browser / PWA Notifications</button>
+                    <button id="btn-export-ics" class="btn-gold-full" data-i18n="azan.exportIcs">📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)</button>
+                    <button id="btn-wakelock" class="btn-outline-full" data-i18n="azan.wakelockOff">💡 Keep Screen Awake (Wall Display Mode: Off)</button>
                   </div>
-                  <p class="helper-text small-note">
+                  <p class="helper-text small-note" data-i18n="azan.iphoneTip">
                     Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.
                   </p>
                 </div>
@@ -229,25 +240,24 @@
             </details>
 
             <details class="panel-card details-card">
-              <summary class="details-summary"><span class="card-label">3D View — Room, Sky &amp; Camera</span></summary>
+              <summary class="details-summary"><span class="card-label" data-i18n="view3d.title">3D View — Room, Sky &amp; Camera</span></summary>
               <div class="panel-card-inner">
                 <div class="panel-card">
-                  <div class="card-label">3D Mosque Lighting &amp; Camera</div>
-                  <p class="helper-text">
+                  <div class="card-label" data-i18n="view3d.lighting">3D Mosque Lighting &amp; Camera</div>
+                  <p class="helper-text" data-i18n="view3d.dragHelp">
                     Drag anywhere on the 3D mosque view to gently look around. The window light, sunbeams, stars, and brass pendant lamps automatically match your real local time.
                   </p>
                   <div class="toggle-row">
-                    <span>Gentle Ambient Camera Motion</span>
+                    <span data-i18n="view3d.motion">Gentle Ambient Camera Motion</span>
                     <label class="switch">
                       <input id="toggle-camera-motion" type="checkbox" checked />
                       <span class="slider"></span>
                     </label>
                   </div>
                   <div class="stack-btns" style="margin-top: 12px;">
-                    <button id="btn-reset-camera" class="btn-outline-full">↺ Reset 3D Camera View</button>
-                    <button id="btn-open-scrubber-from-tab" class="btn-gold-full">☀ Open Day / Night Sky Scrubber</button>
+                    <button id="btn-reset-camera" class="btn-outline-full" data-i18n="view3d.reset">↺ Reset 3D Camera View</button>
                   </div>
-                  <p class="helper-text small-note" style="margin-top:10px">Tip: tap <b>Room</b> at the bottom of the screen to see the whole mosque room, both arched windows included. Tap the board again to come back to the prayer board.</p>
+                  <p class="helper-text small-note" style="margin-top:10px" data-i18n="view3d.tip">Tip: tap ☀ Sky at the bottom of the screen to preview the sky at any time of day, and 🪟 Room to see the whole mosque room.</p>
                 </div>
               </div>
             </details>
@@ -268,9 +278,15 @@
           <button id="btn-close-namaz" class="close-btn" aria-label="Close prayer details">✕</button>
         </div>
         <div class="namaz-sheet-body">
-          <div class="namaz-row"><span class="namaz-label">Time window</span><span class="namaz-value" id="namaz-window"></span></div>
-          <div class="namaz-row"><span class="namaz-label">Rakats</span><span class="namaz-value" id="namaz-rakats"></span></div>
-          <div class="namaz-row"><span class="namaz-label">Countdown</span><span class="namaz-value" id="namaz-countdown"></span></div>
+          <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.window">Time window</span><span class="namaz-value" id="namaz-window"></span></div>
+          <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.rakats">Rakats</span><span class="namaz-value" id="namaz-rakats"></span></div>
+          <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.countdown">Countdown</span><span class="namaz-value" id="namaz-countdown"></span></div>
+          <div class="namaz-fazila">
+            <div class="namaz-fazila-label" data-i18n="sheet.fazila">Fazila</div>
+            <p class="namaz-fazila-quote" id="namaz-fazila-quote" dir="ltr"></p>
+            <p class="namaz-fazila-ref" id="namaz-fazila-ref"></p>
+          </div>
+          <p class="namaz-note" id="namaz-note" dir="ltr"></p>
           <div class="namaz-row namaz-azan-row">
             <span class="namaz-label" id="namaz-azan-label">Azan 20 min before</span>
             <label class="switch">
@@ -278,7 +294,7 @@
               <span class="slider"></span>
             </label>
           </div>
-          <button id="btn-namaz-play-azan" class="btn-gold-full">▶ Play Azan</button>
+          <button id="btn-namaz-play-azan" class="btn-gold-full" data-i18n="azan.play">▶ Play Azan</button>
         </div>
       </section>
     </div>

@@ -102,34 +102,50 @@ export class MosqueScene {
       { key: 'ishaa', centerY: 844 }
     ];
 
-    // ONE shared quad for the card in ALL photos (round 3.1). The four
-    // renders are NOT aligned — the panel sits lowest in daylight (top y
-    // 0.281), then sunrise (0.268), sunset (0.253), night (0.245) — and
-    // the round-3 fix gave each photo its own quad, blended by the same
-    // weights as the crossfade. That made the card MOVE whenever the
-    // photo changed (live time passing, or dragging the Sky slider):
-    // the card glided between the four frame positions instead of
-    // staying put. So the card now uses the INTERSECTION of the four
-    // measured frame quads — daylight's top edge + night's bottom edge
-    // (left/right edges are x 0.4196 / 0.7400 in every photo):
-    //   daylight TL(0.4196,0.2808) TR(0.7400,0.2308) BR(0.7400,0.6125) BL(0.4196,0.6233)
-    //   sunrise  TL(0.4196,0.2683) TR(0.7400,0.2167) BR(0.7400,0.6200) BL(0.4196,0.6317)
-    //   sunset   TL(0.4196,0.2533) TR(0.7400,0.1925) BR(0.7400,0.5850) BL(0.4196,0.5967)
-    //   night    TL(0.4196,0.2450) TR(0.7400,0.1942) BR(0.7400,0.5783) BL(0.4196,0.5908)
-    // Top edge = highest top = daylight's top; bottom edge = lowest
-    // bottom = night's bottom. The shared quad sits inside every frame:
-    //   daylight: top flush, bottom 0.032-0.034 (~39px) inside
-    //   sunrise:  top 0.013 (~15px) inside, bottom 0.041 (~50px) inside
-    //   sunset:   top 0.028 (~33px) inside, bottom 0.006-0.007 (~7px) inside
-    //   night:    top 0.036 (~43px) inside, bottom flush
-    // The card therefore NEVER moves when the photo changes: only the
-    // photo layers' opacity crossfades. No quad blending anywhere.
-    this.quadNorm = [
-      [0.4196, 0.2808], // Top-Left     (daylight top)
-      [0.7400, 0.2308], // Top-Right    (daylight top)
-      [0.7400, 0.5783], // Bottom-Right (night bottom)
-      [0.4196, 0.5908] // Bottom-Left  (night bottom)
-    ];
+    // Exact normalized inner corners of the dark screen panel inside the
+    // bronze frame, measured DIRECTLY from each photo (pixel luminance
+    // edge-fitting on the 896x1200 renders, then visually confirmed by
+    // overlaying the quad on each photo — the green quad hugs the panel
+    // on all four). The four renders are NOT aligned: the panel sits
+    // lowest in daylight (top y 0.281), then sunrise (0.268), sunset
+    // (0.253), night (0.245). Each photo gets its own measured quad;
+    // updateLighting blends them by the same weights as the crossfade
+    // so the card glides with the frame and FILLS it in every photo.
+    // Left/right panel edges are x 0.4196 / 0.7400 in every photo.
+    // (Round 3.1 tried ONE shared quad — the intersection of the four
+    // frames — so the card would never move, but Musty rejected it:
+    // the card came out ~10% too small with a big empty dark strip
+    // below it. Round 3.3 reverts to per-photo quads, his explicit
+    // trade-off: the card fills the frame, and follows the frame when
+    // the photo changes between day and night.)
+    this.quadByPhoto = {
+      daylight: [
+        [0.4196, 0.2808], // Top-Left     (376, 337) px
+        [0.7400, 0.2308], // Top-Right    (663, 277) px
+        [0.7400, 0.6125], // Bottom-Right (663, 735) px
+        [0.4196, 0.6233] // Bottom-Left  (376, 748) px
+      ],
+      sunrise: [
+        [0.4196, 0.2683], // (376, 322) px
+        [0.7400, 0.2167], // (663, 260) px
+        [0.7400, 0.6200], // (663, 744) px
+        [0.4196, 0.6317] // (376, 758) px
+      ],
+      sunset: [
+        [0.4196, 0.2533], // (376, 304) px
+        [0.7400, 0.1925], // (663, 231) px
+        [0.7400, 0.5850], // (663, 702) px
+        [0.4196, 0.5967] // (376, 716) px
+      ],
+      night: [
+        [0.4196, 0.2450], // (376, 294) px
+        [0.7400, 0.1942], // (663, 233) px
+        [0.7400, 0.5783], // (663, 694) px
+        [0.4196, 0.5908] // (376, 709) px
+      ]
+    };
+    // Current blended quad (starts at daylight).
+    this.quadNorm = this.quadByPhoto.daylight;
 
     this._buildDOM();
     this._layoutStage();
@@ -392,9 +408,9 @@ export class MosqueScene {
    * 'transform 0.25s linear' from the last photo crossfade. During a
    * board↔room zoom the matrix then lagged 0.25s behind the stage size
    * and the card visibly slid off the frame mid-zoom before catching up
-   * — the slide Musty saw. Always 'none', plain. The quad is constant
-   * now (round 3.1 shared quad), so there is no quad blending to lag
-   * behind anything either.
+   * — the slide Musty saw. Always 'none', plain. The quad blending in
+   * updateLighting already animates smoothly, so the card glides with
+   * the frame with no CSS transition at all.
    */
   _refreshBoardTransform() {
     const m = this._computeBoardMatrix();
@@ -485,12 +501,37 @@ export class MosqueScene {
       wNight = t;
     }
 
-    // The card uses ONE shared quad (the intersection of the four
-    // measured frames, set in the constructor), so it NEVER moves when
-    // the photo changes: only the photo layers' opacity crossfades
-    // below. No quad blending — blending was the bug: it made the card
-    // glide between the four frame positions whenever the day changed
-    // or the Sky slider was dragged (round 3.1).
+    // The four renders are not aligned: the panel sits lowest in daylight
+    // (top y 0.281), then sunrise (0.268), sunset (0.253), night (0.245).
+    // Blend the per-photo frame quads by the same weights as the crossfade,
+    // and re-pin the card, so the blue card glides with the frame when the
+    // day changes instead of sliding off it. (The frame stays put — the
+    // card follows it. Round 3.3: this is Musty's explicit trade-off —
+    // the card FILLS the frame in every photo, and moves slightly with
+    // the frame on a day/night change, rather than staying still but
+    // too small as the round-3.1 shared quad made it.)
+    const blended = [0, 1, 2, 3].map((i) => [
+      wNight * this.quadByPhoto.night[i][0] +
+        wSunrise * this.quadByPhoto.sunrise[i][0] +
+        wDay * this.quadByPhoto.daylight[i][0] +
+        wSunset * this.quadByPhoto.sunset[i][0],
+      wNight * this.quadByPhoto.night[i][1] +
+        wSunrise * this.quadByPhoto.sunrise[i][1] +
+        wDay * this.quadByPhoto.daylight[i][1] +
+        wSunset * this.quadByPhoto.sunset[i][1]
+    ]);
+    const moved = blended.some(
+      (pt, i) =>
+        Math.abs(pt[0] - this.quadNorm[i][0]) > 0.0005 ||
+        Math.abs(pt[1] - this.quadNorm[i][1]) > 0.0005
+    );
+    if (moved) {
+      this.quadNorm = blended;
+      // The per-frame recompute (view animation) or the immediate re-pin
+      // here already uses the latest quad — no CSS transition on the
+      // transform, ever (see _refreshBoardTransform).
+      if (!this._viewAnimId) this._refreshBoardTransform();
+    }
 
     // Stack opacities cleanly (night base = 1, upper layers crossfade on top)
     this.layers.night.style.opacity = '1';

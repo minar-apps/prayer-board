@@ -8,10 +8,25 @@ export class AlarmManager {
     this.audio = new Audio('./audio/azan.mp3');
     this.audio.preload = 'auto';
     this.isPlaying = false;
+    this.loadError = null;
     this.firedKeys = new Set();
     this.wakeLock = null;
     this.onPlaybackChange = null;
     this.onAlarmTrigger = null;
+    // iOS Safari / Chrome refuse timer-triggered audio until the user
+    // has interacted with the page: play() from the 1-second tick is
+    // rejected with NotAllowedError and the Azan stays silent even
+    // though the reminder banner fires. Unlock media playback on the
+    // first gesture (any tap / key press) by playing a short silent
+    // clip inside that gesture. A separate silent element is used so
+    // the Azan element's own play/pause events — which drive the
+    // banner and the Play/Stop buttons — are never touched.
+    this._audioUnlocked = false;
+    this._unlockAudio = null;
+    const unlock = () => this.unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('touchstart', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
 
     this.audio.addEventListener('ended', () => {
       this.isPlaying = false;
@@ -25,6 +40,50 @@ export class AlarmManager {
       this.isPlaying = true;
       this.onPlaybackChange?.(true);
     });
+    this.audio.addEventListener('error', () => {
+      this.loadError = this.audio.error ? this.audio.error.code : 'unknown';
+    });
+  }
+
+  // Play ~0.1 s of silence inside a user gesture so later
+  // timer-triggered playAzan() calls are allowed. Safe to call any
+  // number of times; only the first gesture does anything.
+  unlockAudio() {
+    if (this._audioUnlocked) return;
+    this._audioUnlocked = true;
+    try {
+      if (!this._unlockAudio) {
+        // 0.1 s of silence as an 8 kHz 8-bit mono WAV (800 samples).
+        const sampleRate = 8000;
+        const dataSize = 800;
+        const buf = new ArrayBuffer(44 + dataSize);
+        const v = new DataView(buf);
+        const str = (off, s) => {
+          for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i));
+        };
+        str(0, 'RIFF');
+        v.setUint32(4, 36 + dataSize, true);
+        str(8, 'WAVE');
+        str(12, 'fmt ');
+        v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true); // PCM
+        v.setUint16(22, 1, true); // mono
+        v.setUint32(24, sampleRate, true);
+        v.setUint32(28, sampleRate, true); // byte rate
+        v.setUint16(32, 1, true); // block align
+        v.setUint16(34, 8, true); // bits per sample
+        str(36, 'data');
+        v.setUint32(40, dataSize, true);
+        const bytes = new Uint8Array(buf);
+        bytes.fill(128, 44); // 128 = silence for unsigned 8-bit PCM
+        this._unlockAudio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+      }
+      const p = this._unlockAudio.play();
+      if (p) p.catch(() => {});
+    } catch {
+      // Unlock is best-effort: if it fails, the banner's tap-to-play
+      // button (a real gesture) still lets the user hear the Azan.
+    }
   }
 
   setVolume(vol) {
@@ -96,9 +155,13 @@ export class AlarmManager {
 
   /**
    * Check whether any enabled prayer is `leadMinutes` away right now.
-   * Fires once per prayer per day.
+   * Fires once per prayer per day. The alarm callback reports whether
+   * the Azan actually started playing: when the browser blocks
+   * timer-triggered audio (no user gesture yet), playAzan() rejects
+   * and `played` is false, so the banner can offer a tap-to-play
+   * button instead of claiming "Stop Azan" while nothing sounds.
    */
-  checkAlarms({ nowDate, currentMinutes, prayersList, enabledMap, leadMinutes = 20, masterEnabled = true }) {
+  async checkAlarms({ nowDate, currentMinutes, prayersList, enabledMap, leadMinutes = 20, masterEnabled = true }) {
     if (!masterEnabled) return;
     const dayKey = nowDate.toISOString().slice(0, 10);
 
@@ -113,9 +176,9 @@ export class AlarmManager {
         if (!this.firedKeys.has(fireId)) {
           this.firedKeys.add(fireId);
           const msg = `${p.label} starts in ${leadMinutes} minutes (${p.displayTime})`;
-          this.playAzan();
+          const played = await this.playAzan();
           this.sendNotification(`🕌 ${p.label} in ${leadMinutes} min`, msg);
-          this.onAlarmTrigger?.({ prayer: p, message: msg, leadMinutes });
+          this.onAlarmTrigger?.({ prayer: p, message: msg, leadMinutes, played });
         }
       }
     }

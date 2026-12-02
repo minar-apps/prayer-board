@@ -883,6 +883,17 @@ export class MosqueScene {
    * to the 2D strip warp).
    */
   _initBoardGL() {
+    // LOD bias (sharpening): a negative bias makes the GPU sample
+    // sharper mip levels. Stock trilinear (bias 0) blends in the half-res
+    // level and softens the board vs the old compositor path — Musty
+    // called the result blurry. Measured Dec 2: bias -0.5 + anisotropy
+    // 16 matches the old matrix3d crispness on gold + dark rows,
+    // desktop + phone, with the dots still gone. Bias -1.0 was tried
+    // too — no visible gain, and it removes the mip protection where
+    // the warp compresses most (top edge), so -0.5 ships. A 2x source
+    // canvas was not needed: the template is 896px native, and the text
+    // is already crisp at -0.5.
+    const lodBias = this._boardLodBias ?? -0.5;
     let gl = null;
     try {
       gl = this.displayCanvas.getContext('webgl2', {
@@ -897,10 +908,21 @@ export class MosqueScene {
     }
     if (!gl) return null;
     try {
-      const vs = `attribute vec3 a_pos; attribute vec2 a_uv; varying vec2 v_uv;
+      // GLSL ES 3.00: texture() takes a LOD bias, which the 1.00
+      // texture2D() cannot express in a fragment shader. highp
+      // varyings: mediump UVs quantise to ~1 texel, softening edges
+      // further; guarded for GPUs without fragment highp support.
+      const vs = `#version 300 es
+        in vec3 a_pos; in vec2 a_uv; out vec2 v_uv;
         void main() { gl_Position = vec4(a_pos.xy, 0.0, a_pos.z); v_uv = a_uv; }`;
-      const fs = `precision mediump float; varying vec2 v_uv; uniform sampler2D u_tex;
-        void main() { gl_FragColor = texture2D(u_tex, v_uv); }`;
+      const fs = `#version 300 es
+        #ifdef GL_FRAGMENT_PRECISION_HIGH
+        precision highp float;
+        #else
+        precision mediump float;
+        #endif
+        in vec2 v_uv; uniform sampler2D u_tex; uniform float u_bias; out vec4 o;
+        void main() { o = texture(u_tex, v_uv, u_bias); }`;
       const compile = (type, src) => {
         const sh = gl.createShader(type);
         gl.shaderSource(sh, src);
@@ -918,6 +940,8 @@ export class MosqueScene {
         throw new Error('board program: ' + gl.getProgramInfoLog(prog));
       }
       gl.useProgram(prog);
+      const locBias = gl.getUniformLocation(prog, 'u_bias');
+      gl.uniform1f(locBias, lodBias);
       const tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       // NO UNPACK_FLIP_Y_WEBGL: texImage2D from a canvas uploads rows
@@ -934,7 +958,7 @@ export class MosqueScene {
       let aniso = 0;
       const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic');
       if (anisoExt) {
-        aniso = Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+        aniso = Math.min(16, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
         gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
       }
       const buf = gl.createBuffer();
@@ -949,6 +973,8 @@ export class MosqueScene {
         buf,
         locPos: gl.getAttribLocation(prog, 'a_pos'),
         locUv: gl.getAttribLocation(prog, 'a_uv'),
+        locBias,
+        lodBias,
         aniso
       };
     } catch (e) {
@@ -988,7 +1014,7 @@ export class MosqueScene {
     const box = this._warpBox;
     if (!H || !box || !box.bw || !box.bh) return;
     const { bx, by, bw, bh } = box;
-    const { gl, tex, buf, locPos, locUv } = this._boardGL;
+    const { gl, tex, buf, locPos, locUv, locBias, lodBias } = this._boardGL;
     const src = this.boardCanvas;
     // Backing store: same sizing as the 2D path (2x–3x the CSS bbox,
     // capped at 1600 wide), resized only when it drifts >4%.
@@ -1051,6 +1077,7 @@ export class MosqueScene {
     gl.enableVertexAttribArray(locUv);
     gl.vertexAttribPointer(locUv, 2, gl.FLOAT, false, 20, 12);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(locBias, lodBias);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
 

@@ -136,6 +136,10 @@ const I18N = {
     'mosques.sorted': 'Sorted by distance from your selected location.',
     'mosques.showMore': 'Show more mosques',
     'mosques.setOnBoard': 'Set on Board',
+    'gps.locating': 'Finding your location…',
+    'gps.unsupported': "Location isn't supported on this device — enter a city below.",
+    'gps.denied': 'Location permission denied — allow it, or enter a city below.',
+    'gps.unavailable': 'Location unavailable — check permission or enter a city below.',
     'azan.title': 'Azan & 20-Minute Alarms',
     'azan.audio': 'Azan Audio & Pre-Prayer Alarm',
     'azan.play': '▶ Play Azan',
@@ -246,6 +250,10 @@ const I18N = {
     'mosques.sorted': 'آپ کے منتخب مقام سے فاصلے کے لحاظ سے ترتیب۔',
     'mosques.showMore': 'مزید مساجد دیکھیں',
     'mosques.setOnBoard': 'بورڈ پر لگائیں',
+    'gps.locating': 'آپ کا مقام معلوم کیا جا رہا ہے…',
+    'gps.unsupported': 'اس آلے پر مقام معلوم نہیں ہو سکتا — نیچے شہر لکھیں۔',
+    'gps.denied': 'مقام کی اجازت نہیں ملی — اجازت دیں، یا نیچے شہر لکھیں۔',
+    'gps.unavailable': 'مقام معلوم نہیں ہو سکا — اجازت چیک کریں یا نیچے شہر لکھیں۔',
     'azan.title': 'اذان اور 20 منٹ کے الارم',
     'azan.audio': 'اذان کی آواز اور نماز سے پہلے الارم',
     'azan.play': '▶ اذان چلائیں',
@@ -613,6 +621,19 @@ const on = (id, evt, fn) => {
 const elAlarmBanner = document.getElementById('alarm-banner');
 const elAlarmBannerTitle = document.getElementById('alarm-banner-title');
 const elAlarmBannerSub = document.getElementById('alarm-banner-sub');
+
+// Short in-app toast (round 3.4: the GPS tap used to give zero visible
+// feedback when nothing came back). Shows a plain message for a few
+// seconds, then hides itself. Any new toast replaces the old one.
+const elAppToast = document.getElementById('app-toast');
+let appToastTimer = null;
+function showToast(msg, ms = 5000) {
+  if (!elAppToast) return;
+  elAppToast.textContent = msg;
+  elAppToast.classList.remove('hidden');
+  if (appToastTimer) clearTimeout(appToastTimer);
+  appToastTimer = setTimeout(() => elAppToast.classList.add('hidden'), ms);
+}
 
 const SKY_ICONS = {
   Night: '☾',
@@ -1088,11 +1109,19 @@ document.getElementById('btn-city-search').addEventListener('click', async () =>
 
 document.getElementById('btn-detect-gps').addEventListener('click', () => {
   if (!navigator.geolocation) {
-    alert('Geolocation is not supported by your browser.');
+    showToast(t('gps.unsupported'));
     return;
   }
+  // Instant feedback on every tap, so the button never looks dead while
+  // the permission prompt (or a slow fix) is pending.
+  showToast(t('gps.locating'), 10000);
   navigator.geolocation.getCurrentPosition(
     (pos) => {
+      if (appToastTimer) {
+        clearTimeout(appToastTimer);
+        appToastTimer = null;
+      }
+      elAppToast.classList.add('hidden');
       appState.lat = pos.coords.latitude;
       appState.lng = pos.coords.longitude;
       appState.tz = null;
@@ -1113,7 +1142,16 @@ document.getElementById('btn-detect-gps').addEventListener('click', () => {
       renderNearestMosques();
       renderOverrideRows();
     },
-    () => alert('Could not access GPS location. Please allow location access or pick a city.')
+    (err) => {
+      // 1 = permission denied, 3 = timed out, anything else = unavailable.
+      // The old code passed no timeout, so in a browser that never answers
+      // the permission prompt neither callback ever fired and the tap
+      // showed nothing at all.
+      showToast(
+        err && err.code === 1 ? t('gps.denied') : t('gps.unavailable')
+      );
+    },
+    { timeout: 10000, maximumAge: 0 }
   );
 });
 

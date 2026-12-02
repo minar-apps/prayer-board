@@ -7,7 +7,6 @@ import {
 } from './data/schedule2026.js';
 import {
   AHMADIYYA_MOSQUES,
-  POPULAR_CITIES,
   findNearestMosques,
   getGoogleMapsUrl,
   getAppleMapsUrl
@@ -52,7 +51,8 @@ function loadState() {
       tahajjud: false
     },
     volume: 0.85,
-    motionEnabled: true
+    motionEnabled: true,
+    lang: 'en' // 'en' | 'ur' — whole-board language (English / Urdu)
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -75,6 +75,286 @@ function saveState() {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+// ---- Language (English / Urdu) ----
+// Every user-facing string lives here. Hadith references stay in Latin
+// script in both modes; times keep Western numerals. Urdu hadith quotes
+// are the published Urdu translations, used exactly as given.
+const I18N = {
+  en: {
+    'prayer.fajr': 'Fajr',
+    'prayer.zuhr': 'Zuhr',
+    'prayer.asr': "'Asr",
+    'prayer.maghrib': 'Maghrib',
+    'prayer.ishaa': "'Ishaa'",
+    'prayer.tahajjud': 'Tahajjud',
+    'sky.Night': 'Night',
+    'sky.Tahajjud': 'Tahajjud',
+    'sky.Dawn': 'Dawn',
+    'sky.Sunrise': 'Sunrise',
+    'sky.Daylight': 'Daylight',
+    'sky.Sunset': 'Sunset',
+    'sky.Dusk': 'Dusk',
+    'hud.next': 'Next: {label} ({time})',
+    'hud.tahajjud': '✦ Tahajjud {time} • Zenith {zenith}',
+    'hud.tahajjudActive': '✦ Tahajjud ACTIVE ({time}) • Zenith {zenith}',
+    'hud.room': 'Room',
+    'hud.board': 'Board',
+    'hud.sky': 'Sky',
+    'hud.settings': 'Settings',
+    'countdown.next': 'Next: {label} — {time}',
+    'subtitle.effective': 'Effective',
+    'subtitle.prescribed': 'Prescribed Times',
+    'drawer.title': 'Mosque Prayer Board',
+    'tabs.times': 'Times',
+    'tabs.settings': 'Settings',
+    'times.source': 'Timing Source',
+    'times.tarbiyat': 'Tarbiyat.ca 2026 Table',
+    'times.astro': 'City Prescribed (Al-Islam)',
+    'times.note':
+      'Automatically follows the official 2026 Baitul Islam / GTA effective dates from <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>.',
+    'times.active': 'Active:',
+    'times.nextChange': 'Next change:',
+    'times.override': 'Quick Custom Override',
+    'times.resetOfficial': 'Reset to Official',
+    'times.overrideHelp': 'Change any individual prayer time for your board anytime.',
+    'times.table': '2026 Effective Date Table',
+    'times.exportJson': 'Export JSON',
+    'times.importJson': 'Import 2027 JSON',
+    'times.previewDate': 'Preview any date:',
+    'times.today': 'Today',
+    'settings.language': 'Language',
+    'settings.languageHelp': 'Switch the whole board between English and Urdu.',
+    'mosques.title': 'Mosques — Location & Nearest',
+    'mosques.location': 'Your Location / City',
+    'mosques.searchPlaceholder': 'Search any city (e.g. Calgary, London, Chicago)...',
+    'mosques.search': 'Search',
+    'mosques.gps': '📍 Detect My Current Location (GPS)',
+    'mosques.nearest': 'Nearest Ahmadiyya Mosques & Namaz Centers',
+    'mosques.sorted': 'Sorted by distance from your selected location.',
+    'mosques.showMore': 'Show more mosques',
+    'mosques.setOnBoard': 'Set on Board',
+    'azan.title': 'Azan & 20-Minute Alarms',
+    'azan.audio': 'Azan Audio & Pre-Prayer Alarm',
+    'azan.play': '▶ Play Azan',
+    'azan.stop': '⏹ Stop Azan',
+    'azan.vol': 'Vol',
+    'azan.lead': 'Play Azan before prayer:',
+    'azan.lead20': '20 minutes before',
+    'azan.lead15': '15 minutes before',
+    'azan.lead10': '10 minutes before',
+    'azan.lead5': '5 minutes before',
+    'azan.lead0': 'At exact prayer time',
+    'azan.notifTitle': 'Phone Notifications & Locked-Screen Alarms',
+    'azan.notifHelp':
+      'Enable browser notifications for when the app is open, and use <strong>Add to Phone Calendar (.ics)</strong> for guaranteed native alarms 20 minutes before every prayer even when your phone is locked.',
+    'azan.enableNotifs': '🔔 Enable Browser / PWA Notifications',
+    'azan.notifsOn': '✓ Notifications Enabled',
+    'azan.exportIcs': '📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)',
+    'azan.wakelockOff': '💡 Keep Screen Awake (Wall Display Mode: Off)',
+    'azan.wakelockOn': '💡 Keep Screen Awake (Wall Display Mode: ON)',
+    'azan.iphoneTip':
+      'Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.',
+    'view3d.title': '3D View — Room, Sky & Camera',
+    'view3d.lighting': '3D Mosque Lighting & Camera',
+    'view3d.dragHelp':
+      'Drag anywhere on the 3D mosque view to gently look around. The window light, sunbeams, stars, and brass pendant lamps automatically match your real local time.',
+    'view3d.motion': 'Gentle Ambient Camera Motion',
+    'view3d.reset': '↺ Reset 3D Camera View',
+    'view3d.tip':
+      'Tip: tap ☀ Sky at the bottom to preview the sky at any time of day, and 🪟 Room to see the whole mosque room.',
+    'scrubber.title': '3D Sky Preview:',
+    'scrubber.liveClock': 'Live Clock',
+    'scrubber.tahajjud': 'Tahajjud',
+    'scrubber.sunrise': 'Sunrise',
+    'scrubber.noon': 'Daylight',
+    'scrubber.sunset': 'Sunset',
+    'scrubber.live': '● Live',
+    'alarm.title': '🕌 Prayer Reminder',
+    'alarm.sub': 'Next prayer starts in 20 minutes',
+    'alarm.stop': 'Stop Azan',
+    'alarm.inMinutes': '🕌 {label} in {n} Minutes',
+    'alarm.startsIn': '{label} starts in {n} minutes ({time})',
+    'sheet.window': 'Time window',
+    'sheet.rakats': 'Rakats',
+    'sheet.countdown': 'Countdown',
+    'sheet.fazila': 'Fazila',
+    'sheet.azanBefore': 'Azan {n} min before {name}',
+    'sheet.nextIn': 'Next prayer — in {clock}',
+    'sheet.passed': 'Passed today',
+    'sheet.laterIn': 'Later today — in {countdown}',
+    'sheet.noTime': 'Time not set',
+    'sheet.combinedNote': ' — currently Combined with Zuhr on this board',
+    'override.combined': 'Combined'
+  },
+  ur: {
+    'prayer.fajr': 'فجر',
+    'prayer.zuhr': 'ظہر',
+    'prayer.asr': 'عصر',
+    'prayer.maghrib': 'مغرب',
+    'prayer.ishaa': 'عشاء',
+    'prayer.tahajjud': 'تہجد',
+    'sky.Night': 'رات',
+    'sky.Tahajjud': 'تہجد',
+    'sky.Dawn': 'فجر کا وقت',
+    'sky.Sunrise': 'طلوع آفتاب',
+    'sky.Daylight': 'دن',
+    'sky.Sunset': 'غروب آفتاب',
+    'sky.Dusk': 'شام',
+    'hud.next': 'اگلی نماز: {label} ({time})',
+    'hud.tahajjud': '✦ تہجد {time} • زوال {zenith}',
+    'hud.tahajjudActive': '✦ تہجد جاری ہے ({time}) • زوال {zenith}',
+    'hud.room': 'کمرہ',
+    'hud.board': 'بورڈ',
+    'hud.sky': 'آسمان',
+    'hud.settings': 'ترتیبات',
+    'countdown.next': 'اگلی نماز: {label} — {time}',
+    'subtitle.effective': 'نافذ',
+    'subtitle.prescribed': 'مقررہ اوقات',
+    'drawer.title': 'مسجد نماز بورڈ',
+    'tabs.times': 'اوقات',
+    'tabs.settings': 'ترتیبات',
+    'times.source': 'اوقات کا ماخذ',
+    'times.tarbiyat': 'تربیت 2026 جدول',
+    'times.astro': 'شہر کے مقررہ اوقات (الاسلام)',
+    'times.note':
+      'تربیت ڈاٹ سی اے کے مطابق 2026 بیت الاسلام / جی ٹی اے کے نافذ اوقات خودکار طور پر استعمال ہوتے ہیں۔ <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>',
+    'times.active': 'نافذ:',
+    'times.nextChange': 'اگلی تبدیلی:',
+    'times.override': 'وقت کی فوری تبدیلی',
+    'times.resetOfficial': 'سرکاری اوقات پر واپس',
+    'times.overrideHelp': 'آپ کسی بھی نماز کا وقت کسی بھی وقت بدل سکتے ہیں۔',
+    'times.table': '2026 نافذ تاریخوں کا جدول',
+    'times.exportJson': 'JSON برآمد کریں',
+    'times.importJson': '2027 JSON درآمد کریں',
+    'times.previewDate': 'کوئی تاریخ دیکھیں:',
+    'times.today': 'آج',
+    'settings.language': 'زبان',
+    'settings.languageHelp': 'پورا بورڈ انگریزی اور اردو کے درمیان بدلیں۔',
+    'mosques.title': 'مساجد — مقام اور قریبی مساجد',
+    'mosques.location': 'آپ کا مقام / شہر',
+    'mosques.searchPlaceholder': 'کوئی شہر تلاش کریں...',
+    'mosques.search': 'تلاش کریں',
+    'mosques.gps': '📍 میرا موجودہ مقام معلوم کریں (GPS)',
+    'mosques.nearest': 'قریبی احمدی مساجد اور نماز مراکز',
+    'mosques.sorted': 'آپ کے منتخب مقام سے فاصلے کے لحاظ سے ترتیب۔',
+    'mosques.showMore': 'مزید مساجد دیکھیں',
+    'mosques.setOnBoard': 'بورڈ پر لگائیں',
+    'azan.title': 'اذان اور 20 منٹ کے الارم',
+    'azan.audio': 'اذان کی آواز اور نماز سے پہلے الارم',
+    'azan.play': '▶ اذان چلائیں',
+    'azan.stop': '⏹ اذان بند کریں',
+    'azan.vol': 'آواز',
+    'azan.lead': 'نماز سے پہلے اذان:',
+    'azan.lead20': '20 منٹ پہلے',
+    'azan.lead15': '15 منٹ پہلے',
+    'azan.lead10': '10 منٹ پہلے',
+    'azan.lead5': '5 منٹ پہلے',
+    'azan.lead0': 'عین نماز کے وقت',
+    'azan.notifTitle': 'فون کی اطلاعات اور لاک اسکرین الارم',
+    'azan.notifHelp':
+      'براؤزر کی اطلاعات فعال کریں، اور لاک اسکرین پر بھی الارم کے لیے <strong>فون کیلنڈر (.ics)</strong> استعمال کریں۔',
+    'azan.enableNotifs': '🔔 براؤزر اطلاعات فعال کریں',
+    'azan.notifsOn': '✓ اطلاعات فعال ہیں',
+    'azan.exportIcs': '📅 7 دن کے 20 منٹ کے یاد دہانی فون کیلنڈر میں شامل کریں (.ics)',
+    'azan.wakelockOff': '💡 اسکرین روشن رکھیں (وال ڈسپلے: بند)',
+    'azan.wakelockOn': '💡 اسکرین روشن رکھیں (وال ڈسپلے: چالو)',
+    'azan.iphoneTip':
+      'اشارہ: آئی فون پر (سفاری → شیئر → ہوم اسکرین پر شامل کریں) یا اینڈرائیڈ پر (کروم → ایپ انسٹال کریں) سے مکمل اسکرین ایپ بنائیں۔',
+    'view3d.title': 'تھری ڈی منظر — کمرہ، آسمان اور کیمرہ',
+    'view3d.lighting': 'تھری ڈی مسجد کی روشنی اور کیمرہ',
+    'view3d.dragHelp':
+      'تھری ڈی منظر پر کہیں بھی کھینچیں۔ کھڑکیوں کی روشنی، سورج کی کرنیں، ستارے اور لیمپ آپ کے اصل مقامی وقت کے مطابق بدلتے ہیں۔',
+    'view3d.motion': 'ہلکی خودکار کیمرہ حرکت',
+    'view3d.reset': '↺ تھری ڈی کیمرہ واپس لگائیں',
+    'view3d.tip':
+      'اشارہ: نیچے ☀ آسمان سے کسی بھی وقت کا آسمان دیکھیں، اور 🪟 کمرہ سے پورا کمرہ دیکھیں۔',
+    'scrubber.title': 'تھری ڈی آسمان کا پیش نظارہ:',
+    'scrubber.liveClock': 'براہ راست گھڑی',
+    'scrubber.tahajjud': 'تہجد',
+    'scrubber.sunrise': 'طلوع آفتاب',
+    'scrubber.noon': 'دن کی روشنی',
+    'scrubber.sunset': 'غروب آفتاب',
+    'scrubber.live': '● براہ راست',
+    'alarm.title': '🕌 نماز کی یاد دہانی',
+    'alarm.sub': 'اگلی نماز 20 منٹ میں شروع ہوگی',
+    'alarm.stop': 'اذان بند کریں',
+    'alarm.inMinutes': '🕌 {label} {n} منٹ میں',
+    'alarm.startsIn': '{label} {n} منٹ میں شروع ہوگی ({time})',
+    'sheet.window': 'نماز کا وقت',
+    'sheet.rakats': 'رکعات',
+    'sheet.countdown': 'باقی وقت',
+    'sheet.fazila': 'فضیلت',
+    'sheet.azanBefore': '{name} سے {n} منٹ پہلے اذان',
+    'sheet.nextIn': 'اگلی نماز — {clock} میں',
+    'sheet.passed': 'آج گزر گئی',
+    'sheet.laterIn': 'آج بعد میں — {countdown} میں',
+    'sheet.noTime': 'وقت مقرر نہیں',
+    'sheet.combinedNote': ' — اس بورڈ پر فی الحال ظہر کے ساتھ ملی ہوئی ہے',
+    'override.combined': 'مشترکہ'
+  }
+};
+
+/** Translate a key, with optional {var} substitution. Falls back to English. */
+function t(key, vars) {
+  const dict = I18N[appState.lang] || I18N.en;
+  let s = dict[key] ?? I18N.en[key] ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
+  }
+  return s;
+}
+
+const prayerLabel = (key) => t(`prayer.${key}`);
+
+/** Apply the current language to all static text (elements with data-i18n). */
+function applyStaticI18n() {
+  document.documentElement.lang = appState.lang;
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+    el.innerHTML = t(el.dataset.i18nHtml);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  updateLangButtons();
+  // Re-sync buttons whose label reflects live state, not just language.
+  const wl = document.getElementById('btn-wakelock');
+  if (wl && typeof wakeLockOn !== 'undefined' && wakeLockOn) {
+    wl.textContent = t('azan.wakelockOn');
+  }
+  const nb = document.getElementById('btn-enable-notifs');
+  if (nb && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    nb.textContent = t('azan.notifsOn');
+  }
+}
+
+/** Both language buttons always show the language you can switch TO. */
+function updateLangButtons() {
+  const label = appState.lang === 'ur' ? 'EN' : 'اردو';
+  const b1 = document.getElementById('btn-lang-toggle');
+  if (b1) b1.textContent = label;
+  const b2 = document.getElementById('btn-lang-toggle-settings');
+  if (b2) b2.textContent = label;
+}
+
+/** Switch language, persist it, and re-render every dynamic list. */
+function setLang(lang) {
+  if (lang !== 'en' && lang !== 'ur') return;
+  appState.lang = lang;
+  saveState();
+  applyStaticI18n();
+  renderOverrideRows();
+  renderScheduleTableList();
+  renderNearestMosques();
+  renderPrayerAlarmToggles();
+  updateScrubberLabel();
+  syncRoomBtn();
+  if (namazSheetKey) openNamazSheet(namazSheetKey);
+  tick();
 }
 
 // Initialize 3D Board Canvas, Photorealistic Mosque Scene, and Alarm Manager
@@ -157,11 +437,11 @@ function computeCurrentBoardData() {
 
   // Build ordered prayer list for countdown & alarms
   const prayersList = [
-    { key: 'fajr', label: 'Fajr', displayTime: finalTimes.fajr, minutes: parseTimeToMinutes(finalTimes.fajr) },
-    { key: 'zuhr', label: 'Zuhr', displayTime: finalTimes.zuhr, minutes: parseTimeToMinutes(finalTimes.zuhr) },
-    { key: 'asr', label: "'Asr", displayTime: finalTimes.asr, minutes: parseTimeToMinutes(finalTimes.asr) },
-    { key: 'maghrib', label: 'Maghrib', displayTime: finalTimes.maghrib, minutes: parseTimeToMinutes(finalTimes.maghrib) },
-    { key: 'ishaa', label: "'Ishaa'", displayTime: finalTimes.ishaa, minutes: parseTimeToMinutes(finalTimes.ishaa) }
+    { key: 'fajr', label: prayerLabel('fajr'), displayTime: finalTimes.fajr, minutes: parseTimeToMinutes(finalTimes.fajr) },
+    { key: 'zuhr', label: prayerLabel('zuhr'), displayTime: finalTimes.zuhr, minutes: parseTimeToMinutes(finalTimes.zuhr) },
+    { key: 'asr', label: prayerLabel('asr'), displayTime: finalTimes.asr, minutes: parseTimeToMinutes(finalTimes.asr) },
+    { key: 'maghrib', label: prayerLabel('maghrib'), displayTime: finalTimes.maghrib, minutes: parseTimeToMinutes(finalTimes.maghrib) },
+    { key: 'ishaa', label: prayerLabel('ishaa'), displayTime: finalTimes.ishaa, minutes: parseTimeToMinutes(finalTimes.ishaa) }
   ];
 
   // Find next upcoming prayer
@@ -194,14 +474,17 @@ function computeCurrentBoardData() {
   const ss = totalSec % 60;
   const pad = (n) => String(n).padStart(2, '0');
   const countdownClock = `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
-  const countdownText = `Next: ${nextPrayer.label} — ${hh > 0 ? `${hh}h ` : ''}${pad(mm)}m ${pad(ss)}s`;
+  const countdownText = t('countdown.next', {
+    label: nextPrayer.label,
+    time: `${hh > 0 ? `${hh}h ` : ''}${pad(mm)}m ${pad(ss)}s`
+  });
 
   const skyState = getSkyState(currentMinutesFloat, sunriseMin, sunsetMin, tahajjudMin, fajrAstroMin);
 
   const subtitle =
     appState.mode === 'tarbiyat' && tableEntry
-      ? `${appState.shortAddress} • Effective ${tableEntry.label}`
-      : `${appState.cityName} • Prescribed Times`;
+      ? `${appState.shortAddress} • ${t('subtitle.effective')} ${tableEntry.label}`
+      : `${appState.cityName} • ${t('subtitle.prescribed')}`;
 
   return {
     now,
@@ -222,7 +505,7 @@ function computeCurrentBoardData() {
     currentMinutesFloat,
     prayersList: [
       ...prayersList,
-      { key: 'tahajjud', label: 'Tahajjud', displayTime: tahajjudStr, minutes: tahajjudMin }
+      { key: 'tahajjud', label: prayerLabel('tahajjud'), displayTime: tahajjudStr, minutes: tahajjudMin }
     ],
     nextPrayer,
     currentPrayer,
@@ -280,6 +563,7 @@ function tick() {
   boardRenderer.render({
     mosqueName: appState.mosqueName,
     subtitle: data.subtitle,
+    lang: appState.lang,
     times: data.times,
     nextPrayerKey: data.nextPrayer.key,
     currentPrayerKey: data.currentPrayerKey,
@@ -305,14 +589,17 @@ function tick() {
   // Update Top & Bottom HUD
   elTopLocation.textContent = `${appState.mosqueName} • ${appState.cityName}`;
   elSkyIcon.textContent = SKY_ICONS[data.skyState.phase] || '☀';
-  elSkyText.textContent = data.skyState.phase;
+  elSkyText.textContent = t(`sky.${data.skyState.phase}`);
   elLiveClock.textContent = formatMinutes12h(Math.floor(data.currentMinutesFloat));
 
-  elHudNextLabel.textContent = `Next: ${data.nextPrayer.label} (${data.nextPrayer.displayTime})`;
+  elHudNextLabel.textContent = t('hud.next', {
+    label: data.nextPrayer.label,
+    time: data.nextPrayer.displayTime
+  });
   elHudTimer.textContent = data.countdownClock;
   elHudTahajjud.textContent = data.skyState.isTahajjudActive
-    ? `✦ Tahajjud ACTIVE (${data.tahajjudStr}) • Zenith ${data.zenithStr}`
-    : `✦ Tahajjud ${data.tahajjudStr} • Zenith ${data.zenithStr}`;
+    ? t('hud.tahajjudActive', { time: data.tahajjudStr, zenith: data.zenithStr })
+    : t('hud.tahajjud', { time: data.tahajjudStr, zenith: data.zenithStr });
 
   elDrawerSubtitle.textContent = `${appState.mosqueName} • ${data.subtitle}`;
   if (data.tableEntry) elActiveEff.textContent = data.tableEntry.label;
@@ -335,17 +622,21 @@ function tick() {
 alarmManager.onPlaybackChange = (playing) => {
   elAzanQuickBtn?.classList.toggle('playing', playing);
   if (elAzanQuickIcon) elAzanQuickIcon.textContent = playing ? '⏹' : '🔊';
-  elTestAzanBtn.textContent = playing ? '⏹ Stop Azan' : '▶ Play Azan';
+  elTestAzanBtn.textContent = playing ? t('azan.stop') : t('azan.play');
   const namazPlayBtn = document.getElementById('btn-namaz-play-azan');
-  if (namazPlayBtn) namazPlayBtn.textContent = playing ? '⏹ Stop Azan' : '▶ Play Azan';
+  if (namazPlayBtn) namazPlayBtn.textContent = playing ? t('azan.stop') : t('azan.play');
   if (!playing) {
     elAlarmBanner.classList.add('hidden');
   }
 };
 
-alarmManager.onAlarmTrigger = ({ prayer, message, leadMinutes }) => {
-  elAlarmBannerTitle.textContent = `🕌 ${prayer.label} in ${leadMinutes} Minutes`;
-  elAlarmBannerSub.textContent = message;
+alarmManager.onAlarmTrigger = ({ prayer, leadMinutes }) => {
+  elAlarmBannerTitle.textContent = t('alarm.inMinutes', { label: prayer.label, n: leadMinutes });
+  elAlarmBannerSub.textContent = t('alarm.startsIn', {
+    label: prayer.label,
+    n: leadMinutes,
+    time: prayer.displayTime
+  });
   elAlarmBanner.classList.remove('hidden');
 };
 
@@ -388,17 +679,20 @@ function switchTab(tabName) {
 document.getElementById('btn-open-drawer').addEventListener('click', () => openDrawer('schedule'));
 document.getElementById('btn-location-pill').addEventListener('click', () => openDrawer('settings'));
 document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
-// Bottom HUD: only Room + Settings remain. The old Sky / Mosque / Times /
+// Bottom HUD: Room + Sky + Settings. The old Sky / Mosque / Times /
 // 20m buttons were removed — no listeners are bound for them.
-// Room view: whole mosque room, both arched windows visible, board still in centre.
+// Room view (the default): whole mosque room, both arched windows visible,
+// board still in centre.
 const elRoomBtn = document.getElementById('btn-toggle-room');
 const syncRoomBtn = () => {
   if (!elRoomBtn) return;
   const isRoom = mosqueScene.isRoomView();
   elRoomBtn.classList.toggle('active', isRoom);
   elRoomBtn.setAttribute('aria-pressed', String(isRoom));
-  elRoomBtn.textContent = isRoom ? '▣ Board' : '🪟 Room';
+  elRoomBtn.textContent = isRoom ? `▣ ${t('hud.board')}` : `🪟 ${t('hud.room')}`;
 };
+// Keep the HUD button in step when the view changes from a tap on the scene.
+mosqueScene.onViewModeChange = () => syncRoomBtn();
 if (elRoomBtn) {
   elRoomBtn.addEventListener('click', () => {
     closeNamazSheet();
@@ -407,6 +701,10 @@ if (elRoomBtn) {
   });
 }
 on('btn-open-settings', 'click', () => openDrawer('settings'));
+// Language switch (top bar + top of Settings): flips the whole board EN ↔ UR.
+const toggleLang = () => setLang(appState.lang === 'ur' ? 'en' : 'ur');
+on('btn-lang-toggle', 'click', toggleLang);
+on('btn-lang-toggle-settings', 'click', toggleLang);
 backdrop.addEventListener('click', closeDrawer);
 
 document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -445,11 +743,11 @@ function renderOverrideRows() {
   const data = computeCurrentBoardData();
 
   const items = [
-    { key: 'fajr', label: 'Fajr' },
-    { key: 'zuhr', label: 'Zuhr' },
-    { key: 'asr', label: "'Asr", combinable: 'Combined with Zuhr' },
-    { key: 'maghrib', label: 'Maghrib' },
-    { key: 'ishaa', label: "'Ishaa'", combinable: 'Combined with Maghrib' }
+    { key: 'fajr', label: prayerLabel('fajr') },
+    { key: 'zuhr', label: prayerLabel('zuhr') },
+    { key: 'asr', label: prayerLabel('asr'), combinable: 'Combined with Zuhr' },
+    { key: 'maghrib', label: prayerLabel('maghrib') },
+    { key: 'ishaa', label: prayerLabel('ishaa'), combinable: 'Combined with Maghrib' }
   ];
 
   for (const item of items) {
@@ -466,7 +764,7 @@ function renderOverrideRows() {
           item.combinable
             ? `<label class="combined-chk">
                  <input type="checkbox" data-combine="${item.key}" ${isCombined ? 'checked' : ''} />
-                 Combined
+                 ${t('override.combined')}
                </label>`
             : ''
         }
@@ -596,13 +894,14 @@ document.getElementById('input-import-json').addEventListener('change', async (e
   }
 });
 
-// Location Search, Popular Cities, GPS & Nearest Ahmadiyya Mosques
+// Location Search, GPS & Nearest Ahmadiyya Mosques — only the 2 nearest
+// are shown; the rest sit inside a collapsed "Show more mosques" section.
 function renderNearestMosques() {
   const list = document.getElementById('nearest-mosques-list');
   const nearest = findNearestMosques(appState.lat, appState.lng, 6);
   list.innerHTML = '';
 
-  nearest.forEach((m, i) => {
+  const makeCard = (m, i) => {
     const km = m.distanceKm < 10 ? m.distanceKm.toFixed(1) : Math.round(m.distanceKm);
     const mi = (m.distanceKm * 0.621371).toFixed(1);
     const card = document.createElement('div');
@@ -616,7 +915,7 @@ function renderNearestMosques() {
       <div class="mosque-actions">
         <a class="mosque-link" href="${getGoogleMapsUrl(m)}" target="_blank" rel="noopener">🗺 Google Maps</a>
         <a class="mosque-link" href="${getAppleMapsUrl(m)}" target="_blank" rel="noopener">🧭 Apple Maps</a>
-        <button class="mosque-link" data-select-mosque="${m.id}">Set on Board</button>
+        <button class="mosque-link" data-select-mosque="${m.id}">${t('mosques.setOnBoard')}</button>
       </div>
     `;
     card.querySelector('[data-select-mosque]').addEventListener('click', () => {
@@ -631,38 +930,22 @@ function renderNearestMosques() {
       renderNearestMosques();
       renderOverrideRows();
     });
-    list.appendChild(card);
-  });
-}
+    return card;
+  };
 
-function renderPopularCities() {
-  const wrap = document.getElementById('popular-city-chips');
-  wrap.innerHTML = '';
-  for (const city of POPULAR_CITIES) {
-    const btn = document.createElement('button');
-    btn.className = 'chip-btn';
-    btn.textContent = city.name;
-    btn.addEventListener('click', () => {
-      appState.cityName = city.name;
-      appState.lat = city.lat;
-      appState.lng = city.lng;
-      appState.tz = city.tz;
-      const nearest = findNearestMosques(city.lat, city.lng, 1)[0];
-      if (nearest && nearest.distanceKm < 35) {
-        appState.mosqueName = nearest.name;
-        appState.shortAddress = nearest.shortAddress;
-      } else {
-        appState.mosqueName = city.name;
-        appState.shortAddress = city.name;
-        appState.mode = 'astro';
-        syncModeButtons();
-      }
-      saveState();
-      tick();
-      renderNearestMosques();
-      renderOverrideRows();
-    });
-    wrap.appendChild(btn);
+  nearest.slice(0, 2).forEach((m, i) => list.appendChild(makeCard(m, i)));
+  if (nearest.length > 2) {
+    const details = document.createElement('details');
+    details.className = 'mosque-more';
+    const summary = document.createElement('summary');
+    summary.className = 'mosque-more-summary';
+    summary.textContent = t('mosques.showMore');
+    details.appendChild(summary);
+    const more = document.createElement('div');
+    more.className = 'mosques-list';
+    nearest.slice(2).forEach((m, i) => more.appendChild(makeCard(m, i + 2)));
+    details.appendChild(more);
+    list.appendChild(details);
   }
 }
 
@@ -773,12 +1056,12 @@ function renderPrayerAlarmToggles() {
   const wrap = document.getElementById('prayer-alarm-toggles');
   wrap.innerHTML = '';
   const list = [
-    { key: 'fajr', label: 'Fajr' },
-    { key: 'zuhr', label: 'Zuhr' },
-    { key: 'asr', label: "'Asr" },
-    { key: 'maghrib', label: 'Maghrib' },
-    { key: 'ishaa', label: "'Ishaa'" },
-    { key: 'tahajjud', label: 'Tahajjud' }
+    { key: 'fajr', label: prayerLabel('fajr') },
+    { key: 'zuhr', label: prayerLabel('zuhr') },
+    { key: 'asr', label: prayerLabel('asr') },
+    { key: 'maghrib', label: prayerLabel('maghrib') },
+    { key: 'ishaa', label: prayerLabel('ishaa') },
+    { key: 'tahajjud', label: prayerLabel('tahajjud') }
   ];
   for (const p of list) {
     const item = document.createElement('div');
@@ -802,7 +1085,7 @@ const btnEnableNotifs = document.getElementById('btn-enable-notifs');
 btnEnableNotifs.addEventListener('click', async () => {
   const res = await alarmManager.requestNotificationPermission();
   if (res === 'granted') {
-    btnEnableNotifs.textContent = '✓ Notifications Enabled';
+    btnEnableNotifs.textContent = t('azan.notifsOn');
     alarmManager.sendNotification(
       '🕌 Prayer Board Notifications Active',
       `You will be notified ${appState.leadMinutes} minutes before enabled prayers.`
@@ -826,9 +1109,7 @@ let wakeLockOn = false;
 const btnWakeLock = document.getElementById('btn-wakelock');
 btnWakeLock.addEventListener('click', async () => {
   wakeLockOn = await alarmManager.toggleWakeLock(!wakeLockOn);
-  btnWakeLock.textContent = wakeLockOn
-    ? '💡 Keep Screen Awake (Wall Display Mode: ON)'
-    : '💡 Keep Screen Awake (Wall Display Mode: Off)';
+  btnWakeLock.textContent = wakeLockOn ? t('azan.wakelockOn') : t('azan.wakelockOff');
 });
 
 // Sky Scrubber & 3D View Controls
@@ -838,18 +1119,23 @@ const scrubberTimeLabel = document.getElementById('scrubber-time-label');
 
 function updateScrubberLabel() {
   if (appState.manualTimeMin === null) {
-    scrubberTimeLabel.textContent = 'Live Clock';
+    scrubberTimeLabel.textContent = t('scrubber.liveClock');
   } else {
     scrubberTimeLabel.textContent = formatMinutes12h(appState.manualTimeMin);
   }
 }
 
-// Bottom-HUD Sky button (btn-toggle-scrubber) was removed; the scrubber is
-// opened only from the 3D View section in Settings now.
-on('btn-open-scrubber-from-tab', 'click', () => {
-  closeDrawer();
-  scrubberBar.classList.remove('hidden');
-  if (latestData) {
+// Bottom-HUD Sky button: the scrubber lives on the main area now (the
+// duplicate "Open Day / Night Sky Scrubber" button in Settings > 3D View
+// is gone). Tapping Sky opens the scrubber floating just above the HUD.
+on('btn-toggle-sky', 'click', () => {
+  const btn = document.getElementById('btn-toggle-sky');
+  const nowHidden = scrubberBar.classList.toggle('hidden');
+  if (btn) {
+    btn.classList.toggle('active', !nowHidden);
+    btn.setAttribute('aria-pressed', String(!nowHidden));
+  }
+  if (!nowHidden && latestData) {
     skySlider.value = Math.floor(latestData.currentMinutesFloat);
     updateScrubberLabel();
   }
@@ -900,31 +1186,69 @@ document.getElementById('btn-reset-camera').addEventListener('click', () => {
 
 // ---- Tap-a-prayer zoom + Namaz detail sheet ----
 // Rakats / windows from Deeni Nisab, as already cited in the app — nothing invented.
+// Fazila quotes are the exact verified English texts (sunnah.com) and the
+// published Urdu translations — do not paraphrase. References stay in Latin
+// script in both languages.
 const PRAYER_DETAILS = {
   fajr: {
     label: 'Fajr',
     rakats: '2 Sunnah + 2 Fard',
-    window: 'True dawn until just before sunrise'
+    window: 'True dawn until just before sunrise',
+    fazila: {
+      en: 'The two rak\'ahs at dawn are better than this world and what it contains.',
+      ur: 'فجر کی دو رکعت (سنت) دنیا اور جو کچھ اس میں ہے سے بہتر ہیں۔',
+      ref: 'Sahih Muslim 725a'
+    },
+    noteEn: 'No voluntary prayer after Fajr until the sun has risen.',
+    noteUr: 'فجر کے بعد سورج نکلنے تک کوئی نفلی نماز نہیں۔'
   },
   zuhr: {
     label: 'Zuhr',
     rakats: '4 Sunnah (or 2) + 4 Fard + 2 or 4 Sunnah after',
-    window: 'After the sun declines until ‘Asr begins'
+    window: 'After the sun declines until ‘Asr begins',
+    fazila: {
+      en: 'Whoever maintains four Rak\'ah before Az-Zuhr and four after it, Allah makes him prohibited for the Fire.',
+      ur: 'جس نے ظہر سے پہلے کی چار رکعتوں اور اس کے بعد کی چار رکعتوں پر محافظت کی تو اللہ اس کو جہنم کی آگ پر حرام کر دے گا۔',
+      ref: "Jami' at-Tirmidhi 428"
+    },
+    noteEn: 'No prayer at the exact zenith (sun at its peak).',
+    noteUr: 'عین زوال کے وقت نماز نہیں۔'
   },
   asr: {
     label: '‘Asr',
     rakats: '4 Fard',
-    window: 'After Zuhr ends until the sunlight turns pale'
+    window: 'After Zuhr ends until the sunlight turns pale',
+    fazila: {
+      en: 'Whoever prays the two cool prayers (Asr and Fajr) will go to Paradise.',
+      ur: 'جو شخص دو ٹھنڈے وقتوں کی نمازوں کو پابندی سے ادا کر دے گا، وہ جنت میں جائے گا۔',
+      ref: 'Sahih al-Bukhari 574'
+    },
+    noteEn: 'No voluntary prayer after Asr until sunset.',
+    noteUr: 'عصر کے بعد غروبِ آفتاب تک کوئی نفلی نماز نہیں۔'
   },
   maghrib: {
     label: 'Maghrib',
     rakats: '3 Fard + 2 Sunnah',
-    window: 'After sunset until twilight ends'
+    window: 'After sunset until twilight ends',
+    fazila: {
+      en: '"Pray before the Maghrib (compulsory) prayer." He said it thrice, and the third time: "Whoever wants to offer it can do so."',
+      ur: 'مغرب کے فرض سے پہلے (سنت کی دو رکعتیں) پڑھا کرو۔ تیسری مرتبہ آپ صلی اللہ علیہ وسلم نے یوں فرمایا کہ جس کا جی چاہے کیونکہ آپ صلی اللہ علیہ وسلم کو یہ بات پسند نہ تھی کہ لوگ اسے لازمی سمجھ بیٹھیں۔',
+      ref: 'Sahih al-Bukhari 1183'
+    },
+    noteEn: 'No prayer at the exact moment of sunset.',
+    noteUr: 'عین غروبِ آفتاب کے وقت نماز نہیں۔'
   },
   ishaa: {
     label: '‘Ishaa’',
     rakats: '4 Fard + 2 Sunnah, then 3 Witr',
-    window: 'After twilight until midnight'
+    window: 'After twilight until midnight',
+    fazila: {
+      en: "Whoever performs the 'Isha' prayer in congregation, it is as if he has prayed for half the night.",
+      ur: 'جس نے عشاء جماعت سے پڑھی، گویا اس نے آدھی رات تک قیام کیا۔',
+      ref: 'Sahih Muslim 656a'
+    },
+    noteEn: 'No restriction after Isha until Fajr.',
+    noteUr: 'عشاء کے بعد فجر تک کوئی ممانعت نہیں۔'
   }
 };
 
@@ -952,30 +1276,41 @@ function openNamazSheet(key) {
     const m = Math.round(diff % 60);
     countdown = h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m} min`;
     if (data.nextPrayer && data.nextPrayer.key === key) {
-      status = `Next prayer — in ${data.countdownClock}`;
+      status = t('sheet.nextIn', { clock: data.countdownClock });
       countdown = data.countdownClock;
     } else if (passedToday) {
-      status = 'Passed today';
+      status = t('sheet.passed');
     } else {
-      status = `Later today — in ${countdown}`;
+      status = t('sheet.laterIn', { countdown });
     }
   } else {
-    status = 'Time not set';
+    status = t('sheet.noTime');
   }
 
   let windowText = details.window;
   if (key === 'asr' && String(timeStr).toLowerCase().includes('combined')) {
-    windowText += ' — currently Combined with Zuhr on this board';
+    windowText += t('sheet.combinedNote');
   }
 
-  document.getElementById('namaz-title').textContent = details.label;
+  const ur = appState.lang === 'ur';
+  const name = prayerLabel(key);
+  document.getElementById('namaz-title').textContent = name;
   document.getElementById('namaz-time').textContent = timeStr || '--:--';
   document.getElementById('namaz-status').textContent = status;
   document.getElementById('namaz-window').textContent = windowText;
   document.getElementById('namaz-rakats').textContent = details.rakats;
   document.getElementById('namaz-countdown').textContent = countdown || '—';
-  document.getElementById('namaz-azan-label').textContent =
-    `Azan ${appState.leadMinutes} min before ${details.label}`;
+  document.getElementById('namaz-azan-label').textContent = t('sheet.azanBefore', {
+    n: appState.leadMinutes,
+    name
+  });
+  const fazilaQuoteEl = document.getElementById('namaz-fazila-quote');
+  fazilaQuoteEl.textContent = ur ? details.fazila.ur : details.fazila.en;
+  fazilaQuoteEl.dir = ur ? 'rtl' : 'ltr';
+  document.getElementById('namaz-fazila-ref').textContent = details.fazila.ref;
+  const noteEl = document.getElementById('namaz-note');
+  noteEl.textContent = ur ? details.noteUr : details.noteEn;
+  noteEl.dir = ur ? 'rtl' : 'ltr';
   const toggle = document.getElementById('namaz-azan-toggle');
   toggle.checked = !!appState.alarmEnabled[key];
 
@@ -1008,24 +1343,19 @@ document.getElementById('btn-namaz-play-azan').addEventListener('click', () => {
   else alarmManager.playAzan();
 });
 
-// Board taps: in Room view a tap on the board just returns to board view;
-// in board view a tap on a prayer row opens that prayer's detail sheet.
-mosqueScene.onBoardTap = (key) => {
-  if (mosqueScene.isRoomView()) {
-    mosqueScene.setViewMode('board');
-    syncRoomBtn();
-    return;
-  }
-  openNamazSheet(key);
-};
+// Board taps: the scene itself zooms in from Room view on a board tap and
+// zooms out on a tap outside the board; onBoardTap only fires for a tap on
+// a prayer row in board view, which opens that prayer's detail sheet.
+mosqueScene.onBoardTap = (key) => openNamazSheet(key);
 
 // Initial render & 1-second live heartbeat
 syncModeButtons();
 renderOverrideRows();
 renderScheduleTableList();
-renderPopularCities();
 renderNearestMosques();
 renderPrayerAlarmToggles();
+applyStaticI18n();
+syncRoomBtn();
 updateScrubberLabel();
 tick();
 

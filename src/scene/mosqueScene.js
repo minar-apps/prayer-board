@@ -78,12 +78,17 @@ export class MosqueScene {
       sunset: './images/mosque_sunset.jpg'
     };
 
-    // View modes: 'board' (default, zoomed in on the prayer board) and
-    // 'room' (whole 896x1200 photo fits, both arched windows visible).
-    this.viewMode = 'board';
-    // Extra zoom applied when a prayer detail sheet is open (1 = normal).
+    // View modes: 'room' (default: whole mosque room, both arched windows
+    // visible, zoomed in just a little past a bare fit) and 'board'
+    // (zoomed in on the prayer board).
+    this.viewMode = 'room';
+    // Notified whenever the view mode changes (HUD button label follows it).
+    this.onViewModeChange = null;
+    // Focus zoom while a prayer detail sheet is open (1 = normal).
     this.zoomTarget = 1;
     this.zoomCurrent = 1;
+    // In-flight JS view-transition animation frame (null when idle).
+    this._viewAnimId = null;
     // Tap (not drag) on a prayer row on the board: set by main.js.
     this.onBoardTap = null;
     this._tap = { x: 0, y: 0, time: 0, moved: false };
@@ -97,13 +102,43 @@ export class MosqueScene {
       { key: 'ishaa', centerY: 844 }
     ];
 
-    // Exact normalized inner-screen corners inside the 896x1200 bronze frame
-    this.quadNorm = [
-      [0.4205, 0.2530], // Top-Left
-      [0.7445, 0.2025], // Top-Right
-      [0.7445, 0.5865], // Bottom-Right
-      [0.4205, 0.5975]  // Bottom-Left
-    ];
+    // Exact normalized inner-screen corners inside the 896x1200 bronze frame.
+    // The four renders are NOT perfectly aligned: frame-region gradient
+    // cross-correlation (daylight as reference) shows the night and sunset
+    // renders sit ~32px higher than daylight/sunrise (sunrise within ~4px).
+    // A single fixed quad therefore makes the blue card look like it slides
+    // off the frame whenever the day changes. Each photo gets its own quad
+    // (night/sunset shifted up 32px = -0.0267 in normalized y); updateLighting
+    // blends them by the same weights as the crossfade so the card glides
+    // with the frame. The frame stays put — the card follows it.
+    this.quadByPhoto = {
+      daylight: [
+        [0.4205, 0.2530], // Top-Left
+        [0.7445, 0.2025], // Top-Right
+        [0.7445, 0.5865], // Bottom-Right
+        [0.4205, 0.5975] // Bottom-Left
+      ],
+      sunrise: [
+        [0.4205, 0.2530],
+        [0.7445, 0.2025],
+        [0.7445, 0.5865],
+        [0.4205, 0.5975]
+      ],
+      sunset: [
+        [0.4205, 0.2263],
+        [0.7445, 0.1758],
+        [0.7445, 0.5598],
+        [0.4205, 0.5708]
+      ],
+      night: [
+        [0.4205, 0.2263],
+        [0.7445, 0.1758],
+        [0.7445, 0.5598],
+        [0.4205, 0.5708]
+      ]
+    };
+    // Current blended quad (starts at daylight).
+    this.quadNorm = this.quadByPhoto.daylight;
 
     this._buildDOM();
     this._layoutStage();
@@ -126,9 +161,12 @@ export class MosqueScene {
     this.stage.style.top = '50%';
     this.stage.style.transformStyle = 'preserve-3d';
     this.stage.style.willChange = 'transform';
-    // Smooth ~600ms transition between board view and room view.
-    this.stage.style.transition =
-      'width 0.6s ease, height 0.6s ease, margin-left 0.6s ease, margin-top 0.6s ease';
+    // No CSS transitions on the stage: view changes are animated in JS
+    // (_startViewTransition) so the board homography is recomputed from the
+    // exact stage size every frame — the card never slides off the frame
+    // mid-zoom. (CSS transitions used to interpolate the stage size and the
+    // board matrix independently, so the card drifted off-frame mid-zoom.)
+    this.stage.style.transition = 'none';
     this.container.appendChild(this.stage);
 
     // 4 stacked photorealistic time-of-day layers
@@ -190,7 +228,9 @@ export class MosqueScene {
     this.hitLayer.style.transformOrigin = '0 0';
     this.hitLayer.style.pointerEvents = 'auto';
     this.hitLayer.style.background = 'transparent';
-    this.hitLayer.style.transition = 'transform 0.6s ease';
+    // No CSS transition: the hit layer's transform is recomputed in JS
+    // alongside the board (see _refreshBoardTransform).
+    this.hitLayer.style.transition = 'none';
     this.hitRows = this.boardRows.map((row) => {
       const el = document.createElement('div');
       el.dataset.prayerRow = row.key;
@@ -208,12 +248,17 @@ export class MosqueScene {
     this.stage.appendChild(this.hitLayer);
   }
 
-  /** Switch between 'board' (default zoom) and 'room' (whole photo, both windows). */
+  /** Switch between 'room' (default) and 'board' (close-up). Animated in JS. */
   setViewMode(mode) {
     if (mode !== 'board' && mode !== 'room') return;
+    if (mode === this.viewMode) {
+      this._layoutStage();
+      return;
+    }
     this.viewMode = mode;
     if (mode === 'room') this.setFocusZoom(1);
-    this._layoutStage();
+    this._startViewTransition();
+    this.onViewModeChange?.();
   }
 
   toggleViewMode() {
@@ -230,27 +275,29 @@ export class MosqueScene {
     this.zoomTarget = factor;
   }
 
-  _layoutStage() {
+  /**
+   * Pure layout computation for a view mode: stage size + centering margins.
+   * Room view fits the whole 896x1200 photo, zoomed in just a little past
+   * a bare fit (ROOM_ZOOM) so the room feels close while both arched
+   * windows stay fully visible. Board view zooms closer (~1.26x) centered
+   * on the display board.
+   */
+  _computeLayout(mode) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const imgAspect = 896 / 1200; // 0.7467
-
-    // Board view (default, unchanged): zoom closer (~1.26x) centered on the
-    // display board (0.58, 0.42) so text is large and crisp while keeping
-    // the arched windows, sunbeams, and brass pendant lamps beautifully framed.
-    // Room view: fit the whole 896x1200 photo in the viewport so BOTH
-    // arched windows are visible, board still visible in the centre.
-    let stageW, stageH;
-    if (this.viewMode === 'room') {
+    let stageW, stageH, marginL, marginT;
+    if (mode === 'room') {
+      const ROOM_ZOOM = 1.06;
       if (vw / vh > imgAspect) {
-        stageH = vh;
+        stageH = vh * ROOM_ZOOM;
         stageW = stageH * imgAspect;
       } else {
-        stageW = vw;
+        stageW = vw * ROOM_ZOOM;
         stageH = stageW / imgAspect;
       }
-      this.container.style.background =
-        'radial-gradient(circle at 50% 42%, #1d262b 0%, #070d14 75%)';
+      marginL = -stageW / 2;
+      marginT = -stageH / 2;
     } else if (vw / vh > imgAspect) {
       stageH = vh * 1.32;
       stageW = stageH * imgAspect;
@@ -258,38 +305,99 @@ export class MosqueScene {
         stageW = vw * 1.12;
         stageH = stageW / imgAspect;
       }
-      this.container.style.background =
-        'radial-gradient(circle at 50% 42%, #1d262b 0%, #070d14 75%)';
+      marginL = -stageW * 0.565;
+      marginT = -stageH * 0.435;
     } else {
       stageH = vh * 1.28;
       stageW = stageH * imgAspect;
+      marginL = -stageW * 0.565;
+      marginT = -stageH * 0.435;
     }
+    return { stageW, stageH, marginL, marginT };
+  }
 
+  /** Apply a computed layout and re-pin the board inside the bronze frame. */
+  _applyLayout({ stageW, stageH, marginL, marginT }) {
     this.stageW = stageW;
     this.stageH = stageH;
     this.stage.style.width = `${stageW}px`;
     this.stage.style.height = `${stageH}px`;
-    if (this.viewMode === 'room') {
-      // Centre the whole photo in the viewport.
-      this.stage.style.marginLeft = `${-stageW / 2}px`;
-      this.stage.style.marginTop = `${-stageH / 2}px`;
-    } else {
-      // Shift focal center slightly toward the display board's center (56.5% X, 43.5% Y)
-      this.stage.style.marginLeft = `${-stageW * 0.565}px`;
-      this.stage.style.marginTop = `${-stageH * 0.435}px`;
-    }
+    this.stage.style.marginLeft = `${marginL}px`;
+    this.stage.style.marginTop = `${marginT}px`;
+    this.container.style.background =
+      'radial-gradient(circle at 50% 42%, #1d262b 0%, #070d14 75%)';
+    this._refreshBoardTransform('none');
+  }
 
-    // Recompute exact CSS matrix3d for the live display board inside the bronze frame
-    const dst = this.quadNorm.map(([nx, ny]) => [nx * stageW, ny * stageH]);
-    const boardMatrix = computeMatrix3d(
-      this.boardCanvas.width,
-      this.boardCanvas.height,
-      dst
-    );
-    this.boardWrap.style.transition = 'transform 0.6s ease';
-    this.boardWrap.style.transform = boardMatrix;
-    // Hit layer follows the board exactly, with the same homography.
-    if (this.hitLayer) this.hitLayer.style.transform = boardMatrix;
+  /** Apply the target layout for the current view mode immediately. */
+  _layoutStage() {
+    if (this._viewAnimId) {
+      cancelAnimationFrame(this._viewAnimId);
+      this._viewAnimId = null;
+    }
+    this._applyLayout(this._computeLayout(this.viewMode));
+  }
+
+  /** Recompute the board homography from the current stage size + quad. */
+  _computeBoardMatrix() {
+    const dst = this.quadNorm.map(([nx, ny]) => [nx * this.stageW, ny * this.stageH]);
+    return computeMatrix3d(this.boardCanvas.width, this.boardCanvas.height, dst);
+  }
+
+  /**
+   * Re-pin the board (and its hit layer) inside the frame.
+   * `transition` is the CSS transition for the transform: 'none' during
+   * JS-driven animations (matrix recomputed every frame), '0.25s linear'
+   * when following a photo crossfade so the card glides with the frame
+   * at the same pace as the opacity fade.
+   */
+  _refreshBoardTransform(transition = 'none') {
+    const m = this._computeBoardMatrix();
+    this.boardWrap.style.transition = `transform ${transition}`;
+    this.boardWrap.style.transform = m;
+    if (this.hitLayer) {
+      this.hitLayer.style.transition = `transform ${transition}`;
+      this.hitLayer.style.transform = m;
+    }
+  }
+
+  /**
+   * Animate a view change over 600ms. The stage size is interpolated and
+   * the board matrix is recomputed from the EXACT intermediate size every
+   * frame, so the blue card stays pinned inside the bronze frame for the
+   * whole zoom instead of sliding off it mid-transition (which is what
+   * happened when the stage size and the matrix were both CSS-transitioned
+   * independently: the matrix interpolates linearly while the correct
+   * homography is a rational function of stage size).
+   */
+  _startViewTransition() {
+    if (this._viewAnimId) cancelAnimationFrame(this._viewAnimId);
+    const from = {
+      stageW: this.stageW,
+      stageH: this.stageH,
+      marginL: parseFloat(this.stage.style.marginLeft) || 0,
+      marginT: parseFloat(this.stage.style.marginTop) || 0
+    };
+    const to = this._computeLayout(this.viewMode);
+    const start = performance.now();
+    const dur = 600;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / dur);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      this._applyLayout({
+        stageW: from.stageW + (to.stageW - from.stageW) * e,
+        stageH: from.stageH + (to.stageH - from.stageH) * e,
+        marginL: from.marginL + (to.marginL - from.marginL) * e,
+        marginT: from.marginT + (to.marginT - from.marginT) * e
+      });
+      if (t < 1) {
+        this._viewAnimId = requestAnimationFrame(step);
+      } else {
+        this._viewAnimId = null;
+        this._layoutStage(); // snap exactly to the final layout
+      }
+    };
+    this._viewAnimId = requestAnimationFrame(step);
   }
 
   /**
@@ -330,6 +438,33 @@ export class MosqueScene {
       const t = smoothstep(sunsetMin + 5, sunsetMin + 65, m);
       wSunset = 1 - t;
       wNight = t;
+    }
+
+    // The four renders are not perfectly aligned: the night and sunset
+    // frames sit ~32px higher than daylight/sunrise. Blend the per-photo
+    // frame quads by the same weights as the crossfade, and re-pin the card,
+    // so the blue card glides with the frame when the day changes instead
+    // of sliding off it. (The frame stays put — the card follows it.)
+    const blended = [0, 1, 2, 3].map((i) => [
+      wNight * this.quadByPhoto.night[i][0] +
+        wSunrise * this.quadByPhoto.sunrise[i][0] +
+        wDay * this.quadByPhoto.daylight[i][0] +
+        wSunset * this.quadByPhoto.sunset[i][0],
+      wNight * this.quadByPhoto.night[i][1] +
+        wSunrise * this.quadByPhoto.sunrise[i][1] +
+        wDay * this.quadByPhoto.daylight[i][1] +
+        wSunset * this.quadByPhoto.sunset[i][1]
+    ]);
+    const moved = blended.some(
+      (pt, i) =>
+        Math.abs(pt[0] - this.quadNorm[i][0]) > 0.0005 ||
+        Math.abs(pt[1] - this.quadNorm[i][1]) > 0.0005
+    );
+    if (moved) {
+      this.quadNorm = blended;
+      // During a JS view animation the per-frame recompute already uses
+      // the latest quad; otherwise glide with the 0.25s opacity crossfade.
+      if (!this._viewAnimId) this._refreshBoardTransform('0.25s linear');
     }
 
     // Stack opacities cleanly (night base = 1, upper layers crossfade on top)
@@ -392,16 +527,31 @@ export class MosqueScene {
     });
   }
 
-  /** Tap on a prayer row (via the hit layer) -> onBoardTap(rowKey). */
+  /**
+   * Tap handling. Room view: any tap on the board zooms in to the close-up
+   * (the board is too small there to pick a row). Board view: a tap on a
+   * prayer row opens that prayer's detail sheet; a tap anywhere OUTSIDE
+   * the board zooms back out to Room view. Drags never reach here
+   * (tap-vs-drag check in _bindEvents: within ~10px and <400ms).
+   */
   _handleTap(clientX, clientY) {
-    if (!this.hitRows || !this.onBoardTap) return;
-    for (const { key, el } of this.hitRows) {
-      const r = el.getBoundingClientRect();
-      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
-        this.onBoardTap(key);
-        return;
+    const br = this.boardWrap.getBoundingClientRect();
+    const inBoard =
+      clientX >= br.left && clientX <= br.right && clientY >= br.top && clientY <= br.bottom;
+    if (this.viewMode === 'room') {
+      if (inBoard) this.setViewMode('board');
+      return;
+    }
+    if (this.onBoardTap && this.hitRows) {
+      for (const { key, el } of this.hitRows) {
+        const r = el.getBoundingClientRect();
+        if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+          this.onBoardTap(key);
+          return;
+        }
       }
     }
+    if (!inBoard) this.setViewMode('room');
   }
 
   _animate() {

@@ -188,6 +188,11 @@ export class BoardCanvasRenderer {
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
+    // Urdu mode: prayer names in Nastaliq with correct shaping, rows
+    // mirrored (name right-aligned, time left-aligned).
+    const ur = state.lang === 'ur';
+    const UR_NAMES = { fajr: 'فجر', zuhr: 'ظہر', asr: 'عصر', maghrib: 'مغرب', ishaa: 'عشاء' };
+    const NASTALIQ = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif';
 
     ctx.clearRect(0, 0, W, H);
     if (this.templateLoaded) {
@@ -205,8 +210,13 @@ export class BoardCanvasRenderer {
     ctx.shadowColor = 'rgba(0,0,0,0.45)';
     ctx.shadowBlur = 10;
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 58px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
-    ctx.fillText('PRAYER TIMES', W / 2, 304);
+    if (ur) {
+      ctx.font = `700 46px ${NASTALIQ}`;
+      ctx.fillText('اوقاتِ نماز', W / 2, 304);
+    } else {
+      ctx.font = '800 58px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+      ctx.fillText('PRAYER TIMES', W / 2, 304);
+    }
     ctx.restore();
 
     ctx.fillStyle = '#f2d37c';
@@ -219,11 +229,11 @@ export class BoardCanvasRenderer {
 
     // 5 Prayer rows in raised 3D boxes with bold names & times
     const rows = [
-      { key: 'fajr',    label: 'Fajr',    time: state.times.fajr,    icon: 'crescent' },
-      { key: 'zuhr',    label: 'Zuhr',    time: state.times.zuhr,    icon: 'sun' },
-      { key: 'asr',     label: "'Asr",    time: state.times.asr,     icon: 'suncloud' },
-      { key: 'maghrib', label: 'Maghrib', time: state.times.maghrib, icon: 'sunset' },
-      { key: 'ishaa',   label: "'Ishaa'", time: state.times.ishaa,   icon: 'crescent' }
+      { key: 'fajr',    label: ur ? UR_NAMES.fajr : 'Fajr',    time: state.times.fajr,    icon: 'crescent' },
+      { key: 'zuhr',    label: ur ? UR_NAMES.zuhr : 'Zuhr',    time: state.times.zuhr,    icon: 'sun' },
+      { key: 'asr',     label: ur ? UR_NAMES.asr : "'Asr",    time: state.times.asr,     icon: 'suncloud' },
+      { key: 'maghrib', label: ur ? UR_NAMES.maghrib : 'Maghrib', time: state.times.maghrib, icon: 'sunset' },
+      { key: 'ishaa',   label: ur ? UR_NAMES.ishaa : "'Ishaa'", time: state.times.ishaa,   icon: 'crescent' }
     ];
 
     const startY = 468;
@@ -267,21 +277,30 @@ export class BoardCanvasRenderer {
         ctx.restore();
         ctx.save();
         ctx.fillStyle = '#072025';
-        ctx.font = '800 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx.font = ur
+          ? `700 13px ${NASTALIQ}`
+          : '800 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('NOW', pillX + pillW / 2, pillY + pillH / 2 + 1);
+        ctx.fillText(ur ? 'ابھی' : 'NOW', pillX + pillW / 2, pillY + pillH / 2 + 1);
         ctx.restore();
       }
 
-      // Bold Prayer Name
+      // Bold Prayer Name — Urdu mode mirrors the row: name right-aligned,
+      // time left-aligned (proper RTL board); the icon stays centred.
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.42)';
       ctx.shadowBlur = 6;
-      ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
-      ctx.fillText(row.label, boxLeft + 34, y + 2);
+      if (ur) {
+        ctx.textAlign = 'right';
+        ctx.font = `700 34px ${NASTALIQ}`;
+        ctx.fillText(row.label, boxLeft + boxWidth - 34, y + 2);
+      } else {
+        ctx.textAlign = 'left';
+        ctx.font = '700 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+        ctx.fillText(row.label, boxLeft + 34, y + 2);
+      }
       ctx.restore();
 
       // Center Golden Icon
@@ -291,26 +310,40 @@ export class BoardCanvasRenderer {
       else if (row.icon === 'suncloud') this._drawSunCloudIcon(ctx, iconX, y);
       else if (row.icon === 'sunset') this._drawSunsetIcon(ctx, iconX, y);
 
-      // Bold Time
+      // Bold Time — Urdu mode: left-aligned; a combined time shows a
+      // single Urdu line ("ظہر کے ساتھ" / "مغرب کے ساتھ").
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,0.42)';
       ctx.shadowBlur = 6;
-      ctx.textAlign = 'right';
       const isCombined = String(row.time).toLowerCase().includes('combined');
-      if (isCombined) {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        const parts = String(row.time).replace('Combined with ', 'Combined\nwith ').split('\n');
-        if (parts.length === 2) {
-          ctx.fillText(parts[0], boxLeft + boxWidth - 32, y - 13);
-          ctx.fillText(parts[1], boxLeft + boxWidth - 32, y + 17);
+      if (ur) {
+        ctx.textAlign = 'left';
+        if (isCombined) {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `700 24px ${NASTALIQ}`;
+          ctx.fillText(row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', boxLeft + 32, y + 2);
         } else {
-          ctx.fillText(row.time, boxLeft + boxWidth - 32, y);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+          ctx.fillText(row.time, boxLeft + 32, y + 2);
         }
       } else {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
-        ctx.fillText(row.time, boxLeft + boxWidth - 32, y + 2);
+        ctx.textAlign = 'right';
+        if (isCombined) {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+          const parts = String(row.time).replace('Combined with ', 'Combined\nwith ').split('\n');
+          if (parts.length === 2) {
+            ctx.fillText(parts[0], boxLeft + boxWidth - 32, y - 13);
+            ctx.fillText(parts[1], boxLeft + boxWidth - 32, y + 17);
+          } else {
+            ctx.fillText(row.time, boxLeft + boxWidth - 32, y);
+          }
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+          ctx.fillText(row.time, boxLeft + boxWidth - 32, y + 2);
+        }
       }
       ctx.restore();
     });
@@ -320,22 +353,37 @@ export class BoardCanvasRenderer {
     this._draw3DBox(ctx, 134, tahY - 24, W - 268, 48, 24, state.isTahajjudActive);
     ctx.textAlign = 'center';
     ctx.fillStyle = state.isTahajjudActive ? '#ffffff' : '#f2d37c';
-    ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    const tahText = state.isTahajjudActive
-      ? `✦ TAHAJJUD ACTIVE  •  Started ${state.tahajjudTime}`
-      : `✦ Tahajjud ${state.tahajjudTime}  •  Fajr Dawn ${state.fajrAstroTime || state.times.fajr}`;
+    const tahText = ur
+      ? state.isTahajjudActive
+        ? `✦ تہجد جاری ہے  •  شروع ${state.tahajjudTime}`
+        : `✦ تہجد ${state.tahajjudTime}  •  فجر ${state.fajrAstroTime || state.times.fajr}`
+      : state.isTahajjudActive
+        ? `✦ TAHAJJUD ACTIVE  •  Started ${state.tahajjudTime}`
+        : `✦ Tahajjud ${state.tahajjudTime}  •  Fajr Dawn ${state.fajrAstroTime || state.times.fajr}`;
+    ctx.font = ur
+      ? `700 22px ${NASTALIQ}`
+      : '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
     ctx.fillText(tahText, W / 2, tahY + 1);
 
     // Sunrise • Zenith • Sunset Strip
     const sunY = 998;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ebd083';
-    ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    ctx.fillText(
-      `Sunrise ${state.sunrise}  •  Zenith ${state.zenith || '--:--'}  •  Sunset ${state.sunset}`,
-      W / 2,
-      sunY
-    );
+    if (ur) {
+      ctx.font = `700 20px ${NASTALIQ}`;
+      ctx.fillText(
+        `طلوع آفتاب ${state.sunrise}  •  زوال ${state.zenith || '--:--'}  •  غروب آفتاب ${state.sunset}`,
+        W / 2,
+        sunY
+      );
+    } else {
+      ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+      ctx.fillText(
+        `Sunrise ${state.sunrise}  •  Zenith ${state.zenith || '--:--'}  •  Sunset ${state.sunset}`,
+        W / 2,
+        sunY
+      );
+    }
 
     // Live 3D Countdown Bar
     const cdY = 1058;

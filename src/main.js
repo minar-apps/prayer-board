@@ -846,24 +846,44 @@ alarmManager.onPlaybackChange = (playing) => {
   elTestAzanBtn.textContent = playing ? t('azan.stop') : t('azan.play');
   const namazPlayBtn = document.getElementById('btn-namaz-play-azan');
   if (namazPlayBtn) namazPlayBtn.textContent = playing ? t('azan.stop') : t('azan.play');
+  // The banner button always says what it will DO: "Stop Azan" only
+  // while the Azan is actually sounding, "▶ Play Azan" when it is not
+  // (e.g. the browser blocked the timer-triggered play).
+  const dismissBtn = document.getElementById('btn-dismiss-alarm');
+  if (dismissBtn) dismissBtn.textContent = playing ? t('alarm.stop') : t('azan.play');
   if (!playing) {
     elAlarmBanner.classList.add('hidden');
   }
 };
 
-alarmManager.onAlarmTrigger = ({ prayer, leadMinutes }) => {
+alarmManager.onAlarmTrigger = ({ prayer, leadMinutes, played }) => {
   elAlarmBannerTitle.textContent = t('alarm.inMinutes', { label: prayer.label, n: leadMinutes });
   elAlarmBannerSub.textContent = t('alarm.startsIn', {
     label: prayer.label,
     n: leadMinutes,
     time: prayer.displayTime
   });
+  // If the Azan started, offer Stop; if the browser blocked it (no
+  // user gesture yet), offer Play — tapping it IS a gesture, so the
+  // Azan will sound then.
+  const dismissBtn = document.getElementById('btn-dismiss-alarm');
+  if (dismissBtn) dismissBtn.textContent = played ? t('alarm.stop') : t('azan.play');
   elAlarmBanner.classList.remove('hidden');
 };
 
-document.getElementById('btn-dismiss-alarm').addEventListener('click', () => {
-  alarmManager.stopAzan();
-  elAlarmBanner.classList.add('hidden');
+document.getElementById('btn-dismiss-alarm').addEventListener('click', async () => {
+  if (alarmManager.isPlaying) {
+    alarmManager.stopAzan();
+    elAlarmBanner.classList.add('hidden');
+    return;
+  }
+  // Not playing (e.g. the browser blocked the timer-triggered Azan):
+  // this tap is a real user gesture, so play it now. If it still
+  // fails, say so plainly instead of going silent.
+  const ok = await alarmManager.playAzan();
+  if (!ok) {
+    showToast('Azan is blocked — tap ▶ Play Azan again, and check the volume and the silent switch.');
+  }
 });
 
 // Top-bar Azan quick button was removed (duplicate of Play Azan in Settings);
@@ -961,8 +981,8 @@ if (elRoomBtn) {
 // flat 2D overlay was too flat; Musty wants a bit of 3D, like in the
 // environment). Near-fullscreen now: the board fills the viewport, the
 // top bar and HUD hide in this view only, and the red strip moves up to
-// the top of the screen (12px, or 134px stacked below the Azan alarm
-// banner when that is showing). The 3D wall bar above the board is
+// the top of the screen (or 12px below the Azan alarm banner when that
+// is showing, measured from the banner's real position). The 3D wall bar above the board is
 // cropped out at this zoom, so its text is mirrored in the DOM red
 // strip while the close-up is open.
 let closeupBarText = null;
@@ -986,10 +1006,14 @@ function updateCloseupStrip() {
         });
     }
   }
-  // Stack below the Azan alarm banner when it is showing; otherwise
-  // sit at the very top — the top bar is hidden in Close-up view.
+  // Stack below the Azan alarm banner when it is showing — measured
+  // from the banner's real position, since the banner sits below the
+  // top bar at a safe-area-dependent height; otherwise sit at the very
+  // top — the top bar is hidden in Close-up view.
   const alarmVisible = elAlarmBanner && !elAlarmBanner.classList.contains('hidden');
-  const top = alarmVisible ? '134px' : 'max(12px, env(safe-area-inset-top, 0px))';
+  const top = alarmVisible
+    ? `${Math.round(elAlarmBanner.getBoundingClientRect().bottom) + 12}px`
+    : 'max(12px, env(safe-area-inset-top, 0px))';
   if (top !== closeupStripTop) {
     closeupStripTop = top;
     elCloseupStrip.style.top = top;

@@ -170,10 +170,15 @@ body,
   50% { box-shadow: 0 0 0 8px rgba(240, 198, 92, 0); }
 }
 
-/* Alarm Toast Banner */
+/* Alarm Toast Banner — sits BELOW the top bar, never over it: the top
+   is the top bar's top (the safe-area inset) + the top bar's height
+   (~38px) + a 12px gap. A fixed top here used to put the banner over
+   the top bar on iPhones, where the safe-area inset pushes the top bar
+   down to ~59px — the banner covered the location pill, language
+   switch and menu, and its blur made the top look "blurred off". */
 .alarm-banner {
   position: fixed;
-  top: 66px;
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 50px);
   left: 50%;
   transform: translateX(-50%);
   width: min(92vw, 440px);
@@ -584,9 +589,13 @@ details.details-card[open ] .details-summary::after {
   right: 0;
   bottom: 0;
   width: min(100vw, 430px);
-  background: var(--glass-bg-strong);
+  /* Solid panel, no backdrop-filter: the translucent blurred panel let
+     iOS Safari dim and blur the header text (the title and subtitle
+     showed through as a faint blurred band), and the header sat under
+     the status bar. The dimmed backdrop behind the drawer still blurs
+     the scene, so the panel keeps its floating look. */
+  background: #05181d;
   border-left: 1px solid var(--glass-border);
-  backdrop-filter: blur(22px);
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -594,7 +603,10 @@ details.details-card[open ] .details-summary::after {
 }
 
 .drawer-header {
-  padding: 18px 20px 14px;
+  /* Clear the iOS status bar / Dynamic Island: without the safe-area
+     inset the title and close button sat at y≈18px, underneath the
+     status bar, and could not be read or tapped. */
+  padding: calc(18px + env(safe-area-inset-top, 0px)) 20px 14px;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -1315,9 +1327,10 @@ html[lang='ur'] .chip-btn {
 
 /* Close-up red strip — mirrors the 3D wall-bar text at the top of the
    screen while the Close-up view is open (the wall bar itself is cropped
-   out at that zoom). Positioned like the Azan alarm banner (top 66px,
-   or 134px when the alarm banner is showing); main.js sets style.top.
-   Same red as the wall bar, same two-line shape as the old flat strip. */
+   out at that zoom). Positioned at the very top, or 12px below the Azan
+   alarm banner when that is showing; main.js sets style.top from the
+   banner's real position. Same red as the wall bar, same two-line shape
+   as the old flat strip. */
 .closeup-strip {
   position: fixed;
   left: 50%;

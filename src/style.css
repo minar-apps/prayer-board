@@ -7,6 +7,9 @@
   --gold: #e7c062;
   --gold-bright: #f8de8b;
   --gold-dim: rgba(231, 192, 98, 0.7);
+  /* Same light green as the current-prayer row on the board (its middle
+     gradient stop): used for the HUD "Now:" line only (round 3.1). */
+  --green-light: #a5e39a;
   --text-main: #f6f3eb;
   --text-muted: rgba(235, 229, 214, 0.72);
   --radius-lg: 18px;
@@ -300,6 +303,17 @@ body,
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--gold);
+  font-weight: 600;
+}
+
+/* "Now:" line above "Next:" (round 3.1): the current prayer, in the same
+   light green as the current-prayer row on the board. The "Next:" line
+   keeps its gold — only the current line is green. */
+.hud-now-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--green-light);
   font-weight: 600;
 }
 
@@ -1151,8 +1165,63 @@ html[lang='ur'] .drawer-title,
 html[lang='ur'] .tab-btn,
 html[lang='ur'] .card-label,
 html[lang='ur'] .hud-btn,
+html[lang='ur'] .hud-now-label,
+html[lang='ur'] .hud-next-label,
+html[lang='ur'] .hud-tahajjud,
 html[lang='ur'] .namaz-sheet-eyebrow,
 html[lang='ur'] .namaz-label,
-html[lang='ur'] .namaz-value {
+html[lang='ur'] .namaz-value,
+html[lang='ur'] .namaz-fazila-quote,
+html[lang='ur'] .namaz-note,
+html[lang='ur'] .scrubber-title,
+html[lang='ur'] .chip-btn,
+html[lang='ur'] .helper-text {
   line-height: 1.9;
+}
+/* Urdu text is bigger everywhere (round 3.1 — it was hard to read):
+   Nastaliq needs the size bump to stay legible; line-height 1.9 above
+   keeps descenders from clipping. English sizes are unchanged. */
+html[lang='ur'] .hud-now-label,
+html[lang='ur'] .hud-next-label {
+  font-size: 15px;
+}
+html[lang='ur'] .hud-tahajjud {
+  font-size: 14px;
+}
+html[lang='ur'] .hud-btn {
+  font-size: 15px;
+}
+html[lang='ur'] .drawer-title {
+  font-size: 23px;
+}
+html[lang='ur'] .tab-btn {
+  font-size: 16px;
+}
+html[lang='ur'] .card-label {
+  font-size: 15px;
+}
+html[lang='ur'] .helper-text {
+  font-size: 15px;
+}
+html[lang='ur'] .namaz-sheet-title {
+  font-size: 32px;
+}
+html[lang='ur'] .namaz-sheet-eyebrow {
+  font-size: 14px;
+}
+html[lang='ur'] .namaz-label,
+html[lang='ur'] .namaz-value {
+  font-size: 17px;
+}
+html[lang='ur'] .namaz-fazila-quote {
+  font-size: 17px;
+}
+html[lang='ur'] .namaz-note {
+  font-size: 15px;
+}
+html[lang='ur'] .scrubber-title {
+  font-size: 15px;
+}
+html[lang='ur'] .chip-btn {
+  font-size: 14px;
 }

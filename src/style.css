@@ -563,6 +563,12 @@ details.details-card[open ] .details-summary::after {
   line-height: 1.9;
   text-align: right;
 }
+.namaz-note-ref {
+  margin: 5px 0 0;
+  font-size: 11px;
+  color: var(--gold-dim);
+  text-align: right;
+}
 .hud-btn.active {
   background: rgba(231, 192, 98, 0.28);
   border-color: var(--gold);

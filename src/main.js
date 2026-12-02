@@ -1437,7 +1437,14 @@ const PRAYER_DETAILS = {
       ref: 'Sahih al-Bukhari 574'
     },
     noteEn: 'No voluntary prayer after Asr until sunset.',
-    noteUr: 'عصر کے بعد غروبِ آفتاب تک کوئی نفلی نماز نہیں۔'
+    noteUr: 'عصر کے بعد غروبِ آفتاب تک کوئی نفلی نماز نہیں۔',
+    // Once 'Asr is prayed, no nafl prayers until sunset — Sahih Muslim 831
+    // ('Uqbah ibn 'Amir, three-times hadith: "after the 'Asr prayer till
+    // the sun sets"). Nafl only — fard and qada are still allowed.
+    // Urdu is a DRAFT for Musty to check (as with the other Urdu lines).
+    afterNoteEn: "Once you have prayed 'Asr, no nafl prayers until sunset.",
+    afterNoteUr: 'عصر کی نماز پڑھنے کے بعد غروبِ آفتاب تک کوئی نفل نماز نہیں',
+    afterNoteRef: 'Sahih Muslim 831'
   },
   maghrib: {
     label: 'Maghrib',
@@ -1576,6 +1583,21 @@ function openNamazSheet(key) {
   const noteEl = document.getElementById('namaz-note');
   noteEl.textContent = ur ? d.noteUr : d.noteEn;
   noteEl.dir = ur ? 'rtl' : 'ltr';
+  // 'Asr only: once 'Asr is prayed, no nafl prayers until sunset
+  // (Sahih Muslim 831). Only the 'Asr entry carries afterNoteEn, so this
+  // second line never appears on any other prayer sheet.
+  const afterNoteEl = document.getElementById('namaz-after-note');
+  const afterNoteRefEl = document.getElementById('namaz-after-note-ref');
+  if (d.afterNoteEn) {
+    afterNoteEl.textContent = ur ? d.afterNoteUr : d.afterNoteEn;
+    afterNoteEl.dir = ur ? 'rtl' : 'ltr';
+    afterNoteEl.classList.remove('hidden');
+    afterNoteRefEl.textContent = d.afterNoteRef || '';
+    afterNoteRefEl.classList.remove('hidden');
+  } else {
+    afterNoteEl.classList.add('hidden');
+    afterNoteRefEl.classList.add('hidden');
+  }
   const toggle = document.getElementById('namaz-azan-toggle');
   toggle.checked = !!appState.alarmEnabled[key];
 

@@ -185,6 +185,7 @@ const I18N = {
     'sheet.passed': 'Passed today',
     'sheet.laterIn': 'Later today — in {countdown}',
     'sheet.noTime': 'Time not set',
+    'sheet.now': 'Now',
     'sheet.combinedNote': ' — currently Combined with Zuhr on this board',
     'override.combined': 'Combined'
   },
@@ -291,6 +292,7 @@ const I18N = {
     'sheet.passed': 'آج گزر گئی',
     'sheet.laterIn': 'آج بعد میں — {countdown} میں',
     'sheet.noTime': 'وقت مقرر نہیں',
+    'sheet.now': 'ابھی',
     'sheet.combinedNote': ' — اس بورڈ پر فی الحال ظہر کے ساتھ ملی ہوئی ہے',
     'override.combined': 'مشترکہ'
   }
@@ -444,28 +446,87 @@ function computeCurrentBoardData() {
     { key: 'ishaa', label: prayerLabel('ishaa'), displayTime: finalTimes.ishaa, minutes: parseTimeToMinutes(finalTimes.ishaa) }
   ];
 
-  // Find next upcoming prayer
-  const validPrayers = prayersList.filter((p) => p.minutes !== null);
-  let nextPrayer = validPrayers[0];
-  let minDiff = Infinity;
-  for (const p of validPrayers) {
-    let diff = p.minutes - currentMinutesFloat;
-    if (diff <= 0) diff += 1440;
-    if (diff < minDiff) {
-      minDiff = diff;
+  // Prayer windows: a prayer's window opens at dawn / zenith / sunset /
+  // twilight end — NOT at the listed jamaat time. Fajr is already current
+  // at 6:12 AM because dawn was 6:08, even though the board lists Fajr at
+  // 6:30 AM. Asr combined with Zuhr (and Isha combined with Maghrib)
+  // shares its partner's window start; the partner wins the current slot.
+  const isAsrCombined = String(finalTimes.asr).toLowerCase().includes('combined');
+  const isIshaaCombined = String(finalTimes.ishaa).toLowerCase().includes('combined');
+  const windowStarts = {
+    fajr: fajrAstroMin,
+    zuhr: zenithMin,
+    asr: isAsrCombined ? zenithMin : astro.minutes.asr,
+    maghrib: sunsetMin,
+    ishaa: isIshaaCombined ? sunsetMin : astro.minutes.ishaa
+  };
+  const windowEnds = {
+    fajr: sunriseMin,
+    zuhr: astro.minutes.asr,
+    asr: sunsetMin,
+    maghrib: astro.minutes.ishaa,
+    ishaa: 1440
+  };
+
+  // Next prayer: the next prayer whose WINDOW has not started yet.
+  // Current prayer: the prayer whose window most recently started. Ties
+  // (Asr with Zuhr, Isha with Maghrib) go to the first named prayer.
+  // Wrapping past midnight: before dawn, yesterday's Isha window is
+  // still open, so Isha stays current.
+  const ORDER = ['fajr', 'zuhr', 'asr', 'maghrib', 'ishaa'];
+  let nextPrayer = null;
+  let nextStart = Infinity;
+  let currentPrayer = null;
+  let currentStart = -Infinity;
+  for (const key of ORDER) {
+    const start = windowStarts[key];
+    const p = prayersList.find((x) => x.key === key);
+    if (start > currentMinutesFloat && start < nextStart) {
+      nextStart = start;
       nextPrayer = p;
+    }
+    if (start <= currentMinutesFloat && start > currentStart) {
+      currentStart = start;
+      currentPrayer = p;
+    }
+  }
+  if (!nextPrayer) {
+    // Every window has started today: next is tomorrow's Fajr.
+    nextPrayer = prayersList[0];
+  }
+  if (!currentPrayer) {
+    currentPrayer = prayersList[prayersList.length - 1];
+  }
+
+  // Countdown counts to the NEXT prayer's listed (jamaat) time.
+  const nextMinutes = nextPrayer.minutes ?? parseTimeToMinutes(nextPrayer.displayTime);
+  let minDiff = Infinity;
+  if (nextMinutes !== null) {
+    minDiff = nextMinutes - currentMinutesFloat;
+    if (minDiff <= 0) minDiff += 1440;
+  } else {
+    // Combined next prayer (should not happen — ties go to the partner):
+    // fall back to the partner's listed time.
+    const partnerKey = nextPrayer.key === 'asr' ? 'zuhr' : nextPrayer.key === 'ishaa' ? 'maghrib' : null;
+    const partner = partnerKey ? prayersList.find((x) => x.key === partnerKey) : null;
+    if (partner && partner.minutes !== null) {
+      minDiff = partner.minutes - currentMinutesFloat;
+      if (minDiff <= 0) minDiff += 1440;
     }
   }
 
-  // Current prayer: the last prayer whose time has passed, before the next
-  // one starts (e.g. after Maghrib and before Isha, Maghrib is current).
-  // Wrapping past midnight: before Fajr, and after Isha, Isha stays current.
-  let currentPrayer = null;
-  for (const p of validPrayers) {
-    if (p.minutes <= currentMinutesFloat) currentPrayer = p;
-  }
-  if (!currentPrayer && validPrayers.length) {
-    currentPrayer = validPrayers[validPrayers.length - 1];
+  // Prayers whose time CHANGED in this week's update (current effective
+  // entry vs the previous one) — they get the full-bar gold fill on the
+  // board. E.g. the Nov 27 entry changed Fajr (6:15→6:30 AM) and Maghrib
+  // (5:00→4:55 PM) vs Nov 20. If none changed, no gold row.
+  let changedPrayerKeys = [];
+  if (appState.mode === 'tarbiyat' && tableEntry) {
+    const changeRows = getNamazChangeEntries(table);
+    const activeChange = changeRows.find((r) => r.date === tableEntry.date);
+    const KEY_BY_NAME = { fajr: 'fajr', zuhr: 'zuhr', asr: 'asr', maghrib: 'maghrib', ishaa: 'ishaa' };
+    changedPrayerKeys = (activeChange?.changed || [])
+      .map((n) => KEY_BY_NAME[n.replace(/['’]/g, '').toLowerCase()])
+      .filter(Boolean);
   }
 
   const totalSec = Math.max(0, Math.round(minDiff * 60));
@@ -510,6 +571,9 @@ function computeCurrentBoardData() {
     nextPrayer,
     currentPrayer,
     currentPrayerKey: currentPrayer ? currentPrayer.key : null,
+    windowStarts,
+    windowEnds,
+    changedPrayerKeys,
     minutesRemaining: minDiff,
     countdownClock,
     countdownText,
@@ -567,6 +631,7 @@ function tick() {
     times: data.times,
     nextPrayerKey: data.nextPrayer.key,
     currentPrayerKey: data.currentPrayerKey,
+    changedPrayerKeys: data.changedPrayerKeys,
     tahajjudTime: data.tahajjudStr,
     fajrAstroTime: data.fajrAstroStr,
     isTahajjudActive: data.skyState.isTahajjudActive,
@@ -1262,27 +1327,49 @@ function openNamazSheet(key) {
   namazSheetKey = key;
   const data = latestData;
   const prayer = data.prayersList.find((p) => p.key === key);
-  const timeStr = prayer ? prayer.displayTime : data.times[key];
+  let timeStr = prayer ? prayer.displayTime : data.times[key];
 
-  // Status / countdown against today's times.
-  const mins = prayer ? prayer.minutes : parseTimeToMinutes(timeStr);
+  // A combined prayer has no time of its own: show the partner's time and
+  // count down to it — "Combined with Zuhr — 2:00 PM" instead of the old
+  // "TIME NOT SET" header with a "—" countdown.
+  let mins = prayer ? prayer.minutes : parseTimeToMinutes(timeStr);
+  if (mins === null) {
+    const partnerKey = key === 'asr' ? 'zuhr' : key === 'ishaa' ? 'maghrib' : null;
+    const partner = partnerKey ? data.prayersList.find((p) => p.key === partnerKey) : null;
+    if (partner && partner.minutes !== null) {
+      mins = partner.minutes;
+      timeStr =
+        appState.lang === 'ur'
+          ? `${key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ'} — ${partner.displayTime}`
+          : `${timeStr} — ${partner.displayTime}`;
+    }
+  }
+
+  // Status / countdown. "Next" and "current" follow the window rule (the
+  // same rule as the board): a prayer is current while its window is open.
+  const fmtDiff = (diffMin) => {
+    const h = Math.floor(diffMin / 60);
+    const m = Math.round(diffMin % 60);
+    return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m} min`;
+  };
   let status = '';
   let countdown = '';
-  if (mins !== null) {
+  if (data.nextPrayer && data.nextPrayer.key === key) {
+    status = t('sheet.nextIn', { clock: data.countdownClock });
+    countdown = data.countdownClock;
+  } else if (data.currentPrayerKey === key) {
+    // Window is open now: count down to the end of this prayer's window.
+    status = t('sheet.now');
+    const end = data.windowEnds[key];
+    let diff = end - data.currentMinutesFloat;
+    if (diff <= 0) diff += 1440;
+    countdown = fmtDiff(diff);
+  } else if (mins !== null) {
     let diff = mins - data.currentMinutesFloat;
     const passedToday = diff <= 0;
     if (diff <= 0) diff += 1440;
-    const h = Math.floor(diff / 60);
-    const m = Math.round(diff % 60);
-    countdown = h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m} min`;
-    if (data.nextPrayer && data.nextPrayer.key === key) {
-      status = t('sheet.nextIn', { clock: data.countdownClock });
-      countdown = data.countdownClock;
-    } else if (passedToday) {
-      status = t('sheet.passed');
-    } else {
-      status = t('sheet.laterIn', { countdown });
-    }
+    countdown = fmtDiff(diff);
+    status = passedToday ? t('sheet.passed') : t('sheet.laterIn', { countdown });
   } else {
     status = t('sheet.noTime');
   }

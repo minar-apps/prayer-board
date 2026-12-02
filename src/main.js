@@ -177,6 +177,17 @@ function computeCurrentBoardData() {
     }
   }
 
+  // Current prayer: the last prayer whose time has passed, before the next
+  // one starts (e.g. after Maghrib and before Isha, Maghrib is current).
+  // Wrapping past midnight: before Fajr, and after Isha, Isha stays current.
+  let currentPrayer = null;
+  for (const p of validPrayers) {
+    if (p.minutes <= currentMinutesFloat) currentPrayer = p;
+  }
+  if (!currentPrayer && validPrayers.length) {
+    currentPrayer = validPrayers[validPrayers.length - 1];
+  }
+
   const totalSec = Math.max(0, Math.round(minDiff * 60));
   const hh = Math.floor(totalSec / 3600);
   const mm = Math.floor((totalSec % 3600) / 60);
@@ -214,6 +225,8 @@ function computeCurrentBoardData() {
       { key: 'tahajjud', label: 'Tahajjud', displayTime: tahajjudStr, minutes: tahajjudMin }
     ],
     nextPrayer,
+    currentPrayer,
+    currentPrayerKey: currentPrayer ? currentPrayer.key : null,
     minutesRemaining: minDiff,
     countdownClock,
     countdownText,
@@ -233,9 +246,16 @@ const elHudTahajjud = document.getElementById('hud-tahajjud');
 const elDrawerSubtitle = document.getElementById('drawer-subtitle');
 const elActiveEff = document.getElementById('active-effective-date');
 const elNextEff = document.getElementById('next-effective-date');
-const elAzanQuickBtn = document.getElementById('btn-azan-quick');
+const elAzanQuickBtn = document.getElementById('btn-azan-quick'); // removed from top bar (duplicate) — may be null
 const elAzanQuickIcon = document.getElementById('azan-quick-icon');
 const elTestAzanBtn = document.getElementById('btn-test-azan');
+
+// Small helper: bind only if the element exists, so removed buttons never throw.
+const on = (id, evt, fn) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener(evt, fn);
+  return el;
+};
 const elAlarmBanner = document.getElementById('alarm-banner');
 const elAlarmBannerTitle = document.getElementById('alarm-banner-title');
 const elAlarmBannerSub = document.getElementById('alarm-banner-sub');
@@ -262,6 +282,7 @@ function tick() {
     subtitle: data.subtitle,
     times: data.times,
     nextPrayerKey: data.nextPrayer.key,
+    currentPrayerKey: data.currentPrayerKey,
     tahajjudTime: data.tahajjudStr,
     fajrAstroTime: data.fajrAstroStr,
     isTahajjudActive: data.skyState.isTahajjudActive,
@@ -312,9 +333,11 @@ function tick() {
 
 // Alarm callbacks
 alarmManager.onPlaybackChange = (playing) => {
-  elAzanQuickBtn.classList.toggle('playing', playing);
-  elAzanQuickIcon.textContent = playing ? '⏹' : '🔊';
+  elAzanQuickBtn?.classList.toggle('playing', playing);
+  if (elAzanQuickIcon) elAzanQuickIcon.textContent = playing ? '⏹' : '🔊';
   elTestAzanBtn.textContent = playing ? '⏹ Stop Azan' : '▶ Play Azan';
+  const namazPlayBtn = document.getElementById('btn-namaz-play-azan');
+  if (namazPlayBtn) namazPlayBtn.textContent = playing ? '⏹ Stop Azan' : '▶ Play Azan';
   if (!playing) {
     elAlarmBanner.classList.add('hidden');
   }
@@ -331,11 +354,8 @@ document.getElementById('btn-dismiss-alarm').addEventListener('click', () => {
   elAlarmBanner.classList.add('hidden');
 });
 
-elAzanQuickBtn.addEventListener('click', () => {
-  if (alarmManager.isPlaying) alarmManager.stopAzan();
-  else alarmManager.playAzan();
-});
-
+// Top-bar Azan quick button was removed (duplicate of Play Azan in Settings);
+// elAzanQuickBtn is null now — no listener is bound for it.
 elTestAzanBtn.addEventListener('click', () => {
   if (alarmManager.isPlaying) alarmManager.stopAzan();
   else alarmManager.playAzan();
@@ -366,11 +386,27 @@ function switchTab(tabName) {
 }
 
 document.getElementById('btn-open-drawer').addEventListener('click', () => openDrawer('schedule'));
-document.getElementById('btn-location-pill').addEventListener('click', () => openDrawer('location'));
-document.getElementById('btn-open-mosques').addEventListener('click', () => openDrawer('location'));
-document.getElementById('btn-open-schedule').addEventListener('click', () => openDrawer('schedule'));
-document.getElementById('btn-open-alarms').addEventListener('click', () => openDrawer('alarms'));
+document.getElementById('btn-location-pill').addEventListener('click', () => openDrawer('settings'));
 document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+// Bottom HUD: only Room + Settings remain. The old Sky / Mosque / Times /
+// 20m buttons were removed — no listeners are bound for them.
+// Room view: whole mosque room, both arched windows visible, board still in centre.
+const elRoomBtn = document.getElementById('btn-toggle-room');
+const syncRoomBtn = () => {
+  if (!elRoomBtn) return;
+  const isRoom = mosqueScene.isRoomView();
+  elRoomBtn.classList.toggle('active', isRoom);
+  elRoomBtn.setAttribute('aria-pressed', String(isRoom));
+  elRoomBtn.textContent = isRoom ? '▣ Board' : '🪟 Room';
+};
+if (elRoomBtn) {
+  elRoomBtn.addEventListener('click', () => {
+    closeNamazSheet();
+    mosqueScene.toggleViewMode();
+    syncRoomBtn();
+  });
+}
+on('btn-open-settings', 'click', () => openDrawer('settings'));
 backdrop.addEventListener('click', closeDrawer);
 
 document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -808,15 +844,9 @@ function updateScrubberLabel() {
   }
 }
 
-document.getElementById('btn-toggle-scrubber').addEventListener('click', () => {
-  scrubberBar.classList.toggle('hidden');
-  if (!scrubberBar.classList.contains('hidden') && latestData) {
-    skySlider.value = Math.floor(latestData.currentMinutesFloat);
-    updateScrubberLabel();
-  }
-});
-
-document.getElementById('btn-open-scrubber-from-tab').addEventListener('click', () => {
+// Bottom-HUD Sky button (btn-toggle-scrubber) was removed; the scrubber is
+// opened only from the 3D View section in Settings now.
+on('btn-open-scrubber-from-tab', 'click', () => {
   closeDrawer();
   scrubberBar.classList.remove('hidden');
   if (latestData) {
@@ -867,6 +897,127 @@ toggleMotion.addEventListener('change', (e) => {
 document.getElementById('btn-reset-camera').addEventListener('click', () => {
   mosqueScene.resetCamera();
 });
+
+// ---- Tap-a-prayer zoom + Namaz detail sheet ----
+// Rakats / windows from Deeni Nisab, as already cited in the app — nothing invented.
+const PRAYER_DETAILS = {
+  fajr: {
+    label: 'Fajr',
+    rakats: '2 Sunnah + 2 Fard',
+    window: 'True dawn until just before sunrise'
+  },
+  zuhr: {
+    label: 'Zuhr',
+    rakats: '4 Sunnah (or 2) + 4 Fard + 2 or 4 Sunnah after',
+    window: 'After the sun declines until ‘Asr begins'
+  },
+  asr: {
+    label: '‘Asr',
+    rakats: '4 Fard',
+    window: 'After Zuhr ends until the sunlight turns pale'
+  },
+  maghrib: {
+    label: 'Maghrib',
+    rakats: '3 Fard + 2 Sunnah',
+    window: 'After sunset until twilight ends'
+  },
+  ishaa: {
+    label: '‘Ishaa’',
+    rakats: '4 Fard + 2 Sunnah, then 3 Witr',
+    window: 'After twilight until midnight'
+  }
+};
+
+let namazSheetKey = null;
+const elNamazSheet = document.getElementById('namaz-sheet');
+const elNamazBackdrop = document.getElementById('namaz-backdrop');
+
+function openNamazSheet(key) {
+  const details = PRAYER_DETAILS[key];
+  if (!details || !latestData) return;
+  namazSheetKey = key;
+  const data = latestData;
+  const prayer = data.prayersList.find((p) => p.key === key);
+  const timeStr = prayer ? prayer.displayTime : data.times[key];
+
+  // Status / countdown against today's times.
+  const mins = prayer ? prayer.minutes : parseTimeToMinutes(timeStr);
+  let status = '';
+  let countdown = '';
+  if (mins !== null) {
+    let diff = mins - data.currentMinutesFloat;
+    const passedToday = diff <= 0;
+    if (diff <= 0) diff += 1440;
+    const h = Math.floor(diff / 60);
+    const m = Math.round(diff % 60);
+    countdown = h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m} min`;
+    if (data.nextPrayer && data.nextPrayer.key === key) {
+      status = `Next prayer — in ${data.countdownClock}`;
+      countdown = data.countdownClock;
+    } else if (passedToday) {
+      status = 'Passed today';
+    } else {
+      status = `Later today — in ${countdown}`;
+    }
+  } else {
+    status = 'Time not set';
+  }
+
+  let windowText = details.window;
+  if (key === 'asr' && String(timeStr).toLowerCase().includes('combined')) {
+    windowText += ' — currently Combined with Zuhr on this board';
+  }
+
+  document.getElementById('namaz-title').textContent = details.label;
+  document.getElementById('namaz-time').textContent = timeStr || '--:--';
+  document.getElementById('namaz-status').textContent = status;
+  document.getElementById('namaz-window').textContent = windowText;
+  document.getElementById('namaz-rakats').textContent = details.rakats;
+  document.getElementById('namaz-countdown').textContent = countdown || '—';
+  document.getElementById('namaz-azan-label').textContent =
+    `Azan ${appState.leadMinutes} min before ${details.label}`;
+  const toggle = document.getElementById('namaz-azan-toggle');
+  toggle.checked = !!appState.alarmEnabled[key];
+
+  // Zoom into the board (board view + a little extra zoom) and show the sheet.
+  mosqueScene.setViewMode('board');
+  syncRoomBtn();
+  mosqueScene.setFocusZoom(1.18);
+  elNamazSheet.classList.remove('hidden');
+  elNamazBackdrop.classList.remove('hidden');
+}
+
+function closeNamazSheet() {
+  if (!namazSheetKey && elNamazSheet.classList.contains('hidden')) return;
+  namazSheetKey = null;
+  elNamazSheet.classList.add('hidden');
+  elNamazBackdrop.classList.add('hidden');
+  mosqueScene.setFocusZoom(1);
+}
+
+document.getElementById('btn-close-namaz').addEventListener('click', closeNamazSheet);
+elNamazBackdrop.addEventListener('click', closeNamazSheet);
+document.getElementById('namaz-azan-toggle').addEventListener('change', (e) => {
+  if (!namazSheetKey) return;
+  appState.alarmEnabled[namazSheetKey] = e.target.checked;
+  saveState();
+  renderPrayerAlarmToggles();
+});
+document.getElementById('btn-namaz-play-azan').addEventListener('click', () => {
+  if (alarmManager.isPlaying) alarmManager.stopAzan();
+  else alarmManager.playAzan();
+});
+
+// Board taps: in Room view a tap on the board just returns to board view;
+// in board view a tap on a prayer row opens that prayer's detail sheet.
+mosqueScene.onBoardTap = (key) => {
+  if (mosqueScene.isRoomView()) {
+    mosqueScene.setViewMode('board');
+    syncRoomBtn();
+    return;
+  }
+  openNamazSheet(key);
+};
 
 // Initial render & 1-second live heartbeat
 syncModeButtons();

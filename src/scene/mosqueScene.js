@@ -78,6 +78,25 @@ export class MosqueScene {
       sunset: './images/mosque_sunset.jpg'
     };
 
+    // View modes: 'board' (default, zoomed in on the prayer board) and
+    // 'room' (whole 896x1200 photo fits, both arched windows visible).
+    this.viewMode = 'board';
+    // Extra zoom applied when a prayer detail sheet is open (1 = normal).
+    this.zoomTarget = 1;
+    this.zoomCurrent = 1;
+    // Tap (not drag) on a prayer row on the board: set by main.js.
+    this.onBoardTap = null;
+    this._tap = { x: 0, y: 0, time: 0, moved: false };
+    // Prayer rows on the board canvas (same geometry as boardCanvas.render):
+    // startY 468, gap 94, height 78, canvas 896x1200.
+    this.boardRows = [
+      { key: 'fajr', centerY: 468 },
+      { key: 'zuhr', centerY: 562 },
+      { key: 'asr', centerY: 656 },
+      { key: 'maghrib', centerY: 750 },
+      { key: 'ishaa', centerY: 844 }
+    ];
+
     // Exact normalized inner-screen corners inside the 896x1200 bronze frame
     this.quadNorm = [
       [0.4205, 0.2530], // Top-Left
@@ -107,6 +126,9 @@ export class MosqueScene {
     this.stage.style.top = '50%';
     this.stage.style.transformStyle = 'preserve-3d';
     this.stage.style.willChange = 'transform';
+    // Smooth ~600ms transition between board view and room view.
+    this.stage.style.transition =
+      'width 0.6s ease, height 0.6s ease, margin-left 0.6s ease, margin-top 0.6s ease';
     this.container.appendChild(this.stage);
 
     // 4 stacked photorealistic time-of-day layers
@@ -154,6 +176,58 @@ export class MosqueScene {
     this.boardWrap.appendChild(this.glare);
 
     this.stage.appendChild(this.boardWrap);
+
+    // Transparent hit layer over the board, using the SAME matrix3d
+    // homography as boardWrap, with 5 invisible rows at the same canvas
+    // row positions as boardCanvas.render. Taps on a row open that prayer;
+    // drags still pan the camera (see _bindEvents tap-vs-drag check).
+    this.hitLayer = document.createElement('div');
+    this.hitLayer.style.position = 'absolute';
+    this.hitLayer.style.left = '0';
+    this.hitLayer.style.top = '0';
+    this.hitLayer.style.width = `${this.boardCanvas.width}px`;
+    this.hitLayer.style.height = `${this.boardCanvas.height}px`;
+    this.hitLayer.style.transformOrigin = '0 0';
+    this.hitLayer.style.pointerEvents = 'auto';
+    this.hitLayer.style.background = 'transparent';
+    this.hitLayer.style.transition = 'transform 0.6s ease';
+    this.hitRows = this.boardRows.map((row) => {
+      const el = document.createElement('div');
+      el.dataset.prayerRow = row.key;
+      el.style.position = 'absolute';
+      el.style.left = '0';
+      el.style.width = '100%';
+      el.style.top = `${((row.centerY - 39) / this.boardCanvas.height) * 100}%`;
+      el.style.height = `${(78 / this.boardCanvas.height) * 100}%`;
+      el.style.background = 'transparent';
+      el.style.cursor = 'pointer';
+      this.hitLayer.appendChild(el);
+      return { key: row.key, el };
+    });
+
+    this.stage.appendChild(this.hitLayer);
+  }
+
+  /** Switch between 'board' (default zoom) and 'room' (whole photo, both windows). */
+  setViewMode(mode) {
+    if (mode !== 'board' && mode !== 'room') return;
+    this.viewMode = mode;
+    if (mode === 'room') this.setFocusZoom(1);
+    this._layoutStage();
+  }
+
+  toggleViewMode() {
+    this.setViewMode(this.viewMode === 'room' ? 'board' : 'room');
+    return this.viewMode;
+  }
+
+  isRoomView() {
+    return this.viewMode === 'room';
+  }
+
+  /** Temporary extra zoom on the board while a prayer detail sheet is open. */
+  setFocusZoom(factor) {
+    this.zoomTarget = factor;
   }
 
   _layoutStage() {
@@ -161,10 +235,23 @@ export class MosqueScene {
     const vh = window.innerHeight;
     const imgAspect = 896 / 1200; // 0.7467
 
-    // Zoom closer (~1.26x) centered on the display board (0.58, 0.42) so text is large and crisp
-    // while keeping the arched windows, sunbeams, and brass pendant lamps beautifully framed.
+    // Board view (default, unchanged): zoom closer (~1.26x) centered on the
+    // display board (0.58, 0.42) so text is large and crisp while keeping
+    // the arched windows, sunbeams, and brass pendant lamps beautifully framed.
+    // Room view: fit the whole 896x1200 photo in the viewport so BOTH
+    // arched windows are visible, board still visible in the centre.
     let stageW, stageH;
-    if (vw / vh > imgAspect) {
+    if (this.viewMode === 'room') {
+      if (vw / vh > imgAspect) {
+        stageH = vh;
+        stageW = stageH * imgAspect;
+      } else {
+        stageW = vw;
+        stageH = stageW / imgAspect;
+      }
+      this.container.style.background =
+        'radial-gradient(circle at 50% 42%, #1d262b 0%, #070d14 75%)';
+    } else if (vw / vh > imgAspect) {
       stageH = vh * 1.32;
       stageW = stageH * imgAspect;
       if (stageW < vw * 1.06 && vw / vh < 1.25) {
@@ -182,17 +269,27 @@ export class MosqueScene {
     this.stageH = stageH;
     this.stage.style.width = `${stageW}px`;
     this.stage.style.height = `${stageH}px`;
-    // Shift focal center slightly toward the display board's center (56.5% X, 43.5% Y)
-    this.stage.style.marginLeft = `${-stageW * 0.565}px`;
-    this.stage.style.marginTop = `${-stageH * 0.435}px`;
+    if (this.viewMode === 'room') {
+      // Centre the whole photo in the viewport.
+      this.stage.style.marginLeft = `${-stageW / 2}px`;
+      this.stage.style.marginTop = `${-stageH / 2}px`;
+    } else {
+      // Shift focal center slightly toward the display board's center (56.5% X, 43.5% Y)
+      this.stage.style.marginLeft = `${-stageW * 0.565}px`;
+      this.stage.style.marginTop = `${-stageH * 0.435}px`;
+    }
 
     // Recompute exact CSS matrix3d for the live display board inside the bronze frame
     const dst = this.quadNorm.map(([nx, ny]) => [nx * stageW, ny * stageH]);
-    this.boardWrap.style.transform = computeMatrix3d(
+    const boardMatrix = computeMatrix3d(
       this.boardCanvas.width,
       this.boardCanvas.height,
       dst
     );
+    this.boardWrap.style.transition = 'transform 0.6s ease';
+    this.boardWrap.style.transform = boardMatrix;
+    // Hit layer follows the board exactly, with the same homography.
+    if (this.hitLayer) this.hitLayer.style.transform = boardMatrix;
   }
 
   /**
@@ -266,20 +363,45 @@ export class MosqueScene {
       this.isDragging = true;
       this.lastPointer.x = e.clientX;
       this.lastPointer.y = e.clientY;
+      // Tap candidate: a tap is pointerup within ~10px and <400ms with no drag.
+      this._tap = { x: e.clientX, y: e.clientY, time: performance.now(), moved: false };
     });
-    window.addEventListener('pointerup', () => {
+    window.addEventListener('pointerup', (e) => {
+      const wasDragging = this.isDragging;
       this.isDragging = false;
+      if (!wasDragging || !this._tap) return;
+      const dx = e.clientX - this._tap.x;
+      const dy = e.clientY - this._tap.y;
+      const dt = performance.now() - this._tap.time;
+      if (!this._tap.moved && Math.hypot(dx, dy) <= 10 && dt < 400) {
+        this._handleTap(e.clientX, e.clientY);
+      }
     });
     window.addEventListener('pointermove', (e) => {
       this.pointer.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       this.pointer.targetY = (e.clientY / window.innerHeight) * 2 - 1;
       if (this.isDragging) {
+        if (this._tap && Math.hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) > 10) {
+          this._tap.moved = true;
+        }
         this.dragOffset.x = clamp(this.dragOffset.x + (e.clientX - this.lastPointer.x) * 0.04, -5, 5);
         this.dragOffset.y = clamp(this.dragOffset.y + (e.clientY - this.lastPointer.y) * 0.03, -3, 3);
         this.lastPointer.x = e.clientX;
         this.lastPointer.y = e.clientY;
       }
     });
+  }
+
+  /** Tap on a prayer row (via the hit layer) -> onBoardTap(rowKey). */
+  _handleTap(clientX, clientY) {
+    if (!this.hitRows || !this.onBoardTap) return;
+    for (const { key, el } of this.hitRows) {
+      const r = el.getBoundingClientRect();
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+        this.onBoardTap(key);
+        return;
+      }
+    }
   }
 
   _animate() {
@@ -291,7 +413,10 @@ export class MosqueScene {
 
     const breatheRotY = this.motionEnabled ? Math.sin(t * 0.35) * 1.9 : 0;
     const breatheRotX = this.motionEnabled ? Math.cos(t * 0.27) * 0.85 : 0;
-    const breatheScale = this.motionEnabled ? 1.0 + Math.sin(t * 0.22) * 0.012 : 1.0;
+    // Ease the focus zoom (prayer detail) toward its target each frame.
+    this.zoomCurrent += (this.zoomTarget - this.zoomCurrent) * 0.07;
+    const breatheScale =
+      (this.motionEnabled ? 1.0 + Math.sin(t * 0.22) * 0.012 : 1.0) * this.zoomCurrent;
 
     const rotY = breatheRotY + this.pointer.x * 2.2 + this.dragOffset.x;
     const rotX = breatheRotX - this.pointer.y * 1.2 - this.dragOffset.y;

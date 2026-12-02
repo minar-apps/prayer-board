@@ -322,6 +322,133 @@ body,
   color: var(--gold-bright);
 }
 
+/* Collapsible <details> sections inside the drawer (Times / Settings) */
+details.details-card summary {
+  cursor: pointer;
+  list-style: none;
+}
+details.details-card summary::-webkit-details-marker {
+  display: none;
+}
+.details-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.details-summary .card-label {
+  margin-bottom: 0;
+}
+.details-summary::after {
+  content: '▾';
+  color: var(--gold);
+  font-size: 12px;
+  flex: none;
+  transition: transform 0.2s ease;
+}
+details.details-card[open ] .details-summary::after {
+  transform: rotate(180deg);
+}
+.panel-card-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+}
+.panel-card-inner > .panel-card {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+/* Namaz detail sheet (tap a prayer row) — bottom sheet, board stays visible */
+.namaz-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 10, 14, 0.35);
+  z-index: 30;
+}
+.namaz-sheet {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(94vw, 520px);
+  max-height: 62vh;
+  overflow-y: auto;
+  padding: 10px 18px 18px;
+  border-radius: 22px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  z-index: 31;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55);
+}
+.namaz-sheet-handle {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  margin: 2px auto 10px;
+}
+.namaz-sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.namaz-sheet-eyebrow {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  font-weight: 700;
+}
+.namaz-sheet-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1.15;
+}
+.namaz-sheet-time {
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.namaz-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.namaz-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.namaz-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  flex: none;
+}
+.namaz-value {
+  text-align: right;
+  font-weight: 600;
+}
+.hud-btn.active {
+  background: rgba(231, 192, 98, 0.28);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
 /* Drawer */
 .drawer-backdrop {
   position: fixed;
@@ -381,7 +508,7 @@ body,
 
 .drawer-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   padding: 10px 14px 0;
   gap: 6px;
   border-bottom: 1px solid rgba(231, 192, 98, 0.15);
@@ -896,7 +1023,7 @@ body,
   }
   .hud-quick-actions {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
   .hud-btn {
     padding: 8px 4px;

@@ -143,6 +143,25 @@ body,
   animation: pulseGlow 1.5s infinite;
 }
 
+/* Language switch (top bar): pill-shaped, shows the language to switch to. */
+.lang-btn {
+  width: auto;
+  min-width: 38px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', sans-serif;
+  line-height: 1;
+}
+
+/* Same switch at the top of Settings. */
+.lang-btn-settings {
+  padding: 7px 14px;
+  font-size: 13px;
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', sans-serif;
+}
+
 @keyframes pulseGlow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(240, 198, 92, 0.45); }
   50% { box-shadow: 0 0 0 8px rgba(240, 198, 92, 0); }
@@ -442,6 +461,59 @@ details.details-card[open ] .details-summary::after {
 .namaz-value {
   text-align: right;
   font-weight: 600;
+}
+
+/* Fazila (virtue) block in the prayer detail sheet. */
+.namaz-fazila {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: rgba(231, 192, 98, 0.1);
+  border: 1px solid rgba(231, 192, 98, 0.28);
+}
+.namaz-fazila-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  margin-bottom: 5px;
+}
+.namaz-fazila-quote {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  font-style: italic;
+  color: #fdf6dd;
+}
+.namaz-fazila-quote[dir='rtl'] {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  font-style: normal;
+  font-size: 16px;
+  line-height: 2;
+  text-align: right;
+}
+.namaz-fazila-ref {
+  margin: 5px 0 0;
+  font-size: 11px;
+  color: var(--gold-dim);
+  text-align: right;
+}
+
+/* Prohibited-times note in the prayer detail sheet. */
+.namaz-note {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.namaz-note[dir='rtl'] {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  font-size: 14px;
+  line-height: 1.9;
+  text-align: right;
 }
 .hud-btn.active {
   background: rgba(231, 192, 98, 0.28);
@@ -778,17 +850,33 @@ details.details-card[open ] .details-summary::after {
   border-color: var(--gold);
 }
 
-.city-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
 .mosques-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* "Show more mosques" — the rest of the nearest list, collapsed. */
+.mosque-more {
+  margin-top: 2px;
+}
+.mosque-more-summary {
+  cursor: pointer;
+  list-style: none;
+  color: var(--gold-bright);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 4px;
+}
+.mosque-more-summary::-webkit-details-marker {
+  display: none;
+}
+.mosque-more-summary::after {
+  content: ' ▾';
+  color: var(--gold);
+}
+.mosque-more .mosques-list {
+  margin-top: 10px;
 }
 
 .mosque-card {
@@ -1023,7 +1111,7 @@ details.details-card[open ] .details-summary::after {
   }
   .hud-quick-actions {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
   .hud-btn {
     padding: 8px 4px;
@@ -1032,4 +1120,39 @@ details.details-card[open ] .details-summary::after {
   .sky-pill {
     display: none;
   }
+  /* The mobile HUD is taller (stacked), so the scrubber floats higher. */
+  .sky-scrubber {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---- Urdu mode ---- */
+/* Inter stays first in the stack: Latin text and numerals keep their
+   Inter shapes, while Urdu (Arabic-script) glyphs fall through to the
+   Nastaliq font automatically. Times keep Western numerals. */
+html[lang='ur'] body {
+  font-family: 'Inter', 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', sans-serif;
+}
+/* Numeric readouts keep Inter's tabular digits. */
+html[lang='ur'] .hud-timer,
+html[lang='ur'] input[type='time'],
+html[lang='ur'] input[type='date'],
+html[lang='ur'] .mosque-dist,
+html[lang='ur'] .sched-item span,
+html[lang='ur'] .namaz-sheet-time {
+  font-family: 'Inter', sans-serif;
+}
+/* The sheet title and big labels read best in full Nastaliq. */
+html[lang='ur'] .namaz-sheet-title {
+  font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
+  line-height: 1.9;
+}
+html[lang='ur'] .drawer-title,
+html[lang='ur'] .tab-btn,
+html[lang='ur'] .card-label,
+html[lang='ur'] .hud-btn,
+html[lang='ur'] .namaz-sheet-eyebrow,
+html[lang='ur'] .namaz-label,
+html[lang='ur'] .namaz-value {
+  line-height: 1.9;
 }

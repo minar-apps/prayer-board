@@ -97,6 +97,7 @@ const I18N = {
     'sky.Sunset': 'Sunset',
     'sky.Dusk': 'Dusk',
     'hud.next': 'Next: {label} ({time})',
+    'hud.now': 'Now: {label} ({time})',
     'hud.tahajjud': '✦ Tahajjud {time} • Zenith {zenith}',
     'hud.tahajjudActive': '✦ Tahajjud ACTIVE ({time}) • Zenith {zenith}',
     'hud.room': 'Room',
@@ -152,8 +153,9 @@ const I18N = {
     'azan.enableNotifs': '🔔 Enable Browser / PWA Notifications',
     'azan.notifsOn': '✓ Notifications Enabled',
     'azan.exportIcs': '📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)',
-    'azan.wakelockOff': '💡 Keep Screen Awake (Wall Display Mode: Off)',
-    'azan.wakelockOn': '💡 Keep Screen Awake (Wall Display Mode: ON)',
+    'azan.wakelockOff': '💡 Keep screen on (wall display)',
+    'azan.wakelockOn': '💡 Keep screen on (wall display: ON)',
+    'azan.wakelockHelp': 'Stops the screen from sleeping while the board is open.',
     'azan.iphoneTip':
       'Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.',
     'view3d.title': '3D View — Room, Sky & Camera',
@@ -187,6 +189,7 @@ const I18N = {
     'sheet.noTime': 'Time not set',
     'sheet.now': 'Now',
     'sheet.combinedNote': ' — currently Combined with Zuhr on this board',
+    'sheet.combinedNoteMaghrib': ' — currently Combined with Maghrib on this board',
     'override.combined': 'Combined'
   },
   ur: {
@@ -204,6 +207,7 @@ const I18N = {
     'sky.Sunset': 'غروب آفتاب',
     'sky.Dusk': 'شام',
     'hud.next': 'اگلی نماز: {label} ({time})',
+    'hud.now': 'ابھی: {label} ({time})',
     'hud.tahajjud': '✦ تہجد {time} • زوال {zenith}',
     'hud.tahajjudActive': '✦ تہجد جاری ہے ({time}) • زوال {zenith}',
     'hud.room': 'کمرہ',
@@ -259,8 +263,9 @@ const I18N = {
     'azan.enableNotifs': '🔔 براؤزر اطلاعات فعال کریں',
     'azan.notifsOn': '✓ اطلاعات فعال ہیں',
     'azan.exportIcs': '📅 7 دن کے 20 منٹ کے یاد دہانی فون کیلنڈر میں شامل کریں (.ics)',
-    'azan.wakelockOff': '💡 اسکرین روشن رکھیں (وال ڈسپلے: بند)',
-    'azan.wakelockOn': '💡 اسکرین روشن رکھیں (وال ڈسپلے: چالو)',
+    'azan.wakelockOff': '💡 اسکرین آن رکھیں (وال ڈسپلے)',
+    'azan.wakelockOn': '💡 اسکرین آن رکھیں (وال ڈسپلے: چالو)',
+    'azan.wakelockHelp': 'بورڈ کھلا رہنے تک اسکرین کو سونے سے روکتا ہے۔',
     'azan.iphoneTip':
       'اشارہ: آئی فون پر (سفاری → شیئر → ہوم اسکرین پر شامل کریں) یا اینڈرائیڈ پر (کروم → ایپ انسٹال کریں) سے مکمل اسکرین ایپ بنائیں۔',
     'view3d.title': 'تھری ڈی منظر — کمرہ، آسمان اور کیمرہ',
@@ -294,6 +299,7 @@ const I18N = {
     'sheet.noTime': 'وقت مقرر نہیں',
     'sheet.now': 'ابھی',
     'sheet.combinedNote': ' — اس بورڈ پر فی الحال ظہر کے ساتھ ملی ہوئی ہے',
+    'sheet.combinedNoteMaghrib': ' — اس بورڈ پر فی الحال مغرب کے ساتھ ملی ہوئی ہے',
     'override.combined': 'مشترکہ'
   }
 };
@@ -587,6 +593,7 @@ const elTopLocation = document.getElementById('top-location-label');
 const elSkyIcon = document.getElementById('sky-phase-icon');
 const elSkyText = document.getElementById('sky-phase-text');
 const elLiveClock = document.getElementById('live-clock-text');
+const elHudNowLabel = document.getElementById('hud-now-label');
 const elHudNextLabel = document.getElementById('hud-next-label');
 const elHudTimer = document.getElementById('hud-timer');
 const elHudTahajjud = document.getElementById('hud-tahajjud');
@@ -657,6 +664,22 @@ function tick() {
   elSkyText.textContent = t(`sky.${data.skyState.phase}`);
   elLiveClock.textContent = formatMinutes12h(Math.floor(data.currentMinutesFloat));
 
+  // "Now:" line above "Next:" (round 3.1): the current prayer in the
+  // same light green as the current-prayer row on the board. The
+  // "Next:" line below it keeps its existing gold — only the current
+  // line is green. The countdown timer keeps its current colour
+  // (white). currentPrayer is never null — the window rule always
+  // yields one — but guard anyway. (A combined prayer can never be
+  // current: ties go to the partner, so displayTime is a plain time.)
+  if (data.currentPrayer) {
+    elHudNowLabel.textContent = t('hud.now', {
+      label: data.currentPrayer.label,
+      time: data.currentPrayer.displayTime
+    });
+    elHudNowLabel.classList.remove('hidden');
+  } else {
+    elHudNowLabel.classList.add('hidden');
+  }
   elHudNextLabel.textContent = t('hud.next', {
     label: data.nextPrayer.label,
     time: data.nextPrayer.displayTime
@@ -1375,10 +1398,18 @@ function openNamazSheet(key) {
   }
 
   let windowText = details.window;
-  if (key === 'asr' && String(timeStr).toLowerCase().includes('combined')) {
-    windowText += t('sheet.combinedNote');
+  // Combined-prayer note: Asr gets the Zuhr note, Isha the Maghrib note.
+  // (Round 3.1: the Isha note was missing — only Asr had one.)
+  if (String(timeStr).toLowerCase().includes('combined')) {
+    if (key === 'asr') windowText += t('sheet.combinedNote');
+    else if (key === 'ishaa') windowText += t('sheet.combinedNoteMaghrib');
   }
 
+  // The sheet heading is ALWAYS the prayer the user tapped
+  // (prayerLabel(key)) — the partner ('Zuhr' / 'Maghrib') only ever
+  // supplies the TIME and the countdown above, never the heading.
+  // That is the round-3.1 fix for the reported "'Asr opened a sheet
+  // headed Zuhr": the heading has exactly one source, the tapped key.
   const ur = appState.lang === 'ur';
   const name = prayerLabel(key);
   document.getElementById('namaz-title').textContent = name;

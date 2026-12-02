@@ -42,11 +42,7 @@
             <span id="live-clock-text">--:--</span>
           </div>
 
-          <button id="btn-azan-quick" class="glass-icon-btn" title="Play or stop Azan" aria-label="Play Azan">
-            <span id="azan-quick-icon">🔊</span>
-          </button>
-
-          <button id="btn-open-drawer" class="glass-icon-btn" title="Schedule, Mosque Finder & Alarms" aria-label="Open Controls">
+          <button id="btn-open-drawer" class="glass-icon-btn" title="Times & Settings" aria-label="Open Controls">
             ☰
           </button>
         </div>
@@ -86,17 +82,11 @@
         </div>
 
         <div class="hud-quick-actions">
-          <button id="btn-toggle-scrubber" class="hud-btn" title="Preview Sunrise, Daylight, Sunset & Night">
-            ☀ Sky
+          <button id="btn-toggle-room" class="hud-btn" title="See the whole mosque room, both windows" aria-pressed="false">
+            🪟 Room
           </button>
-          <button id="btn-open-mosques" class="hud-btn" title="Nearest Ahmadiyya Mosque & Directions">
-            📍 Mosque
-          </button>
-          <button id="btn-open-schedule" class="hud-btn" title="Edit Times & 2026 Schedule">
-            🗓 Times
-          </button>
-          <button id="btn-open-alarms" class="hud-btn" title="20-Min Azan Alarms & Calendar Export">
-            🔔 20m
+          <button id="btn-open-settings" class="hud-btn" title="Mosques, Azan & 3D View settings">
+            ⚙ Settings
           </button>
         </div>
       </footer>
@@ -114,9 +104,7 @@
 
         <nav class="drawer-tabs" role="tablist">
           <button class="tab-btn active" data-tab="schedule" role="tab">Times</button>
-          <button class="tab-btn" data-tab="location" role="tab">Mosques</button>
-          <button class="tab-btn" data-tab="alarms" role="tab">Azan & 20m</button>
-          <button class="tab-btn" data-tab="scene" role="tab">3D View</button>
+          <button class="tab-btn" data-tab="settings" role="tab">Settings</button>
         </nav>
 
         <div class="drawer-body">
@@ -147,16 +135,16 @@
               <div id="custom-override-rows" class="override-list"></div>
             </div>
 
-            <div class="panel-card">
-              <div class="card-header-row">
-                <div class="card-label">2026 Effective Date Table</div>
-                <div class="table-actions">
-                  <button id="btn-export-json" class="link-btn">Export JSON</button>
-                  <label class="link-btn file-label">
-                    Import 2027 JSON
-                    <input id="input-import-json" type="file" accept=".json" hidden />
-                  </label>
-                </div>
+            <details class="panel-card details-card">
+              <summary class="details-summary">
+                <span class="card-label">2026 Effective Date Table</span>
+              </summary>
+              <div class="table-actions" style="margin-bottom:8px">
+                <button id="btn-export-json" class="link-btn" type="button">Export JSON</button>
+                <label class="link-btn file-label">
+                  Import 2027 JSON
+                  <input id="input-import-json" type="file" accept=".json" hidden />
+                </label>
               </div>
               <div class="date-preview-row">
                 <label for="preview-date-input">Preview any date:</label>
@@ -164,98 +152,133 @@
                 <button id="btn-reset-date" class="link-btn">Today</button>
               </div>
               <div id="schedule-table-list" class="schedule-table-list"></div>
-            </div>
+            </details>
           </section>
 
-          <!-- TAB 2: LOCATION & NEAREST AHMADIYYA MOSQUE -->
-          <section id="tab-location" class="tab-panel">
-            <div class="panel-card">
-              <div class="card-label">Your Location / City</div>
-              <div class="search-row">
-                <input id="city-search-input" type="text" placeholder="Search any city (e.g. Calgary, London, Chicago)..." />
-                <button id="btn-city-search" class="btn-gold-sm">Search</button>
-              </div>
-              <div id="city-search-results" class="search-results hidden"></div>
-              <button id="btn-detect-gps" class="btn-outline-full">📍 Detect My Current Location (GPS)</button>
-              <div class="city-chips" id="popular-city-chips"></div>
-            </div>
-
-            <div class="panel-card">
-              <div class="card-label">Nearest Ahmadiyya Mosques & Namaz Centers</div>
-              <p class="helper-text" id="mosque-distance-note">Sorted by distance from your selected location.</p>
-              <div id="nearest-mosques-list" class="mosques-list"></div>
-            </div>
-          </section>
-
-          <!-- TAB 3: AZAN & 20-MINUTE ALARMS -->
-          <section id="tab-alarms" class="tab-panel">
-            <div class="panel-card">
-              <div class="card-header-row">
-                <div class="card-label">Azan Audio & Pre-Prayer Alarm</div>
-                <label class="switch">
-                  <input id="toggle-master-alarm" type="checkbox" checked />
-                  <span class="slider"></span>
-                </label>
-              </div>
-              <div class="alarm-controls-row">
-                <button id="btn-test-azan" class="btn-gold">▶ Play Azan</button>
-                <div class="vol-wrap">
-                  <span>Vol</span>
-                  <input id="azan-volume" type="range" min="0" max="1" step="0.05" value="0.85" />
+          <!-- TAB 2: SETTINGS — Mosques, Azan & 3D View, each collapsible -->
+          <section id="tab-settings" class="tab-panel">
+            <details class="panel-card details-card" open>
+              <summary class="details-summary"><span class="card-label">Mosques — Location &amp; Nearest</span></summary>
+              <div class="panel-card-inner">
+                <div class="panel-card">
+                  <div class="card-label">Your Location / City</div>
+                  <div class="search-row">
+                    <input id="city-search-input" type="text" placeholder="Search any city (e.g. Calgary, London, Chicago)..." />
+                    <button id="btn-city-search" class="btn-gold-sm">Search</button>
+                  </div>
+                  <div id="city-search-results" class="search-results hidden"></div>
+                  <button id="btn-detect-gps" class="btn-outline-full">📍 Detect My Current Location (GPS)</button>
+                  <div class="city-chips" id="popular-city-chips"></div>
+                </div>
+                <div class="panel-card">
+                  <div class="card-label">Nearest Ahmadiyya Mosques &amp; Namaz Centers</div>
+                  <p class="helper-text" id="mosque-distance-note">Sorted by distance from your selected location.</p>
+                  <div id="nearest-mosques-list" class="mosques-list"></div>
                 </div>
               </div>
-              <div class="lead-time-row">
-                <label for="alarm-lead-minutes">Play Azan before prayer:</label>
-                <select id="alarm-lead-minutes">
-                  <option value="20" selected>20 minutes before</option>
-                  <option value="15">15 minutes before</option>
-                  <option value="10">10 minutes before</option>
-                  <option value="5">5 minutes before</option>
-                  <option value="0">At exact prayer time</option>
-                </select>
-              </div>
-              <div id="prayer-alarm-toggles" class="prayer-toggles-grid"></div>
-            </div>
+            </details>
 
-            <div class="panel-card">
-              <div class="card-label">Phone Notifications & Locked-Screen Alarms</div>
-              <p class="helper-text">
-                Enable browser notifications for when the app is open, and use <strong>Add to Phone Calendar (.ics)</strong>
-                for guaranteed native alarms 20 minutes before every prayer even when your phone is locked.
-              </p>
-              <div class="stack-btns">
-                <button id="btn-enable-notifs" class="btn-outline-full">🔔 Enable Browser / PWA Notifications</button>
-                <button id="btn-export-ics" class="btn-gold-full">📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)</button>
-                <button id="btn-wakelock" class="btn-outline-full">💡 Keep Screen Awake (Wall Display Mode: Off)</button>
+            <details class="panel-card details-card">
+              <summary class="details-summary"><span class="card-label">Azan &amp; 20-Minute Alarms</span></summary>
+              <div class="panel-card-inner">
+                <div class="panel-card">
+                  <div class="card-header-row">
+                    <div class="card-label">Azan Audio &amp; Pre-Prayer Alarm</div>
+                    <label class="switch">
+                      <input id="toggle-master-alarm" type="checkbox" checked />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="alarm-controls-row">
+                    <button id="btn-test-azan" class="btn-gold">▶ Play Azan</button>
+                    <div class="vol-wrap">
+                      <span>Vol</span>
+                      <input id="azan-volume" type="range" min="0" max="1" step="0.05" value="0.85" />
+                    </div>
+                  </div>
+                  <div class="lead-time-row">
+                    <label for="alarm-lead-minutes">Play Azan before prayer:</label>
+                    <select id="alarm-lead-minutes">
+                      <option value="20" selected>20 minutes before</option>
+                      <option value="15">15 minutes before</option>
+                      <option value="10">10 minutes before</option>
+                      <option value="5">5 minutes before</option>
+                      <option value="0">At exact prayer time</option>
+                    </select>
+                  </div>
+                  <div id="prayer-alarm-toggles" class="prayer-toggles-grid"></div>
+                </div>
+                <div class="panel-card">
+                  <div class="card-label">Phone Notifications &amp; Locked-Screen Alarms</div>
+                  <p class="helper-text">
+                    Enable browser notifications for when the app is open, and use <strong>Add to Phone Calendar (.ics)</strong>
+                    for guaranteed native alarms 20 minutes before every prayer even when your phone is locked.
+                  </p>
+                  <div class="stack-btns">
+                    <button id="btn-enable-notifs" class="btn-outline-full">🔔 Enable Browser / PWA Notifications</button>
+                    <button id="btn-export-ics" class="btn-gold-full">📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)</button>
+                    <button id="btn-wakelock" class="btn-outline-full">💡 Keep Screen Awake (Wall Display Mode: Off)</button>
+                  </div>
+                  <p class="helper-text small-note">
+                    Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.
+                  </p>
+                </div>
               </div>
-              <p class="helper-text small-note">
-                Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.
-              </p>
-            </div>
-          </section>
+            </details>
 
-          <!-- TAB 4: 3D SCENE CONTROLS -->
-          <section id="tab-scene" class="tab-panel">
-            <div class="panel-card">
-              <div class="card-label">3D Mosque Lighting & Camera</div>
-              <p class="helper-text">
-                Drag anywhere on the 3D mosque view to gently look around. The window light, sunbeams, stars, and brass pendant lamps automatically match your real local time.
-              </p>
-              <div class="toggle-row">
-                <span>Gentle Ambient Camera Motion</span>
-                <label class="switch">
-                  <input id="toggle-camera-motion" type="checkbox" checked />
-                  <span class="slider"></span>
-                </label>
+            <details class="panel-card details-card">
+              <summary class="details-summary"><span class="card-label">3D View — Room, Sky &amp; Camera</span></summary>
+              <div class="panel-card-inner">
+                <div class="panel-card">
+                  <div class="card-label">3D Mosque Lighting &amp; Camera</div>
+                  <p class="helper-text">
+                    Drag anywhere on the 3D mosque view to gently look around. The window light, sunbeams, stars, and brass pendant lamps automatically match your real local time.
+                  </p>
+                  <div class="toggle-row">
+                    <span>Gentle Ambient Camera Motion</span>
+                    <label class="switch">
+                      <input id="toggle-camera-motion" type="checkbox" checked />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="stack-btns" style="margin-top: 12px;">
+                    <button id="btn-reset-camera" class="btn-outline-full">↺ Reset 3D Camera View</button>
+                    <button id="btn-open-scrubber-from-tab" class="btn-gold-full">☀ Open Day / Night Sky Scrubber</button>
+                  </div>
+                  <p class="helper-text small-note" style="margin-top:10px">Tip: tap <b>Room</b> at the bottom of the screen to see the whole mosque room, both arched windows included. Tap the board again to come back to the prayer board.</p>
+                </div>
               </div>
-              <div class="stack-btns" style="margin-top: 12px;">
-                <button id="btn-reset-camera" class="btn-outline-full">↺ Reset 3D Camera View</button>
-                <button id="btn-open-scrubber-from-tab" class="btn-gold-full">☀ Open Day / Night Sky Scrubber</button>
-              </div>
-            </div>
+            </details>
           </section>
         </div>
       </aside>
+
+      <!-- Namaz detail sheet: tap a prayer row on the board to open it -->
+      <div id="namaz-backdrop" class="namaz-backdrop hidden"></div>
+      <section id="namaz-sheet" class="namaz-sheet hidden" role="dialog" aria-label="Prayer details" aria-modal="false">
+        <div class="namaz-sheet-handle"></div>
+        <div class="namaz-sheet-header">
+          <div>
+            <div class="namaz-sheet-eyebrow" id="namaz-status">Next prayer</div>
+            <h2 class="namaz-sheet-title" id="namaz-title">Fajr</h2>
+            <p class="namaz-sheet-time" id="namaz-time">--:--</p>
+          </div>
+          <button id="btn-close-namaz" class="close-btn" aria-label="Close prayer details">✕</button>
+        </div>
+        <div class="namaz-sheet-body">
+          <div class="namaz-row"><span class="namaz-label">Time window</span><span class="namaz-value" id="namaz-window"></span></div>
+          <div class="namaz-row"><span class="namaz-label">Rakats</span><span class="namaz-value" id="namaz-rakats"></span></div>
+          <div class="namaz-row"><span class="namaz-label">Countdown</span><span class="namaz-value" id="namaz-countdown"></span></div>
+          <div class="namaz-row namaz-azan-row">
+            <span class="namaz-label" id="namaz-azan-label">Azan 20 min before</span>
+            <label class="switch">
+              <input id="namaz-azan-toggle" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <button id="btn-namaz-play-azan" class="btn-gold-full">▶ Play Azan</button>
+        </div>
+      </section>
     </div>
 
     <script type="module" src="/src/main.js"></script>

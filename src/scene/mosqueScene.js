@@ -89,6 +89,12 @@ export class MosqueScene {
     this.zoomCurrent = 1;
     // In-flight JS view-transition animation frame (null when idle).
     this._viewAnimId = null;
+    // Timer fallback for the view transition (null when idle): if animation
+    // frames stop arriving, the transition still lands on its target.
+    this._viewFallbackId = null;
+    // Generation counter for view transitions: a stale step callback from
+    // an earlier (cancelled or fallback-finished) transition is ignored.
+    this._viewTransitionGen = 0;
     // Tap (not drag) on a prayer row on the board: set by main.js.
     this.onBoardTap = null;
     this._tap = { x: 0, y: 0, time: 0, moved: false };
@@ -390,6 +396,10 @@ export class MosqueScene {
       cancelAnimationFrame(this._viewAnimId);
       this._viewAnimId = null;
     }
+    if (this._viewFallbackId) {
+      clearTimeout(this._viewFallbackId);
+      this._viewFallbackId = null;
+    }
     this._applyLayout(this._computeLayout(this.viewMode));
   }
 
@@ -433,6 +443,10 @@ export class MosqueScene {
    */
   _startViewTransition() {
     if (this._viewAnimId) cancelAnimationFrame(this._viewAnimId);
+    if (this._viewFallbackId) {
+      clearTimeout(this._viewFallbackId);
+      this._viewFallbackId = null;
+    }
     const from = {
       stageW: this.stageW,
       stageH: this.stageH,
@@ -442,7 +456,11 @@ export class MosqueScene {
     const to = this._computeLayout(this.viewMode);
     const start = performance.now();
     const dur = 600;
+    const gen = ++this._viewTransitionGen;
     const step = (now) => {
+      // Ignore a stale callback from a transition that has since been
+      // superseded (cancelled, or finished by the timer fallback below).
+      if (gen !== this._viewTransitionGen) return;
       const t = Math.min(1, (now - start) / dur);
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       this._applyLayout({
@@ -455,10 +473,27 @@ export class MosqueScene {
         this._viewAnimId = requestAnimationFrame(step);
       } else {
         this._viewAnimId = null;
+        if (this._viewFallbackId) {
+          clearTimeout(this._viewFallbackId);
+          this._viewFallbackId = null;
+        }
         this._layoutStage(); // snap exactly to the final layout
       }
     };
     this._viewAnimId = requestAnimationFrame(step);
+    // Safety net (round 3.4): the view change used to depend entirely on
+    // animation frames. If frames stop arriving (throttled or occluded
+    // browser), the toggle's label already flipped but the camera froze
+    // mid-zoom — the desync in the functionality check. A timer still
+    // fires, so land on the target framing instead of freezing.
+    this._viewFallbackId = setTimeout(() => {
+      this._viewFallbackId = null;
+      if (this._viewAnimId !== null) {
+        this._viewAnimId = null;
+        this._viewTransitionGen++; // neutralise any late step callback
+        this._layoutStage();
+      }
+    }, dur + 150);
   }
 
   /**
@@ -551,6 +586,12 @@ export class MosqueScene {
   resetCamera() {
     this.dragOffset.x = 0;
     this.dragOffset.y = 0;
+    // "Reset 3D Camera View" must actually return to the room framing
+    // (round 3.4: it used to only zero the drag offsets, so tapped in
+    // board view it visibly did nothing). The focus zoom is reset too,
+    // so a prayer-sheet zoom does not survive the reset.
+    this.setFocusZoom(1);
+    this.setViewMode('room');
   }
 
   setMotionEnabled(enabled) {

@@ -24,11 +24,16 @@ export class BoardCanvasRenderer {
     this.templateImg.src = templateUrl;
   }
 
-  _drawCrescentIcon(ctx, cx, cy, r = 21) {
+  _drawCrescentIcon(ctx, cx, cy, r = 21, dark = false) {
     ctx.save();
     const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-    g.addColorStop(0, '#fff0a6');
-    g.addColorStop(1, '#c89124');
+    if (dark) {
+      g.addColorStop(0, '#2e7d32');
+      g.addColorStop(1, '#0d3d1c');
+    } else {
+      g.addColorStop(0, '#fff0a6');
+      g.addColorStop(1, '#c89124');
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0.25 * Math.PI, 1.75 * Math.PI, false);
@@ -48,12 +53,18 @@ export class BoardCanvasRenderer {
     ctx.restore();
   }
 
-  _drawSunIcon(ctx, cx, cy, r = 15) {
+  _drawSunIcon(ctx, cx, cy, r = 15, dark = false) {
     ctx.save();
     const g = ctx.createRadialGradient(cx - 3, cy - 3, 2, cx, cy, r * 1.4);
-    g.addColorStop(0, '#fff5b8');
-    g.addColorStop(0.6, '#ebb944');
-    g.addColorStop(1, '#ba841e');
+    if (dark) {
+      g.addColorStop(0, '#43a047');
+      g.addColorStop(0.6, '#2e7d32');
+      g.addColorStop(1, '#14532d');
+    } else {
+      g.addColorStop(0, '#fff5b8');
+      g.addColorStop(0.6, '#ebb944');
+      g.addColorStop(1, '#ba841e');
+    }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -71,14 +82,19 @@ export class BoardCanvasRenderer {
     ctx.restore();
   }
 
-  _drawSunCloudIcon(ctx, cx, cy) {
+  _drawSunCloudIcon(ctx, cx, cy, dark = false) {
     ctx.save();
-    this._drawSunIcon(ctx, cx - 9, cy - 5, 11);
+    this._drawSunIcon(ctx, cx - 9, cy - 5, 11, dark);
     const g = ctx.createLinearGradient(cx - 18, cy - 4, cx + 24, cy + 18);
-    g.addColorStop(0, '#fce494');
-    g.addColorStop(1, '#c68f25');
+    if (dark) {
+      g.addColorStop(0, '#43a047');
+      g.addColorStop(1, '#14532d');
+    } else {
+      g.addColorStop(0, '#fce494');
+      g.addColorStop(1, '#c68f25');
+    }
     ctx.fillStyle = g;
-    ctx.strokeStyle = '#05262c';
+    ctx.strokeStyle = dark ? '#0d3d1c' : '#05262c';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(cx - 4, cy + 7, 10.5, Math.PI * 0.5, Math.PI * 1.5);
@@ -90,12 +106,18 @@ export class BoardCanvasRenderer {
     ctx.restore();
   }
 
-  _drawSunsetIcon(ctx, cx, cy) {
+  _drawSunsetIcon(ctx, cx, cy, dark = false) {
     ctx.save();
     const g = ctx.createLinearGradient(cx, cy - 20, cx, cy + 16);
-    g.addColorStop(0, '#fff5b8');
-    g.addColorStop(0.55, '#ebb944');
-    g.addColorStop(1, '#be8620');
+    if (dark) {
+      g.addColorStop(0, '#43a047');
+      g.addColorStop(0.55, '#2e7d32');
+      g.addColorStop(1, '#14532d');
+    } else {
+      g.addColorStop(0, '#fff5b8');
+      g.addColorStop(0.55, '#ebb944');
+      g.addColorStop(1, '#be8620');
+    }
     ctx.fillStyle = g;
     ctx.strokeStyle = g;
 
@@ -145,20 +167,29 @@ export class BoardCanvasRenderer {
   /**
    * Draw an Apple-inspired raised 3D-effect card (soft drop shadow, inner depth gradient,
    * crisp top specular rim highlight).
+   * variant: 'normal' (dark teal glass), 'gold' (changed-this-week / soon /
+   * active), 'green' (the current prayer — full-bar light green).
    */
-  _draw3DBox(ctx, x, y, w, h, r, isHighlighted = false) {
+  _draw3DBox(ctx, x, y, w, h, r, variant = 'normal') {
+    if (variant === true) variant = 'gold';
+    const isGold = variant === 'gold';
+    const isGreen = variant === 'green';
     ctx.save();
     // Soft 3D elevation shadow
-    ctx.shadowColor = isHighlighted ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.36)';
-    ctx.shadowBlur = isHighlighted ? 22 : 12;
-    ctx.shadowOffsetY = isHighlighted ? 8 : 5;
+    ctx.shadowColor = isGold ? 'rgba(0, 0, 0, 0.52)' : 'rgba(0, 0, 0, 0.36)';
+    ctx.shadowBlur = isGold ? 22 : 12;
+    ctx.shadowOffsetY = isGold ? 8 : 5;
 
     this._drawRoundedRect(ctx, x, y, w, h, r);
     const fillGrad = ctx.createLinearGradient(x, y, x, y + h);
-    if (isHighlighted) {
+    if (isGold) {
       fillGrad.addColorStop(0, 'rgba(232, 192, 92, 0.92)');
       fillGrad.addColorStop(0.5, 'rgba(196, 152, 58, 0.88)');
       fillGrad.addColorStop(1, 'rgba(148, 108, 36, 0.92)');
+    } else if (isGreen) {
+      fillGrad.addColorStop(0, 'rgba(201, 242, 192, 0.97)');
+      fillGrad.addColorStop(0.5, 'rgba(170, 226, 160, 0.97)');
+      fillGrad.addColorStop(1, 'rgba(141, 206, 129, 0.97)');
     } else {
       fillGrad.addColorStop(0, 'rgba(14, 68, 76, 0.68)');
       fillGrad.addColorStop(1, 'rgba(4, 28, 33, 0.78)');
@@ -170,15 +201,23 @@ export class BoardCanvasRenderer {
     // Outer subtle bevel border
     ctx.save();
     this._drawRoundedRect(ctx, x, y, w, h, r);
-    ctx.strokeStyle = isHighlighted ? 'rgba(255, 236, 168, 0.92)' : 'rgba(226, 188, 98, 0.34)';
-    ctx.lineWidth = isHighlighted ? 2.6 : 1.5;
+    ctx.strokeStyle = isGold
+      ? 'rgba(255, 236, 168, 0.92)'
+      : isGreen
+        ? 'rgba(46, 125, 50, 0.85)'
+        : 'rgba(226, 188, 98, 0.34)';
+    ctx.lineWidth = isGold ? 2.6 : 1.5;
     ctx.stroke();
 
     // Top inner specular highlight for crisp 3D glass feel
     ctx.beginPath();
     ctx.moveTo(x + r, y + 1.5);
     ctx.lineTo(x + w - r, y + 1.5);
-    ctx.strokeStyle = isHighlighted ? 'rgba(255, 250, 224, 0.65)' : 'rgba(255, 255, 255, 0.16)';
+    ctx.strokeStyle = isGold
+      ? 'rgba(255, 250, 224, 0.65)'
+      : isGreen
+        ? 'rgba(255, 255, 255, 0.55)'
+        : 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.restore();
@@ -244,25 +283,24 @@ export class BoardCanvasRenderer {
 
     rows.forEach((row, idx) => {
       const y = startY + idx * rowGap;
-      const isHighlighted = state.nextPrayerKey === row.key;
-      // Current prayer: the window we are in right now. Distinct from the
-      // next prayer's gold fill — a bright gold glow outline + a "NOW" pill.
-      // If current and next ever coincide, the next-prayer gold fill wins.
-      const isCurrent = !isHighlighted && state.currentPrayerKey === row.key;
+      // Row colours (Musty's design): the prayer whose time changed in
+      // this week's update gets the full-bar gold fill; the CURRENT prayer
+      // gets a full-bar light green fill with the NOW pill. If one prayer
+      // is both, green wins. The NEXT prayer gets no fill at all — it is
+      // shown only by the "Next: …" pill / countdown bar.
+      const isCurrent = state.currentPrayerKey === row.key;
+      const isChanged =
+        !isCurrent && (state.changedPrayerKeys || []).includes(row.key);
+      const variant = isCurrent ? 'green' : isChanged ? 'gold' : 'normal';
+      // Dark green ink on the light green row (white would wash out);
+      // white everywhere else. Icons go dark green on the green row.
+      const ink = isCurrent ? '#0b3d1e' : '#ffffff';
 
-      this._draw3DBox(ctx, boxLeft, y - boxHeight / 2, boxWidth, boxHeight, 24, isHighlighted);
+      this._draw3DBox(ctx, boxLeft, y - boxHeight / 2, boxWidth, boxHeight, 24, variant);
 
       if (isCurrent) {
-        // Bright gold glow outline around the current prayer's box.
-        ctx.save();
-        ctx.shadowColor = 'rgba(232, 192, 92, 0.9)';
-        ctx.shadowBlur = 18;
-        this._drawRoundedRect(ctx, boxLeft, y - boxHeight / 2, boxWidth, boxHeight, 24);
-        ctx.strokeStyle = 'rgba(255, 236, 168, 0.95)';
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-        ctx.restore();
-        // "NOW" pill sitting on the top-right edge of the box.
+        // "NOW" pill sitting on the top-right edge of the box — gold pill
+        // with dark text so it stays readable on the light green.
         const pillW = 82;
         const pillH = 22;
         const pillX = boxLeft + boxWidth - pillW - 18;
@@ -289,9 +327,9 @@ export class BoardCanvasRenderer {
       // Bold Prayer Name — Urdu mode mirrors the row: name right-aligned,
       // time left-aligned (proper RTL board); the icon stays centred.
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.42)';
-      ctx.shadowBlur = 6;
-      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = isCurrent ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.42)';
+      ctx.shadowBlur = isCurrent ? 4 : 6;
+      ctx.fillStyle = ink;
       if (ur) {
         ctx.textAlign = 'right';
         ctx.font = `700 34px ${NASTALIQ}`;
@@ -303,34 +341,34 @@ export class BoardCanvasRenderer {
       }
       ctx.restore();
 
-      // Center Golden Icon
+      // Center Golden Icon (dark green on the light green current row).
       const iconX = W / 2 - 22;
-      if (row.icon === 'crescent') this._drawCrescentIcon(ctx, iconX, y, 20);
-      else if (row.icon === 'sun') this._drawSunIcon(ctx, iconX, y, 14);
-      else if (row.icon === 'suncloud') this._drawSunCloudIcon(ctx, iconX, y);
-      else if (row.icon === 'sunset') this._drawSunsetIcon(ctx, iconX, y);
+      if (row.icon === 'crescent') this._drawCrescentIcon(ctx, iconX, y, 20, isCurrent);
+      else if (row.icon === 'sun') this._drawSunIcon(ctx, iconX, y, 14, isCurrent);
+      else if (row.icon === 'suncloud') this._drawSunCloudIcon(ctx, iconX, y, isCurrent);
+      else if (row.icon === 'sunset') this._drawSunsetIcon(ctx, iconX, y, isCurrent);
 
       // Bold Time — Urdu mode: left-aligned; a combined time shows a
       // single Urdu line ("ظہر کے ساتھ" / "مغرب کے ساتھ").
       ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.42)';
-      ctx.shadowBlur = 6;
+      ctx.shadowColor = isCurrent ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.42)';
+      ctx.shadowBlur = isCurrent ? 4 : 6;
       const isCombined = String(row.time).toLowerCase().includes('combined');
       if (ur) {
         ctx.textAlign = 'left';
         if (isCombined) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = ink;
           ctx.font = `700 24px ${NASTALIQ}`;
           ctx.fillText(row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', boxLeft + 32, y + 2);
         } else {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = ink;
           ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
           ctx.fillText(row.time, boxLeft + 32, y + 2);
         }
       } else {
         ctx.textAlign = 'right';
         if (isCombined) {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = ink;
           ctx.font = '700 26px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
           const parts = String(row.time).replace('Combined with ', 'Combined\nwith ').split('\n');
           if (parts.length === 2) {
@@ -340,7 +378,7 @@ export class BoardCanvasRenderer {
             ctx.fillText(row.time, boxLeft + boxWidth - 32, y);
           }
         } else {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = ink;
           ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
           ctx.fillText(row.time, boxLeft + boxWidth - 32, y + 2);
         }
@@ -350,7 +388,7 @@ export class BoardCanvasRenderer {
 
     // Raised 3D Tahajjud Pill
     const tahY = 934;
-    this._draw3DBox(ctx, 134, tahY - 24, W - 268, 48, 24, state.isTahajjudActive);
+    this._draw3DBox(ctx, 134, tahY - 24, W - 268, 48, 24, state.isTahajjudActive ? 'gold' : 'normal');
     ctx.textAlign = 'center';
     ctx.fillStyle = state.isTahajjudActive ? '#ffffff' : '#f2d37c';
     const tahText = ur
@@ -388,7 +426,7 @@ export class BoardCanvasRenderer {
     // Live 3D Countdown Bar
     const cdY = 1058;
     const isSoon = state.minutesRemaining !== null && state.minutesRemaining <= 20;
-    this._draw3DBox(ctx, 134, cdY - 28, W - 268, 56, 28, isSoon);
+    this._draw3DBox(ctx, 134, cdY - 28, W - 268, 56, 28, isSoon ? 'gold' : 'normal');
     ctx.fillStyle = isSoon ? '#ffffff' : '#fae39c';
     ctx.font = '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
     ctx.fillText(state.countdownText || 'Next: Fajr — 00:00:00', W / 2, cdY + 1);

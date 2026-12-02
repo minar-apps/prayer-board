@@ -249,7 +249,8 @@ export class BoardCanvasRenderer {
     // Urdu mode: prayer names in Nastaliq with correct shaping, rows
     // mirrored (name right-aligned, time left-aligned).
     const ur = state.lang === 'ur';
-    const UR_NAMES = { fajr: 'فجر', zuhr: 'ظہر', asr: 'عصر', maghrib: 'مغرب', ishaa: 'عشاء' };
+    const isFriday = !!state.isFriday;
+    const UR_NAMES = { fajr: 'فجر', zuhr: isFriday ? 'جمعہ' : 'ظہر', asr: 'عصر', maghrib: 'مغرب', ishaa: 'عشاء' };
     const NASTALIQ = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif';
 
     ctx.clearRect(0, 0, W, H);
@@ -291,7 +292,7 @@ export class BoardCanvasRenderer {
     // 5 Prayer rows in raised 3D boxes with bold names & times
     const rows = [
       { key: 'fajr',    label: ur ? UR_NAMES.fajr : 'Fajr',    time: state.times.fajr,    icon: 'crescent' },
-      { key: 'zuhr',    label: ur ? UR_NAMES.zuhr : 'Zuhr',    time: state.times.zuhr,    icon: 'sun' },
+      { key: 'zuhr',    label: ur ? UR_NAMES.zuhr : isFriday ? "Jumu'ah" : 'Zuhr', time: state.times.zuhr,    icon: 'sun' },
       { key: 'asr',     label: ur ? UR_NAMES.asr : "'Asr",    time: state.times.asr,     icon: 'suncloud' },
       { key: 'maghrib', label: ur ? UR_NAMES.maghrib : 'Maghrib', time: state.times.maghrib, icon: 'sunset' },
       { key: 'ishaa',   label: ur ? UR_NAMES.ishaa : "'Ishaa'", time: state.times.ishaa,   icon: 'crescent' }
@@ -384,8 +385,11 @@ export class BoardCanvasRenderer {
           ctx.fillStyle = ink;
           // Combined-time Urdu 24px -> 30px (round 3.1), fit to the time
           // slot (left edge at boxLeft+32, icon starts near W/2-44).
-          this._fitFont(ctx, row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', 30, 230, NASTALIQ);
-          ctx.fillText(row.key === 'asr' ? 'ظہر کے ساتھ' : 'مغرب کے ساتھ', boxLeft + 32, y + 2);
+          // On Fridays 'Asr is combined with Jumu'ah, not Zuhr.
+          const combinedUr =
+            row.key === 'asr' ? (isFriday ? 'جمعہ کے ساتھ' : 'ظہر کے ساتھ') : 'مغرب کے ساتھ';
+          this._fitFont(ctx, combinedUr, 30, 230, NASTALIQ);
+          ctx.fillText(combinedUr, boxLeft + 32, y + 2);
         } else {
           ctx.fillStyle = ink;
           ctx.font = '800 45px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';

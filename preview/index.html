@@ -20,8 +20,8 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-DOPESUry.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C3wANeLf.css">
+    <script type="module" crossorigin src="./assets/index-DjYNkBq0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D5ydy-2j.css">
   </head>
   <body>
     <div id="app">
@@ -30,10 +30,10 @@
 
       <!-- Minimal Top Bar -->
       <header class="top-bar">
-        <button id="btn-location-pill" class="glass-pill location-pill" title="Change location or find nearest Ahmadiyya mosque">
+        <button id="btn-location-pill" class="glass-pill location-pill" title="Get directions to Baitul Ghaffār in Maps">
           <span class="dot-gold"></span>
           <span id="top-location-label">Baitul Ghaffār • Vaughan, ON</span>
-          <span class="chevron">▾</span>
+          <span class="chevron">↗</span>
         </button>
 
         <div class="top-actions">
@@ -175,6 +175,14 @@
               <p class="helper-text" data-i18n="settings.languageHelp">Switch the whole board between English and Urdu.</p>
             </div>
 
+            <div class="panel-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="settings.guide">Guide — how to install &amp; use</div>
+                <button id="btn-open-guide" class="hud-btn" type="button" data-i18n="settings.guideOpen">Open guide</button>
+              </div>
+              <p class="helper-text" data-i18n="settings.guideHelp">Step-by-step pictures: install the board on iPhone or Android, and how to use it.</p>
+            </div>
+
             <details class="panel-card details-card" open>
               <summary class="details-summary"><span class="card-label" data-i18n="mosques.title">Mosques — Location &amp; Nearest</span></summary>
               <div class="panel-card-inner">
@@ -304,6 +312,19 @@
           <button id="btn-namaz-play-azan" class="btn-gold-full" data-i18n="azan.play">▶ Play Azan</button>
         </div>
       </section>
+
+      <!-- Guide viewer: rendered guide pages, opened from Settings -->
+      <div id="guide-viewer" class="guide-viewer hidden" role="dialog" aria-label="Guide — how to install and use">
+        <div class="guide-viewer-bar">
+          <button id="btn-guide-prev" class="guide-nav-btn" type="button" aria-label="Previous guide page">‹</button>
+          <span id="guide-page-label" class="guide-page-label">1 of 5</span>
+          <button id="btn-guide-next" class="guide-nav-btn" type="button" aria-label="Next guide page">›</button>
+          <button id="btn-close-guide" class="close-btn" type="button" aria-label="Close guide">✕</button>
+        </div>
+        <div class="guide-viewer-body" id="guide-viewer-body">
+          <img id="guide-page-img" alt="Guide page 1 of 5" />
+        </div>
+      </div>
     </div>
 
   </body>

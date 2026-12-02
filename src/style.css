@@ -1258,3 +1258,57 @@ html[lang='ur'] .scrubber-title {
 html[lang='ur'] .chip-btn {
   font-size: 14px;
 }
+
+/* Guide viewer — full-screen overlay for the rendered guide pages */
+.guide-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  background: rgba(4, 18, 16, 0.97);
+}
+.guide-viewer.hidden { display: none; }
+.guide-viewer-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+}
+.guide-nav-btn {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: rgba(231, 192, 98, 0.16);
+  color: var(--gold-bright);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+.guide-nav-btn:disabled { opacity: 0.35; cursor: default; }
+.guide-page-label {
+  flex: 1;
+  text-align: center;
+  color: var(--cream);
+  font-weight: 700;
+  font-size: 15px;
+}
+.guide-viewer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 10px calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.guide-viewer-body img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #fff;
+}

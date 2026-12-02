@@ -20,8 +20,8 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-DjYNkBq0.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-D5ydy-2j.css">
+    <script type="module" crossorigin src="./assets/index-oQf3q_Zu.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D5UfYmUP.css">
   </head>
   <body>
     <div id="app">
@@ -325,6 +325,16 @@
           <img id="guide-page-img" alt="Guide page 1 of 5" />
         </div>
       </div>
+
+      <!-- Close-up red strip: mirrors the 3D wall-bar text at the top of the
+           screen while the Close-up view is open (the wall bar itself is
+           cropped out at that zoom). Shown/hidden by main.js. -->
+      <div id="closeup-strip" class="closeup-strip hidden"></div>
+
+      <!-- Close-up exit button: bottom-right, shown only in Close-up view
+           (the HUD toggle is hidden there; tapping anywhere also returns
+           to Room). -->
+      <button id="btn-close-closeup" class="close-btn closeup-close" type="button" aria-label="Back to room">×</button>
     </div>
 
   </body>

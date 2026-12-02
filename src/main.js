@@ -104,6 +104,7 @@ const I18N = {
     'hud.ghusl': "Today is Jumu'ah — it is Sunnah to take a shower (ghusl) before Jumu'ah",
     'hud.room': 'Room',
     'hud.board': 'Board',
+    'hud.closeup': 'Close-up',
     'hud.sky': 'Sky',
     'hud.settings': 'Settings',
     'countdown.next': 'Next: {label} — {time}',
@@ -231,6 +232,7 @@ const I18N = {
     'hud.ghusl': 'آج جمعہ ہے — جمعہ کے لیے غسل کرنا سنت ہے',
     'hud.room': 'کمرہ',
     'hud.board': 'بورڈ',
+    'hud.closeup': 'قریب سے',
     'hud.sky': 'آسمان',
     'hud.settings': 'ترتیبات',
     'countdown.next': 'اگلی نماز: {label} — {time}',
@@ -763,6 +765,14 @@ function tick() {
   }
   mosqueScene.setProhibitedBar(barText, appState.lang === 'ur');
   mosqueScene.refreshBoardTexture();
+  // Close-up view (third zoom stage): the 3D wall bar above the board
+  // is cropped out at that zoom, so mirror its text in the DOM red
+  // strip at the top of the screen whenever the close-up is open.
+  // updateCloseupStrip is cheap to call every tick: it only touches
+  // the DOM when the text, the view, or the alarm-banner stacking
+  // actually changes.
+  closeupBarText = barText;
+  updateCloseupStrip();
 
   // Update 3D Sky & Lighting
   mosqueScene.updateLighting(
@@ -913,17 +923,89 @@ const syncRoomBtn = () => {
   const isRoom = mosqueScene.isRoomView();
   elRoomBtn.classList.toggle('active', isRoom);
   elRoomBtn.setAttribute('aria-pressed', String(isRoom));
-  elRoomBtn.textContent = isRoom ? `▣ ${t('hud.board')}` : `🪟 ${t('hud.room')}`;
+  // The button always goes to the NEXT view: Room -> Board, Board ->
+  // Close-up, Close-up -> Room.
+  const mode = mosqueScene.viewMode;
+  elRoomBtn.textContent =
+    mode === 'closeup'
+      ? `🪟 ${t('hud.room')}`
+      : mode === 'board'
+        ? `🔍 ${t('hud.closeup')}`
+        : `▣ ${t('hud.board')}`;
 };
-// Keep the HUD button in step when the view changes from a tap on the scene.
-mosqueScene.onViewModeChange = () => syncRoomBtn();
+// Keep the HUD button (and the close-up red strip) in step when the view
+// changes from a tap on the scene. Also hide the top bar, bottom HUD and
+// Sky scrubber while the Close-up view is open — the board uses the full
+// viewport there, and the chrome fades back in on leaving (CSS,
+// body.closeup-view).
+mosqueScene.onViewModeChange = () => {
+  syncRoomBtn();
+  updateCloseupStrip();
+  document.body.classList.toggle('closeup-view', mosqueScene.viewMode === 'closeup');
+};
+// Close-up exit button (bottom-right, shown only in Close-up view):
+// back to Room, closing any open prayer sheet first.
+on('btn-close-closeup', 'click', () => {
+  closeNamazSheet();
+  mosqueScene.setViewMode('room');
+});
 if (elRoomBtn) {
   elRoomBtn.addEventListener('click', () => {
     closeNamazSheet();
-    mosqueScene.toggleViewMode();
-    syncRoomBtn();
+    cycleView();
   });
 }
+
+// Close-up view — third zoom stage: the same 3D room, zoomed further in
+// on the board (a camera move inside the scene, not a flat overlay — the
+// flat 2D overlay was too flat; Musty wants a bit of 3D, like in the
+// environment). Near-fullscreen now: the board fills the viewport, the
+// top bar and HUD hide in this view only, and the red strip moves up to
+// the top of the screen (12px, or 134px stacked below the Azan alarm
+// banner when that is showing). The 3D wall bar above the board is
+// cropped out at this zoom, so its text is mirrored in the DOM red
+// strip while the close-up is open.
+let closeupBarText = null;
+let closeupStripText = null;
+let closeupStripTop = null;
+const elCloseupStrip = document.getElementById('closeup-strip');
+function updateCloseupStrip() {
+  const show = mosqueScene.viewMode === 'closeup' && !!closeupBarText;
+  // Rebuild the text only when it actually changes.
+  if (closeupBarText !== closeupStripText) {
+    closeupStripText = closeupBarText;
+    elCloseupStrip.textContent = '';
+    if (closeupBarText) {
+      String(closeupBarText)
+        .split('\n')
+        .forEach((line, i) => {
+          const span = document.createElement('span');
+          if (i > 0) span.className = 'closeup-strip-sub';
+          span.textContent = line;
+          elCloseupStrip.appendChild(span);
+        });
+    }
+  }
+  // Stack below the Azan alarm banner when it is showing; otherwise
+  // sit at the very top — the top bar is hidden in Close-up view.
+  const alarmVisible = elAlarmBanner && !elAlarmBanner.classList.contains('hidden');
+  const top = alarmVisible ? '134px' : 'max(12px, env(safe-area-inset-top, 0px))';
+  if (top !== closeupStripTop) {
+    closeupStripTop = top;
+    elCloseupStrip.style.top = top;
+  }
+  elCloseupStrip.classList.toggle('hidden', !show);
+}
+function cycleView() {
+  const mode = mosqueScene.viewMode;
+  if (mode === 'room') mosqueScene.setViewMode('board');
+  else if (mode === 'board') mosqueScene.setViewMode('closeup');
+  else mosqueScene.setViewMode('room');
+  syncRoomBtn();
+  updateCloseupStrip();
+}
+// Board view, tap on the board but on no prayer row: advance to Close-up.
+mosqueScene.onBoardTapMiss = () => mosqueScene.setViewMode('closeup');
 on('btn-open-settings', 'click', () => openDrawer('settings'));
 // Language switch (top bar + top of Settings): flips the whole board EN ↔ UR.
 const toggleLang = () => setLang(appState.lang === 'ur' ? 'en' : 'ur');
@@ -1665,7 +1747,10 @@ function openNamazSheet(key) {
   toggle.checked = !!appState.alarmEnabled[key];
 
   // Zoom into the board (board view + a little extra zoom) and show the sheet.
-  mosqueScene.setViewMode('board');
+  // From Room view, go to Board view; from Board or Close-up, stay where
+  // the user already is (dropping back to Board from Close-up would lose
+  // their place).
+  if (mosqueScene.isRoomView()) mosqueScene.setViewMode('board');
   syncRoomBtn();
   mosqueScene.setFocusZoom(1.18);
   elNamazSheet.classList.remove('hidden');

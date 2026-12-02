@@ -2,16 +2,19 @@
  * Photorealistic 3D Parallax Mosque Environment
  * Uses 4 pixel-aligned photorealistic architectural renders (Night, Sunrise, Daylight, Sunset)
  * generated directly from IMG_4785.jpg, smoothly crossfading with real time of day,
- * with the live ornate Baitul Ghaffār display board pre-warped in 2D canvas
- * (horizontal-strip blits through the exact projective homography) so it sits
- * seamlessly inside the 3D bronze wall frame + subtle 3D breathing camera motion.
+ * with the live ornate Baitul Ghaffār display board drawn through a WebGL
+ * texture (mipmaps + anisotropic filtering, so the fine gold lattice is
+ * prefiltered and does not moiré) so it sits seamlessly inside the 3D
+ * bronze wall frame + subtle 3D breathing camera motion. When WebGL2 is
+ * unavailable the board falls back to a 2D-canvas pre-warp (horizontal-
+ * strip blits through the exact projective homography).
  *
  * iOS WebKit note: the board used to be pinned with a CSS matrix3d homography.
  * WebKit's compositor renders a matrix3d as its affine part only — the
  * perspective divide is dropped — so on iPhones the card sheared into a
  * black triangle + cream triangle while desktop Chromium rendered the full
  * projective matrix correctly. The board now carries NO CSS 3D transform at
- * all (its pixels are warped in 2D canvas, which is engine-independent);
+ * all (its pixels are warped on the GPU, which is engine-independent);
  * only the transparent hit layer still uses matrix3d, and that is fine
  * because only its layout geometry matters for hit-testing.
  */
@@ -228,18 +231,24 @@ export class MosqueScene {
       this.layers[key] = img;
     }
 
-    // Live ornate display board, pre-warped in 2D canvas (see
-    // _refreshBoardTransform / _warpBoard): the source board canvas
+    // Live ornate display board, drawn through a WebGL texture (see
+    // _initBoardGL / _warpBoardGL): the source board canvas
     // (boardCanvas, 896x1200, kept OFFSCREEN — it is never appended to
-    // the DOM) is blitted into this display canvas in horizontal strips
-    // through the exact projective homography, so the card lands on the
-    // bronze frame with NO CSS 3D transform on the board itself. iOS
+    // the DOM) is uploaded as a mipmapped, anisotropic texture and the
+    // destination quad is drawn as two triangles whose vertices carry
+    // the homography denominator as gl_Position.w, so the GPU's
+    // perspective-correct interpolation reproduces the exact projective
+    // homography and the fine gold lattice is prefiltered instead of
+    // aliasing into moiré lines (the 2D-canvas strip warp had no
+    // mipmaps). The board itself carries NO CSS 3D transform: iOS
     // WebKit's compositor drops the perspective terms of a matrix3d
     // homography and renders only its affine part, which sheared the
     // card into a black/cream triangle pair on iPhones while desktop
-    // Chromium rendered the full projective matrix correctly.
-    // The wrapper is a plain, untransformed div positioned on the quad's
-    // bounding box (position/size set by _refreshBoardTransform).
+    // Chromium rendered the full projective matrix correctly. When
+    // WebGL2 is unavailable _warpBoard falls back to the 2D strip
+    // warp. The wrapper is a plain, untransformed div positioned on
+    // the quad's bounding box (position/size set by
+    // _refreshBoardTransform).
     this.boardWrap = document.createElement('div');
     this.boardWrap.style.position = 'absolute';
     this.boardWrap.style.pointerEvents = 'none';
@@ -250,7 +259,16 @@ export class MosqueScene {
     this.displayCanvas.style.height = '100%';
     this.displayCanvas.style.display = 'block';
     this.boardWrap.appendChild(this.displayCanvas);
-    this.displayCtx = this.displayCanvas.getContext('2d');
+    // WebGL board path (the moiré fix) — null when WebGL2 is
+    // unavailable or setup fails, and _warpBoard then uses the 2D
+    // strip warp, so the board still draws everywhere.
+    this._boardGL = this._initBoardGL();
+    this.displayCtx = this._boardGL ? null : this.displayCanvas.getContext('2d');
+    // Source-content generation: refreshBoardTexture() bumps it; the
+    // GL path re-uploads the texture only when it changes (geometry-
+    // only re-warps reuse the uploaded texture).
+    this._boardContentGen = 0;
+    this._boardTexGen = -1;
     // Current warp geometry (homography + quad bbox), set by
     // _refreshBoardTransform; null until the first layout.
     this._warpH = null;
@@ -553,9 +571,9 @@ export class MosqueScene {
    * Re-pin the board (and its hit layer) inside the frame.
    *
    * The visible board is a plain, untransformed canvas positioned on the
-   * quad's bounding box; its pixels are pre-warped through the exact
-   * projective homography in _warpBoard() (horizontal-strip blits in 2D
-   * canvas). The board itself carries NO CSS 3D transform: iOS WebKit's
+   * quad's bounding box; its pixels are warped through the exact
+   * projective homography in _warpBoard() (WebGL texture with mipmaps,
+   * or horizontal-strip blits in 2D canvas when WebGL2 is unavailable). The board itself carries NO CSS 3D transform: iOS WebKit's
    * compositor renders a matrix3d homography as its affine part only
    * (the perspective divide is dropped), which sheared the card into a
    * black triangle + cream triangle on iPhones while desktop Chromium
@@ -848,6 +866,195 @@ export class MosqueScene {
   }
 
   /**
+   * Set up the WebGL board path (the moiré fix). The 2D-canvas strip
+   * warp sampled the 896x1200 source with plain bilinear drawImage
+   * and no mipmaps, so the downscaled warp aliased the fine gold
+   * lattice into dotted moiré lines — the old CSS matrix3d path was
+   * smooth only because the GPU compositor mipmapped the texture.
+   * This path uploads the source board as a WebGL2 texture with
+   * mipmaps + anisotropic filtering, and draws the destination quad
+   * as two triangles whose vertices carry the homography denominator
+   * as gl_Position.w, so the GPU's perspective-correct varying
+   * interpolation reproduces the exact projective homography with
+   * proper prefiltered minification. No CSS 3D/matrix3d is used for
+   * the board itself (iOS WebKit drops the perspective divide — the
+   * bug the 2D pre-warp worked around). Returns the GL state object,
+   * or null when WebGL2 is unavailable (then _warpBoard falls back
+   * to the 2D strip warp).
+   */
+  _initBoardGL() {
+    let gl = null;
+    try {
+      gl = this.displayCanvas.getContext('webgl2', {
+        alpha: true,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: true
+      });
+    } catch (e) {
+      gl = null;
+    }
+    if (!gl) return null;
+    try {
+      const vs = `attribute vec3 a_pos; attribute vec2 a_uv; varying vec2 v_uv;
+        void main() { gl_Position = vec4(a_pos.xy, 0.0, a_pos.z); v_uv = a_uv; }`;
+      const fs = `precision mediump float; varying vec2 v_uv; uniform sampler2D u_tex;
+        void main() { gl_FragColor = texture2D(u_tex, v_uv); }`;
+      const compile = (type, src) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error('board shader: ' + gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, vs));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fs));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+        throw new Error('board program: ' + gl.getProgramInfoLog(prog));
+      }
+      gl.useProgram(prog);
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      // NO UNPACK_FLIP_Y_WEBGL: texImage2D from a canvas uploads rows
+      // top-to-bottom, so v=0 is the TOP row of the source — matching
+      // the uv computed in _warpBoardGL (v = sy/SH, sy measured from
+      // the top). Flipping here would turn the board upside down.
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      // Anisotropic filtering: the quad is viewed at an oblique angle
+      // (top edge compressed), so the texture footprint is strongly
+      // anisotropic — this is what keeps the lattice smooth at the top.
+      let aniso = 0;
+      const anisoExt = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (anisoExt) {
+        aniso = Math.min(8, gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT));
+        gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
+      }
+      const buf = gl.createBuffer();
+      gl.disable(gl.CULL_FACE);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      gl.clearColor(0, 0, 0, 0);
+      return {
+        gl,
+        prog,
+        tex,
+        buf,
+        locPos: gl.getAttribLocation(prog, 'a_pos'),
+        locUv: gl.getAttribLocation(prog, 'a_uv'),
+        aniso
+      };
+    } catch (e) {
+      // A canvas that already has a WebGL context cannot take a 2D
+      // one, so swap in a fresh canvas for the 2D fallback path.
+      const fresh = document.createElement('canvas');
+      fresh.style.width = '100%';
+      fresh.style.height = '100%';
+      fresh.style.display = 'block';
+      this.boardWrap.replaceChild(fresh, this.displayCanvas);
+      this.displayCanvas = fresh;
+      return null;
+    }
+  }
+
+  /**
+   * Warp the source board into the display canvas: the WebGL texture
+   * path when available (mipmapped + anisotropic — the moiré fix),
+   * otherwise the 2D strip warp.
+   */
+  _warpBoard() {
+    if (this._boardGL) this._warpBoardGL();
+    else this._warpBoard2D();
+  }
+
+  /**
+   * Draw the board through the WebGL texture: upload the source
+   * canvas as a texture only when its content changed (the 1s tick),
+   * then draw the destination quad as two triangles with the
+   * homography denominator as gl_Position.w (exact projective map,
+   * prefiltered by mipmaps + anisotropy). Geometry-only re-warps
+   * (view transitions, quad blends) just update the vertices and
+   * redraw — no re-upload.
+   */
+  _warpBoardGL() {
+    const H = this._warpH;
+    const box = this._warpBox;
+    if (!H || !box || !box.bw || !box.bh) return;
+    const { bx, by, bw, bh } = box;
+    const { gl, tex, buf, locPos, locUv } = this._boardGL;
+    const src = this.boardCanvas;
+    // Backing store: same sizing as the 2D path (2x–3x the CSS bbox,
+    // capped at 1600 wide), resized only when it drifts >4%.
+    const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+    const targetW = Math.min(Math.round(bw * scale), 1600);
+    const targetH = Math.round((targetW / bw) * bh);
+    const curW = this.displayCanvas.width;
+    const curH = this.displayCanvas.height;
+    if (
+      !curW ||
+      !curH ||
+      Math.abs(targetW - curW) / curW > 0.04 ||
+      Math.abs(targetH - curH) / curH > 0.04
+    ) {
+      this.displayCanvas.width = targetW;
+      this.displayCanvas.height = targetH;
+    }
+    const DW = this.displayCanvas.width;
+    const DH = this.displayCanvas.height;
+    gl.viewport(0, 0, DW, DH);
+    if (this._boardTexGen !== this._boardContentGen) {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      this._boardTexGen = this._boardContentGen;
+    }
+    // Quad corners: source rect -> stage coords through the homography,
+    // then to NDC relative to the bbox. gl_Position carries the
+    // homography denominator as w, so the GPU's perspective-correct
+    // varying interpolation reproduces the exact projective map.
+    const SW = src.width;
+    const SH = src.height;
+    const corners = [
+      [0, 0],
+      [SW, 0],
+      [SW, SH],
+      [0, SH]
+    ];
+    const v = corners.map(([sx, sy]) => {
+      const w = H.h31 * sx + H.h32 * sy + 1;
+      const px = (H.h11 * sx + H.h12 * sy + H.h13) / w;
+      const py = (H.h21 * sx + H.h22 * sy + H.h23) / w;
+      const nx = ((px - bx) / bw) * 2 - 1;
+      const ny = 1 - ((py - by) / bh) * 2;
+      return { x: nx * w, y: ny * w, w, u: sx / SW, v: sy / SH };
+    });
+    const order = [0, 1, 2, 0, 2, 3];
+    const data = new Float32Array(6 * 5);
+    order.forEach((ci, i) => {
+      data[i * 5] = v[ci].x;
+      data[i * 5 + 1] = v[ci].y;
+      data[i * 5 + 2] = v[ci].w;
+      data[i * 5 + 3] = v[ci].u;
+      data[i * 5 + 4] = v[ci].v;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(locPos);
+    gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(locUv);
+    gl.vertexAttribPointer(locUv, 2, gl.FLOAT, false, 20, 12);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+
+  /**
    * Pre-warp the offscreen source board (896x1200) into the visible
    * display canvas through the current projective homography. The board
    * is cut into 60 horizontal strips, each split along a diagonal into
@@ -866,8 +1073,11 @@ export class MosqueScene {
    * sized for sharpness (2x–3x the CSS bbox) and is only resized when
    * it drifts >4% from the target, so a zoom animation does not thrash
    * allocations.
+   * This is the FALLBACK path, used only when WebGL2 is unavailable
+   * (see _initBoardGL) — it has no mipmaps, so the downscaled warp
+   * aliases the fine gold lattice into moiré lines.
    */
-  _warpBoard() {
+  _warpBoard2D() {
     const H = this._warpH;
     const box = this._warpBox;
     if (!H || !box || !box.bw || !box.bh) return;
@@ -1118,11 +1328,15 @@ export class MosqueScene {
   }
 
   refreshBoardTexture() {
-    // The board is a pre-warped 2D canvas: after the source canvas is
-    // redrawn (the 1s tick in main.js), re-blit it through the current
-    // homography into the display canvas. Geometry is unchanged, so
-    // only the strip warp runs — no layout work. The wall bar above
-    // the board re-warps with it (same geometry, tiny cost).
+    // The board is a pre-warped texture/canvas: after the source canvas
+    // is redrawn (the 1s tick in main.js), re-warp it through the
+    // current homography into the display canvas. Geometry is
+    // unchanged, so only the warp runs — no layout work. The WebGL
+    // path re-uploads the texture (the content generation bumped
+    // below); the 2D fallback re-blits from the source canvas. The
+    // wall bar above the board re-warps with it (same geometry, tiny
+    // cost).
+    this._boardContentGen++;
     if (this._warpH) this._warpBoard();
     this._warpBar();
   }

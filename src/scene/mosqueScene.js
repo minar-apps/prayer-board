@@ -377,9 +377,10 @@ export class MosqueScene {
    * Room view fits the whole 896x1200 photo, zoomed in just a little past
    * a bare fit (ROOM_ZOOM) so the room feels close while both arched
    * windows stay fully visible. Board view zooms closer (~1.26x) centered
-   * on the display board. Close-up zooms as far as it can go while the
-   * whole board still fits cleanly inside the safe area — a bit of 3D,
-   * like in the environment, not straight-on flat.
+   * on the display board. Close-up fills the viewport, edge to edge in
+   * width, keeping the board's wall angle — a bit of 3D, like in the
+   * environment, not straight-on flat; the top bar and HUD hide in this
+   * view only (main.js toggles body.closeup-view).
    */
   _computeLayout(mode) {
     const vw = window.innerWidth;
@@ -409,17 +410,25 @@ export class MosqueScene {
       // so the conservative one is used).
       return this._fitCardInBox(vw * 0.8, vh * 0.62);
     } else {
-      // Close-up — third zoom stage (replaces the old flat 2D overlay):
-      // the same 3D room, zoomed about the card as far as it can go
-      // while the whole board still fits cleanly inside the safe area
-      // (clear of the top bar and the bottom HUD) with a sliver of room
-      // visible at the edges, so it still reads as the environment — a
-      // bit of 3D, not straight-on flat. The board keeps its wall angle
-      // and perspective; only the framing is closer. The red wall bar
-      // above the board is cropped out at this zoom, so its text is
-      // mirrored in a DOM strip at the top of the screen instead
-      // (main.js, updateCloseupStrip).
-      return this._fitCardInBox(vw - 40, vh - 270);
+      // Close-up — third zoom stage, reworked (the old Flat 2D overlay
+      // was too flat; the first Close-up barely zoomed in): NEAR-
+      // FULLSCREEN. The board fills the viewport, edge to edge in
+      // width, keeping its natural wall angle and perspective — a bit
+      // of 3D, like in the environment, not straight-on flat — with a
+      // sliver of room at the edges. The top bar and bottom HUD are
+      // hidden in this view only (main.js toggles body.closeup-view),
+      // so the board can use the full viewport; they return when
+      // leaving. The fit is a "cover" fit with a capped side bleed
+      // (max 8% of the card width per side) so the board gets much
+      // bigger on tall phones without cropping any row text, and the
+      // header/footer are never cropped (the height is never
+      // exceeded). The red wall bar above the board is cropped out at
+      // this zoom, so its text is mirrored in a DOM strip at the top
+      // of the screen instead (main.js, updateCloseupStrip).
+      return this._fitCardInBox(vw, vh, {
+        maxBleed: 0.08,
+        safe: { left: 0, right: vw, top: 0, bottom: vh }
+      });
     }
     return { stageW, stageH, marginL, marginT };
   }
@@ -432,8 +441,16 @@ export class MosqueScene {
    * safe area (clear of the top bar and the bottom HUD). The card and
    * the frame move together — the card never slides sideways relative
    * to the frame — and the 3D perspective look is kept.
+   *
+   * opts.maxBleed (Close-up only): allow a "cover" fit — the card may
+   * bleed off the sides, up to maxBleed of the card width per side —
+   * so it gets much bigger on tall phones. The height is never
+   * exceeded, so the header and footer are never cropped, and the
+   * bleed cap keeps every row's text on screen.
+   * opts.safe: the safe area to centre inside; defaults to the
+   * chrome-aware area, Close-up passes the full viewport.
    */
-  _fitCardInBox(boxW, boxH) {
+  _fitCardInBox(boxW, boxH, opts = {}) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const imgAspect = 896 / 1200; // 0.7467
@@ -447,7 +464,18 @@ export class MosqueScene {
     const qh = qMaxY - qMinY;
     const stageWByW = boxW / qw;
     const stageWByH = (boxH / qh) * imgAspect;
-    const stageW = Math.min(stageWByW, stageWByH);
+    // Contain: the whole card fits inside the box (Board view, and the
+    // default). Cover: the card covers the box (Close-up) — bigger on
+    // tall screens, sides bleeding off — capped so no row text is ever
+    // cropped and the height is never exceeded.
+    const stageWContain = Math.min(stageWByW, stageWByH);
+    let stageW = stageWContain;
+    const maxBleed = opts.maxBleed || 0;
+    if (maxBleed > 0) {
+      const capW = vw / (1 - 2 * maxBleed); // max displayed card width
+      stageW = Math.min(stageWByH, capW / qw);
+      stageW = Math.max(stageW, stageWContain);
+    }
     const stageH = stageW / imgAspect;
     // Room-view card centre (screen px): grow about this point.
     const room = this._computeLayout('room');
@@ -456,8 +484,10 @@ export class MosqueScene {
     // Card half-extents at this scale.
     const hw = (qw / 2) * stageW;
     const hh = (qh / 2) * stageH;
-    // Safe area: clear of the top bar and the bottom HUD, 20px sides.
-    const safe = { left: 20, right: vw - 20, top: 84, bottom: vh - 178 };
+    // Safe area: by default clear of the top bar and the bottom HUD,
+    // 20px sides; callers that hide the chrome (Close-up) pass the
+    // full viewport instead.
+    const safe = opts.safe || { left: 20, right: vw - 20, top: 84, bottom: vh - 178 };
     // Translate only the minimum to keep the card fully visible; if it
     // cannot fit with a margin on an axis, centre it on that axis.
     const fitCentre = (c, half, lo, hi) => {

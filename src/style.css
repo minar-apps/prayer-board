@@ -1341,3 +1341,45 @@ html[lang='ur'] .chip-btn {
   font-size: 13px;
   opacity: 0.92;
 }
+
+/* Close-up view: the top bar, bottom HUD and Sky scrubber get out of the
+   way so the board can fill the viewport; they fade back in when leaving
+   the view (main.js toggles body.closeup-view on every view change). */
+.top-bar,
+.bottom-hud,
+.sky-scrubber {
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+body.closeup-view .top-bar,
+body.closeup-view .bottom-hud,
+body.closeup-view .sky-scrubber {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Close-up exit button — bottom-right, shown only in Close-up view (the
+   HUD toggle is hidden there, so this is the visible way out; tapping
+   anywhere also returns to Room). */
+.closeup-close {
+  display: none;
+  position: fixed;
+  right: 16px;
+  bottom: max(18px, env(safe-area-inset-bottom, 0px));
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: rgba(231, 192, 98, 0.16);
+  color: var(--gold-bright);
+  font-size: 26px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 45;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+body.closeup-view .closeup-close {
+  display: flex;
+}

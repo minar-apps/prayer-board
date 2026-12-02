@@ -934,11 +934,21 @@ const syncRoomBtn = () => {
         : `▣ ${t('hud.board')}`;
 };
 // Keep the HUD button (and the close-up red strip) in step when the view
-// changes from a tap on the scene.
+// changes from a tap on the scene. Also hide the top bar, bottom HUD and
+// Sky scrubber while the Close-up view is open — the board uses the full
+// viewport there, and the chrome fades back in on leaving (CSS,
+// body.closeup-view).
 mosqueScene.onViewModeChange = () => {
   syncRoomBtn();
   updateCloseupStrip();
+  document.body.classList.toggle('closeup-view', mosqueScene.viewMode === 'closeup');
 };
+// Close-up exit button (bottom-right, shown only in Close-up view):
+// back to Room, closing any open prayer sheet first.
+on('btn-close-closeup', 'click', () => {
+  closeNamazSheet();
+  mosqueScene.setViewMode('room');
+});
 if (elRoomBtn) {
   elRoomBtn.addEventListener('click', () => {
     closeNamazSheet();
@@ -949,11 +959,12 @@ if (elRoomBtn) {
 // Close-up view — third zoom stage: the same 3D room, zoomed further in
 // on the board (a camera move inside the scene, not a flat overlay — the
 // flat 2D overlay was too flat; Musty wants a bit of 3D, like in the
-// environment). The 3D wall bar above the board is cropped out at this
-// zoom, so its text is mirrored in a DOM red strip at the top of the
-// screen while the close-up is open. The strip stacks below the Azan
-// alarm banner when that is showing (same 66px / 134px stacking the old
-// DOM prohibited banner used).
+// environment). Near-fullscreen now: the board fills the viewport, the
+// top bar and HUD hide in this view only, and the red strip moves up to
+// the top of the screen (12px, or 134px stacked below the Azan alarm
+// banner when that is showing). The 3D wall bar above the board is
+// cropped out at this zoom, so its text is mirrored in the DOM red
+// strip while the close-up is open.
 let closeupBarText = null;
 let closeupStripText = null;
 let closeupStripTop = null;
@@ -975,12 +986,13 @@ function updateCloseupStrip() {
         });
     }
   }
-  // Stack below the Azan alarm banner when it is showing.
+  // Stack below the Azan alarm banner when it is showing; otherwise
+  // sit at the very top — the top bar is hidden in Close-up view.
   const alarmVisible = elAlarmBanner && !elAlarmBanner.classList.contains('hidden');
-  const top = alarmVisible ? 134 : 66;
+  const top = alarmVisible ? '134px' : 'max(12px, env(safe-area-inset-top, 0px))';
   if (top !== closeupStripTop) {
     closeupStripTop = top;
-    elCloseupStrip.style.top = `${top}px`;
+    elCloseupStrip.style.top = top;
   }
   elCloseupStrip.classList.toggle('hidden', !show);
 }

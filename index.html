@@ -328,6 +328,11 @@
            screen while the Close-up view is open (the wall bar itself is
            cropped out at that zoom). Shown/hidden by main.js. -->
       <div id="closeup-strip" class="closeup-strip hidden"></div>
+
+      <!-- Close-up exit button: bottom-right, shown only in Close-up view
+           (the HUD toggle is hidden there; tapping anywhere also returns
+           to Room). -->
+      <button id="btn-close-closeup" class="close-btn closeup-close" type="button" aria-label="Back to room">×</button>
     </div>
 
     <script type="module" src="/src/main.js"></script>

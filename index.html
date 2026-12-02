@@ -323,6 +323,19 @@
           <img id="guide-page-img" alt="Guide page 1 of 5" />
         </div>
       </div>
+
+      <!-- Flat view — third zoom stage: the board straight-on, filling the screen -->
+      <div id="flat-view" class="flat-view hidden" role="dialog" aria-label="Prayer board, flat view">
+        <div class="flat-view-bar">
+          <span id="flat-view-title" class="flat-view-title" data-i18n="drawer.title">Mosque Prayer Board</span>
+          <button id="btn-close-flat" class="close-btn" type="button" aria-label="Close flat view">✕</button>
+        </div>
+        <div id="flat-view-strip" class="flat-view-strip hidden"></div>
+        <div class="flat-view-body" id="flat-view-body">
+          <canvas id="flat-board-canvas"></canvas>
+        </div>
+        <div class="flat-view-hint" data-i18n="flat.hint">Tap anywhere to return to the room</div>
+      </div>
     </div>
 
     <script type="module" src="/src/main.js"></script>

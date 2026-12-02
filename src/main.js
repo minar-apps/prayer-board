@@ -104,8 +104,10 @@ const I18N = {
     'hud.ghusl': "Today is Jumu'ah — it is Sunnah to take a shower (ghusl) before Jumu'ah",
     'hud.room': 'Room',
     'hud.board': 'Board',
+    'hud.flat': 'Flat',
     'hud.sky': 'Sky',
     'hud.settings': 'Settings',
+    'flat.hint': 'Tap anywhere to return to the room',
     'countdown.next': 'Next: {label} — {time}',
     'subtitle.effective': 'Effective',
     'subtitle.prescribed': 'Prescribed Times',
@@ -231,8 +233,10 @@ const I18N = {
     'hud.ghusl': 'آج جمعہ ہے — جمعہ کے لیے غسل کرنا سنت ہے',
     'hud.room': 'کمرہ',
     'hud.board': 'بورڈ',
+    'hud.flat': 'سیدھا',
     'hud.sky': 'آسمان',
     'hud.settings': 'ترتیبات',
+    'flat.hint': 'کمرے میں واپس جانے کے لیے کہیں بھی تھپتھپائیں',
     'countdown.next': 'اگلی نماز: {label} — {time}',
     'subtitle.effective': 'نافذ',
     'subtitle.prescribed': 'مقررہ اوقات',
@@ -763,6 +767,11 @@ function tick() {
   }
   mosqueScene.setProhibitedBar(barText, appState.lang === 'ur');
   mosqueScene.refreshBoardTexture();
+  // Flat view (third zoom stage): keep its red strip in step with the
+  // same wall-bar text, and redraw the flat board so it always shows
+  // the current rows, times, icons, language and preview time.
+  updateFlatStrip(barText);
+  if (flatOpen) drawFlatBoard();
 
   // Update 3D Sky & Lighting
   mosqueScene.updateLighting(
@@ -913,17 +922,97 @@ const syncRoomBtn = () => {
   const isRoom = mosqueScene.isRoomView();
   elRoomBtn.classList.toggle('active', isRoom);
   elRoomBtn.setAttribute('aria-pressed', String(isRoom));
-  elRoomBtn.textContent = isRoom ? `▣ ${t('hud.board')}` : `🪟 ${t('hud.room')}`;
+  // The button always goes to the NEXT view: Room -> Board, Board -> Flat, Flat -> Room.
+  elRoomBtn.textContent = flatOpen
+    ? `🪟 ${t('hud.room')}`
+    : isRoom
+      ? `▣ ${t('hud.board')}`
+      : `▯ ${t('hud.flat')}`;
 };
 // Keep the HUD button in step when the view changes from a tap on the scene.
 mosqueScene.onViewModeChange = () => syncRoomBtn();
 if (elRoomBtn) {
   elRoomBtn.addEventListener('click', () => {
     closeNamazSheet();
-    mosqueScene.toggleViewMode();
-    syncRoomBtn();
+    cycleView();
   });
 }
+
+// Flat view — third zoom stage: the board straight-on, filling the screen.
+// A plain 2D overlay drawing the board canvas flat (no CSS 3D/matrix3d,
+// so it renders identically on iOS). Tap the board in Board view to get
+// here; tap anywhere (or the toggle) to go back to Room.
+let flatOpen = false;
+let flatBarText = null;
+const elFlatView = document.getElementById('flat-view');
+const elFlatCanvas = document.getElementById('flat-board-canvas');
+const elFlatStrip = document.getElementById('flat-view-strip');
+const elFlatBody = document.getElementById('flat-view-body');
+function drawFlatBoard() {
+  const availW = Math.max(50, elFlatBody.clientWidth);
+  const availH = Math.max(50, elFlatBody.clientHeight);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const scale = Math.min((availW * dpr) / 896, (availH * dpr) / 1200);
+  const w = Math.max(2, Math.round(896 * scale));
+  const h = Math.max(2, Math.round(1200 * scale));
+  if (elFlatCanvas.width !== w || elFlatCanvas.height !== h) {
+    elFlatCanvas.width = w;
+    elFlatCanvas.height = h;
+  }
+  const ctx = elFlatCanvas.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(boardRenderer.canvas, 0, 0, w, h);
+}
+// Red strip at the top of the flat board, same text as the wall bar
+// (one line for the strict windows, two lines for the after-'Asr bar).
+// Only touches the DOM when the text actually changes.
+function updateFlatStrip(barText) {
+  if (barText === flatBarText) return;
+  flatBarText = barText;
+  if (!barText) {
+    elFlatStrip.classList.add('hidden');
+    return;
+  }
+  elFlatStrip.textContent = '';
+  String(barText)
+    .split('\n')
+    .forEach((line, i) => {
+      const span = document.createElement('span');
+      if (i > 0) span.className = 'flat-strip-sub';
+      span.textContent = line;
+      elFlatStrip.appendChild(span);
+    });
+  elFlatStrip.classList.remove('hidden');
+}
+function openFlatView() {
+  if (flatOpen) return;
+  flatOpen = true;
+  drawFlatBoard();
+  updateFlatStrip(flatBarText);
+  elFlatView.classList.remove('hidden');
+  syncRoomBtn();
+}
+function closeFlatView() {
+  if (!flatOpen) return;
+  flatOpen = false;
+  elFlatView.classList.add('hidden');
+  mosqueScene.setViewMode('room');
+  syncRoomBtn();
+}
+function cycleView() {
+  if (flatOpen) closeFlatView();
+  else if (mosqueScene.isRoomView()) mosqueScene.setViewMode('board');
+  else openFlatView();
+  syncRoomBtn();
+}
+// Any tap on the flat view returns to Room; the scene stays in Board
+// view underneath while flat is open, and closeFlatView resets it.
+elFlatView.addEventListener('click', () => closeFlatView());
+window.addEventListener('resize', () => {
+  if (flatOpen) drawFlatBoard();
+});
+// Board view, tap on the board but on no prayer row: advance to Flat.
+mosqueScene.onBoardTapMiss = () => openFlatView();
 on('btn-open-settings', 'click', () => openDrawer('settings'));
 // Language switch (top bar + top of Settings): flips the whole board EN ↔ UR.
 const toggleLang = () => setLang(appState.lang === 'ur' ? 'en' : 'ur');

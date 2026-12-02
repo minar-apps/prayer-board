@@ -118,6 +118,9 @@ export class MosqueScene {
     this._viewTransitionGen = 0;
     // Tap (not drag) on a prayer row on the board: set by main.js.
     this.onBoardTap = null;
+    // Tap on the board in Board view that hits no prayer row: set by
+    // main.js — advances to the flat straight-on view (third zoom stage).
+    this.onBoardTapMiss = null;
     this._tap = { x: 0, y: 0, time: 0, moved: false };
     // Prayer rows on the board canvas (same geometry as boardCanvas.render):
     // startY 468, gap 94, height 78, canvas 896x1200.
@@ -771,7 +774,11 @@ export class MosqueScene {
    * Adjacent triangles share an edge, so the mapping is continuous
    * across every boundary — no gaps, no seams (a single affine per
    * strip left a ~1px wedge gap at its fourth corner, which read as a
-   * faint horizontal line across smooth areas like the Fajr row).
+   * faint horizontal line across smooth areas like the Fajr row). The
+   * clip triangle is expanded ~1px outward so neighbours overlap
+   * slightly: without that, the antialiased clip edges still left a
+   * faint dashed seam at every strip boundary, which read as dotted
+   * horizontal lines across the rows on phones and desktops alike.
    * Only 2D canvas affine drawImage is used, so the result is
    * identical in every engine. The display canvas backing store is
    * sized for sharpness (2x–3x the CSS bbox) and is only resized when
@@ -1092,9 +1099,11 @@ export class MosqueScene {
   /**
    * Tap handling. Room view: any tap on the board zooms in to the close-up
    * (the board is too small there to pick a row). Board view: a tap on a
-   * prayer row opens that prayer's detail sheet; a tap anywhere OUTSIDE
-   * the board zooms back out to Room view. Drags never reach here
-   * (tap-vs-drag check in _bindEvents: within ~10px and <400ms).
+   * prayer row opens that prayer's detail sheet; a tap on the board that
+   * hits no row advances to the flat straight-on view (third zoom stage);
+   * a tap anywhere OUTSIDE the board zooms back out to Room view. Drags
+   * never reach here (tap-vs-drag check in _bindEvents: within ~10px
+   * and <400ms).
    */
   _handleTap(clientX, clientY) {
     const br = this.boardWrap.getBoundingClientRect();
@@ -1127,7 +1136,13 @@ export class MosqueScene {
         return;
       }
     }
-    if (!inBoard) this.setViewMode('room');
+    // Board view, tap on the board but on no prayer row: advance to the
+    // flat view (main.js); a tap outside the board goes back to Room.
+    if (inBoard) {
+      this.onBoardTapMiss?.();
+      return;
+    }
+    this.setViewMode('room');
   }
 
   _animate() {

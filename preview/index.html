@@ -20,8 +20,8 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-DjYNkBq0.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-D5ydy-2j.css">
+    <script type="module" crossorigin src="./assets/index-C0sAFREy.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CulF2eYg.css">
   </head>
   <body>
     <div id="app">
@@ -324,6 +324,19 @@
         <div class="guide-viewer-body" id="guide-viewer-body">
           <img id="guide-page-img" alt="Guide page 1 of 5" />
         </div>
+      </div>
+
+      <!-- Flat view — third zoom stage: the board straight-on, filling the screen -->
+      <div id="flat-view" class="flat-view hidden" role="dialog" aria-label="Prayer board, flat view">
+        <div class="flat-view-bar">
+          <span id="flat-view-title" class="flat-view-title" data-i18n="drawer.title">Mosque Prayer Board</span>
+          <button id="btn-close-flat" class="close-btn" type="button" aria-label="Close flat view">✕</button>
+        </div>
+        <div id="flat-view-strip" class="flat-view-strip hidden"></div>
+        <div class="flat-view-body" id="flat-view-body">
+          <canvas id="flat-board-canvas"></canvas>
+        </div>
+        <div class="flat-view-hint" data-i18n="flat.hint">Tap anywhere to return to the room</div>
       </div>
     </div>
 

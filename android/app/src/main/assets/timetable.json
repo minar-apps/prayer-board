@@ -1,0 +1,4060 @@
+{
+  "generatedAt": "2026-12-06T03:19:13.233Z",
+  "generatedBy": "scripts/generate-timetable-json.mjs",
+  "mosque": "Baitul Ghaffar",
+  "address": "5420 Kirby Rd, Kleinburg, ON",
+  "timezone": "America/Toronto",
+  "jumuahMinutes": 810,
+  "jumuahLabel": "Jumu'ah",
+  "yearsIncluded": [
+    2026,
+    2027
+  ],
+  "sources": [
+    "https://www.tarbiyat.ca/prayer-timings-2026/",
+    "https://www.tarbiyat.ca/prayer-timings-2027/"
+  ],
+  "ramadanNote": "Ramadan 2027 (Feb 8–Mar 9): the 2027 flyer provides NO Ramadan times, only the notice that separate timings will be provided; Eidul Fitr is Mar 10, 2027. Per Musty (2026-12-05) normal times keep running in the window and reminders are NOT paused — the notice is a small card in the app only — until a Ramadan timetable is uploaded. (2026: Feb 19–Mar 19 follows the Ramadan timetable, regular table resumes Mar 20.)",
+  "entries": [
+    {
+      "date": "2026-01-02",
+      "year": 2026,
+      "label": "Jan 2",
+      "sunrise": {
+        "display": "7:52 AM",
+        "minutes": 472
+      },
+      "sunset": {
+        "display": "4:52 PM",
+        "minutes": 1012
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:10 PM",
+          "minutes": 1030,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-01-09",
+      "year": 2026,
+      "label": "Jan 9",
+      "sunrise": {
+        "display": "7:51 AM",
+        "minutes": 471
+      },
+      "sunset": {
+        "display": "4:59 PM",
+        "minutes": 1019
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:15 PM",
+          "minutes": 1035,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-01-16",
+      "year": 2026,
+      "label": "Jan 16",
+      "sunrise": {
+        "display": "7:48 AM",
+        "minutes": 468
+      },
+      "sunset": {
+        "display": "5:07 PM",
+        "minutes": 1027
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:25 PM",
+          "minutes": 1045,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-01-23",
+      "year": 2026,
+      "label": "Jan 23",
+      "sunrise": {
+        "display": "7:43 AM",
+        "minutes": 463
+      },
+      "sunset": {
+        "display": "5:16 PM",
+        "minutes": 1036
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:35 PM",
+          "minutes": 1055,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-01-30",
+      "year": 2026,
+      "label": "Jan 30",
+      "sunrise": {
+        "display": "7:37 AM",
+        "minutes": 457
+      },
+      "sunset": {
+        "display": "5:26 PM",
+        "minutes": 1046
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:45 PM",
+          "minutes": 1065,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-02-06",
+      "year": 2026,
+      "label": "Feb 6",
+      "sunrise": {
+        "display": "7:29 AM",
+        "minutes": 449
+      },
+      "sunset": {
+        "display": "5:35 PM",
+        "minutes": 1055
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:55 PM",
+          "minutes": 1075,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-02-13",
+      "year": 2026,
+      "label": "Feb 13",
+      "sunrise": {
+        "display": "7:19 AM",
+        "minutes": 439
+      },
+      "sunset": {
+        "display": "5:45 PM",
+        "minutes": 1065
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:05 PM",
+          "minutes": 1085,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-03-20",
+      "year": 2026,
+      "label": "Mar 20",
+      "sunrise": {
+        "display": "7:21 AM",
+        "minutes": 441
+      },
+      "sunset": {
+        "display": "7:30 PM",
+        "minutes": 1170
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:50 PM",
+          "minutes": 1190,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-03-27",
+      "year": 2026,
+      "label": "Mar 27",
+      "sunrise": {
+        "display": "7:08 AM",
+        "minutes": 428
+      },
+      "sunset": {
+        "display": "7:39 PM",
+        "minutes": 1179
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:55 PM",
+          "minutes": 1195,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-04-03",
+      "year": 2026,
+      "label": "Apr 3",
+      "sunrise": {
+        "display": "6:55 AM",
+        "minutes": 415
+      },
+      "sunset": {
+        "display": "7:47 PM",
+        "minutes": 1187
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:45 AM",
+          "minutes": 345,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:05 PM",
+          "minutes": 1205,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-04-10",
+      "year": 2026,
+      "label": "Apr 10",
+      "sunrise": {
+        "display": "6:43 AM",
+        "minutes": 403
+      },
+      "sunset": {
+        "display": "7:55 PM",
+        "minutes": 1195
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:15 PM",
+          "minutes": 1215,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-04-17",
+      "year": 2026,
+      "label": "Apr 17",
+      "sunrise": {
+        "display": "6:31 AM",
+        "minutes": 391
+      },
+      "sunset": {
+        "display": "8:04 PM",
+        "minutes": 1204
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:20 PM",
+          "minutes": 1220,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-04-24",
+      "year": 2026,
+      "label": "Apr 24",
+      "sunrise": {
+        "display": "6:20 AM",
+        "minutes": 380
+      },
+      "sunset": {
+        "display": "8:12 PM",
+        "minutes": 1212
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:15 AM",
+          "minutes": 315,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:30 PM",
+          "minutes": 1230,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-05-01",
+      "year": 2026,
+      "label": "May 1",
+      "sunrise": {
+        "display": "6:09 AM",
+        "minutes": 369
+      },
+      "sunset": {
+        "display": "8:21 PM",
+        "minutes": 1221
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:40 PM",
+          "minutes": 1240,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-05-08",
+      "year": 2026,
+      "label": "May 8",
+      "sunrise": {
+        "display": "6:00 AM",
+        "minutes": 360
+      },
+      "sunset": {
+        "display": "8:29 PM",
+        "minutes": 1229
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:45 PM",
+          "minutes": 1245,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-05-15",
+      "year": 2026,
+      "label": "May 15",
+      "sunrise": {
+        "display": "5:52 AM",
+        "minutes": 352
+      },
+      "sunset": {
+        "display": "8:37 PM",
+        "minutes": 1237
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:55 PM",
+          "minutes": 1255,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-05-22",
+      "year": 2026,
+      "label": "May 22",
+      "sunrise": {
+        "display": "5:45 AM",
+        "minutes": 345
+      },
+      "sunset": {
+        "display": "8:44 PM",
+        "minutes": 1244
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:00 PM",
+          "minutes": 1260,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-05-29",
+      "year": 2026,
+      "label": "May 29",
+      "sunrise": {
+        "display": "5:40 AM",
+        "minutes": 340
+      },
+      "sunset": {
+        "display": "8:51 PM",
+        "minutes": 1251
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:05 PM",
+          "minutes": 1265,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-06-05",
+      "year": 2026,
+      "label": "Jun 5",
+      "sunrise": {
+        "display": "5:36 AM",
+        "minutes": 336
+      },
+      "sunset": {
+        "display": "8:56 PM",
+        "minutes": 1256
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:10 PM",
+          "minutes": 1270,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-06-12",
+      "year": 2026,
+      "label": "Jun 12",
+      "sunrise": {
+        "display": "5:35 AM",
+        "minutes": 335
+      },
+      "sunset": {
+        "display": "9:00 PM",
+        "minutes": 1260
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-06-19",
+      "year": 2026,
+      "label": "Jun 19",
+      "sunrise": {
+        "display": "5:35 AM",
+        "minutes": 335
+      },
+      "sunset": {
+        "display": "9:03 PM",
+        "minutes": 1263
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-06-26",
+      "year": 2026,
+      "label": "Jun 26",
+      "sunrise": {
+        "display": "5:37 AM",
+        "minutes": 337
+      },
+      "sunset": {
+        "display": "9:04 PM",
+        "minutes": 1264
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-07-03",
+      "year": 2026,
+      "label": "Jul 3",
+      "sunrise": {
+        "display": "5:40 AM",
+        "minutes": 340
+      },
+      "sunset": {
+        "display": "9:03 PM",
+        "minutes": 1263
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-07-10",
+      "year": 2026,
+      "label": "Jul 10",
+      "sunrise": {
+        "display": "5:45 AM",
+        "minutes": 345
+      },
+      "sunset": {
+        "display": "9:00 PM",
+        "minutes": 1260
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:10 PM",
+          "minutes": 1270,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-07-17",
+      "year": 2026,
+      "label": "Jul 17",
+      "sunrise": {
+        "display": "5:51 AM",
+        "minutes": 351
+      },
+      "sunset": {
+        "display": "8:56 PM",
+        "minutes": 1256
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:10 PM",
+          "minutes": 1270,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-07-24",
+      "year": 2026,
+      "label": "Jul 24",
+      "sunrise": {
+        "display": "5:58 AM",
+        "minutes": 358
+      },
+      "sunset": {
+        "display": "8:50 PM",
+        "minutes": 1250
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:00 PM",
+          "minutes": 1260,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-07-31",
+      "year": 2026,
+      "label": "Jul 31",
+      "sunrise": {
+        "display": "6:05 AM",
+        "minutes": 365
+      },
+      "sunset": {
+        "display": "8:42 PM",
+        "minutes": 1242
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:55 PM",
+          "minutes": 1255,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-08-07",
+      "year": 2026,
+      "label": "Aug 7",
+      "sunrise": {
+        "display": "6:13 AM",
+        "minutes": 373
+      },
+      "sunset": {
+        "display": "8:33 PM",
+        "minutes": 1233
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:15 AM",
+          "minutes": 315,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:45 PM",
+          "minutes": 1245,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-08-14",
+      "year": 2026,
+      "label": "Aug 14",
+      "sunrise": {
+        "display": "6:21 AM",
+        "minutes": 381
+      },
+      "sunset": {
+        "display": "8:23 PM",
+        "minutes": 1223
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:15 AM",
+          "minutes": 315,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:35 PM",
+          "minutes": 1235,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2026-08-21",
+      "year": 2026,
+      "label": "Aug 21",
+      "sunrise": {
+        "display": "6:29 AM",
+        "minutes": 389
+      },
+      "sunset": {
+        "display": "8:12 PM",
+        "minutes": 1212
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:25 PM",
+          "minutes": 1225,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-08-28",
+      "year": 2026,
+      "label": "Aug 28",
+      "sunrise": {
+        "display": "6:37 AM",
+        "minutes": 397
+      },
+      "sunset": {
+        "display": "8:00 PM",
+        "minutes": 1200
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:10 PM",
+          "minutes": 1210,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-09-04",
+      "year": 2026,
+      "label": "Sep 4",
+      "sunrise": {
+        "display": "6:45 AM",
+        "minutes": 405
+      },
+      "sunset": {
+        "display": "7:48 PM",
+        "minutes": 1188
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:45 AM",
+          "minutes": 345,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-09-11",
+      "year": 2026,
+      "label": "Sep 11",
+      "sunrise": {
+        "display": "6:52 AM",
+        "minutes": 412
+      },
+      "sunset": {
+        "display": "7:35 PM",
+        "minutes": 1175
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:45 AM",
+          "minutes": 345,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:45 PM",
+          "minutes": 1185,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:00 PM",
+          "minutes": 1260,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-09-18",
+      "year": 2026,
+      "label": "Sep 18",
+      "sunrise": {
+        "display": "7:00 AM",
+        "minutes": 420
+      },
+      "sunset": {
+        "display": "7:22 PM",
+        "minutes": 1162
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:35 PM",
+          "minutes": 1175,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:00 PM",
+          "minutes": 1260,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-09-25",
+      "year": 2026,
+      "label": "Sep 25",
+      "sunrise": {
+        "display": "7:08 AM",
+        "minutes": 428
+      },
+      "sunset": {
+        "display": "7:09 PM",
+        "minutes": 1149
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:20 PM",
+          "minutes": 1160,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:30 PM",
+          "minutes": 1230,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-10-02",
+      "year": 2026,
+      "label": "Oct 2",
+      "sunrise": {
+        "display": "7:16 AM",
+        "minutes": 436
+      },
+      "sunset": {
+        "display": "6:56 PM",
+        "minutes": 1136
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:05 PM",
+          "minutes": 1145,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:30 PM",
+          "minutes": 1230,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-10-09",
+      "year": 2026,
+      "label": "Oct 9",
+      "sunrise": {
+        "display": "7:25 AM",
+        "minutes": 445
+      },
+      "sunset": {
+        "display": "6:44 PM",
+        "minutes": 1124
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:55 PM",
+          "minutes": 1135,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:30 PM",
+          "minutes": 1230,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-10-16",
+      "year": 2026,
+      "label": "Oct 16",
+      "sunrise": {
+        "display": "7:33 AM",
+        "minutes": 453
+      },
+      "sunset": {
+        "display": "6:32 PM",
+        "minutes": 1112
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:45 PM",
+          "minutes": 1125,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-10-23",
+      "year": 2026,
+      "label": "Oct 23",
+      "sunrise": {
+        "display": "7:42 AM",
+        "minutes": 462
+      },
+      "sunset": {
+        "display": "6:21 PM",
+        "minutes": 1101
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:30 PM",
+          "minutes": 1110,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-10-30",
+      "year": 2026,
+      "label": "Oct 30",
+      "sunrise": {
+        "display": "7:51 AM",
+        "minutes": 471
+      },
+      "sunset": {
+        "display": "6:11 PM",
+        "minutes": 1091
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:25 PM",
+          "minutes": 1105,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-11-01",
+      "year": 2026,
+      "label": "Nov 1",
+      "sunrise": {
+        "display": "6:54 AM",
+        "minutes": 414
+      },
+      "sunset": {
+        "display": "5:08 PM",
+        "minutes": 1028
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:45 AM",
+          "minutes": 345,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:20 PM",
+          "minutes": 1040,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-11-06",
+      "year": 2026,
+      "label": "Nov 6",
+      "sunrise": {
+        "display": "7:00 AM",
+        "minutes": 420
+      },
+      "sunset": {
+        "display": "5:01 PM",
+        "minutes": 1021
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:10 PM",
+          "minutes": 1030,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-11-13",
+      "year": 2026,
+      "label": "Nov 13",
+      "sunrise": {
+        "display": "7:10 AM",
+        "minutes": 430
+      },
+      "sunset": {
+        "display": "4:54 PM",
+        "minutes": 1014
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:05 PM",
+          "minutes": 1025,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-11-20",
+      "year": 2026,
+      "label": "Nov 20",
+      "sunrise": {
+        "display": "7:19 AM",
+        "minutes": 439
+      },
+      "sunset": {
+        "display": "4:47 PM",
+        "minutes": 1007
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-11-27",
+      "year": 2026,
+      "label": "Nov 27",
+      "sunrise": {
+        "display": "7:27 AM",
+        "minutes": 447
+      },
+      "sunset": {
+        "display": "4:43 PM",
+        "minutes": 1003
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-12-04",
+      "year": 2026,
+      "label": "Dec 4",
+      "sunrise": {
+        "display": "7:35 AM",
+        "minutes": 455
+      },
+      "sunset": {
+        "display": "4:40 PM",
+        "minutes": 1000
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-12-11",
+      "year": 2026,
+      "label": "Dec 11",
+      "sunrise": {
+        "display": "7:42 AM",
+        "minutes": 462
+      },
+      "sunset": {
+        "display": "4:40 PM",
+        "minutes": 1000
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-12-18",
+      "year": 2026,
+      "label": "Dec 18",
+      "sunrise": {
+        "display": "7:47 AM",
+        "minutes": 467
+      },
+      "sunset": {
+        "display": "4:42 PM",
+        "minutes": 1002
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2026-12-25",
+      "year": 2026,
+      "label": "Dec 25",
+      "sunrise": {
+        "display": "7:50 AM",
+        "minutes": 470
+      },
+      "sunset": {
+        "display": "4:45 PM",
+        "minutes": 1005
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-01-01",
+      "year": 2027,
+      "label": "Jan 1",
+      "sunrise": {
+        "display": "7:52 AM",
+        "minutes": 472
+      },
+      "sunset": {
+        "display": "4:51 PM",
+        "minutes": 1011
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:10 PM",
+          "minutes": 1030,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-01-08",
+      "year": 2027,
+      "label": "Jan 8",
+      "sunrise": {
+        "display": "7:51 AM",
+        "minutes": 471
+      },
+      "sunset": {
+        "display": "4:58 PM",
+        "minutes": 1018
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:15 PM",
+          "minutes": 1035,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-01-15",
+      "year": 2027,
+      "label": "Jan 15",
+      "sunrise": {
+        "display": "7:49 AM",
+        "minutes": 469
+      },
+      "sunset": {
+        "display": "5:06 PM",
+        "minutes": 1026
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:25 PM",
+          "minutes": 1045,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-01-22",
+      "year": 2027,
+      "label": "Jan 22",
+      "sunrise": {
+        "display": "7:44 AM",
+        "minutes": 464
+      },
+      "sunset": {
+        "display": "5:15 PM",
+        "minutes": 1035
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:35 PM",
+          "minutes": 1055,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-01-29",
+      "year": 2027,
+      "label": "Jan 29",
+      "sunrise": {
+        "display": "7:38 AM",
+        "minutes": 458
+      },
+      "sunset": {
+        "display": "5:24 PM",
+        "minutes": 1044
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:45 PM",
+          "minutes": 1065,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-02-05",
+      "year": 2027,
+      "label": "Feb 5",
+      "sunrise": {
+        "display": "7:30 AM",
+        "minutes": 450
+      },
+      "sunset": {
+        "display": "5:34 PM",
+        "minutes": 1054
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "4:00 PM",
+          "minutes": 960,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "5:55 PM",
+          "minutes": 1075,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-03-10",
+      "year": 2027,
+      "label": "Mar 10",
+      "sunrise": {
+        "display": "6:39 AM",
+        "minutes": 399
+      },
+      "sunset": {
+        "display": "6:17 PM",
+        "minutes": 1097
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:35 PM",
+          "minutes": 1115,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-03-12",
+      "year": 2027,
+      "label": "Mar 12",
+      "sunrise": {
+        "display": "6:35 AM",
+        "minutes": 395
+      },
+      "sunset": {
+        "display": "6:20 PM",
+        "minutes": 1100
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:35 PM",
+          "minutes": 1115,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-03-14",
+      "year": 2027,
+      "label": "Mar 14",
+      "sunrise": {
+        "display": "7:32 AM",
+        "minutes": 452
+      },
+      "sunset": {
+        "display": "7:22 PM",
+        "minutes": 1162
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:40 PM",
+          "minutes": 1180,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:00 PM",
+          "minutes": 1260,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-03-19",
+      "year": 2027,
+      "label": "Mar 19",
+      "sunrise": {
+        "display": "7:23 AM",
+        "minutes": 443
+      },
+      "sunset": {
+        "display": "7:29 PM",
+        "minutes": 1169
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:50 PM",
+          "minutes": 1190,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-03-26",
+      "year": 2027,
+      "label": "Mar 26",
+      "sunrise": {
+        "display": "7:10 AM",
+        "minutes": 430
+      },
+      "sunset": {
+        "display": "7:37 PM",
+        "minutes": 1177
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:55 PM",
+          "minutes": 1195,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-04-02",
+      "year": 2027,
+      "label": "Apr 2",
+      "sunrise": {
+        "display": "6:58 AM",
+        "minutes": 418
+      },
+      "sunset": {
+        "display": "7:46 PM",
+        "minutes": 1186
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:45 AM",
+          "minutes": 345,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:05 PM",
+          "minutes": 1205,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-04-09",
+      "year": 2027,
+      "label": "Apr 9",
+      "sunrise": {
+        "display": "6:45 AM",
+        "minutes": 405
+      },
+      "sunset": {
+        "display": "7:54 PM",
+        "minutes": 1194
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:15 PM",
+          "minutes": 1215,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-04-16",
+      "year": 2027,
+      "label": "Apr 16",
+      "sunrise": {
+        "display": "6:33 AM",
+        "minutes": 393
+      },
+      "sunset": {
+        "display": "8:02 PM",
+        "minutes": 1202
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:20 PM",
+          "minutes": 1220,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-04-23",
+      "year": 2027,
+      "label": "Apr 23",
+      "sunrise": {
+        "display": "6:22 AM",
+        "minutes": 382
+      },
+      "sunset": {
+        "display": "8:11 PM",
+        "minutes": 1211
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:15 AM",
+          "minutes": 315,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:30 PM",
+          "minutes": 1230,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-04-30",
+      "year": 2027,
+      "label": "Apr 30",
+      "sunrise": {
+        "display": "6:11 AM",
+        "minutes": 371
+      },
+      "sunset": {
+        "display": "8:19 PM",
+        "minutes": 1219
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:40 PM",
+          "minutes": 1240,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-05-07",
+      "year": 2027,
+      "label": "May 7",
+      "sunrise": {
+        "display": "6:02 AM",
+        "minutes": 362
+      },
+      "sunset": {
+        "display": "8:27 PM",
+        "minutes": 1227
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:45 PM",
+          "minutes": 1245,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-05-14",
+      "year": 2027,
+      "label": "May 14",
+      "sunrise": {
+        "display": "5:53 AM",
+        "minutes": 353
+      },
+      "sunset": {
+        "display": "8:35 PM",
+        "minutes": 1235
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:55 PM",
+          "minutes": 1255,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-05-21",
+      "year": 2027,
+      "label": "May 21",
+      "sunrise": {
+        "display": "5:46 AM",
+        "minutes": 346
+      },
+      "sunset": {
+        "display": "8:43 PM",
+        "minutes": 1243
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:00 PM",
+          "minutes": 1260,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-05-28",
+      "year": 2027,
+      "label": "May 28",
+      "sunrise": {
+        "display": "5:41 AM",
+        "minutes": 341
+      },
+      "sunset": {
+        "display": "8:49 PM",
+        "minutes": 1249
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:05 PM",
+          "minutes": 1265,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-06-04",
+      "year": 2027,
+      "label": "Jun 4",
+      "sunrise": {
+        "display": "5:37 AM",
+        "minutes": 337
+      },
+      "sunset": {
+        "display": "8:55 PM",
+        "minutes": 1255
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:10 PM",
+          "minutes": 1270,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-06-11",
+      "year": 2027,
+      "label": "Jun 11",
+      "sunrise": {
+        "display": "5:35 AM",
+        "minutes": 335
+      },
+      "sunset": {
+        "display": "9:00 PM",
+        "minutes": 1260
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-06-18",
+      "year": 2027,
+      "label": "Jun 18",
+      "sunrise": {
+        "display": "5:35 AM",
+        "minutes": 335
+      },
+      "sunset": {
+        "display": "9:03 PM",
+        "minutes": 1263
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-06-25",
+      "year": 2027,
+      "label": "Jun 25",
+      "sunrise": {
+        "display": "5:36 AM",
+        "minutes": 336
+      },
+      "sunset": {
+        "display": "9:04 PM",
+        "minutes": 1264
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-07-02",
+      "year": 2027,
+      "label": "Jul 2",
+      "sunrise": {
+        "display": "5:40 AM",
+        "minutes": 340
+      },
+      "sunset": {
+        "display": "9:03 PM",
+        "minutes": 1263
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:30 AM",
+          "minutes": 270,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-07-09",
+      "year": 2027,
+      "label": "Jul 9",
+      "sunrise": {
+        "display": "5:44 AM",
+        "minutes": 344
+      },
+      "sunset": {
+        "display": "9:01 PM",
+        "minutes": 1261
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-07-16",
+      "year": 2027,
+      "label": "Jul 16",
+      "sunrise": {
+        "display": "5:50 AM",
+        "minutes": 350
+      },
+      "sunset": {
+        "display": "8:57 PM",
+        "minutes": 1257
+      },
+      "prayers": {
+        "fajr": {
+          "display": "4:45 AM",
+          "minutes": 285,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:10 PM",
+          "minutes": 1270,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-07-23",
+      "year": 2027,
+      "label": "Jul 23",
+      "sunrise": {
+        "display": "5:57 AM",
+        "minutes": 357
+      },
+      "sunset": {
+        "display": "8:51 PM",
+        "minutes": 1251
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "9:05 PM",
+          "minutes": 1265,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-07-30",
+      "year": 2027,
+      "label": "Jul 30",
+      "sunrise": {
+        "display": "6:04 AM",
+        "minutes": 364
+      },
+      "sunset": {
+        "display": "8:44 PM",
+        "minutes": 1244
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:00 AM",
+          "minutes": 300,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:55 PM",
+          "minutes": 1255,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-08-06",
+      "year": 2027,
+      "label": "Aug 6",
+      "sunrise": {
+        "display": "6:12 AM",
+        "minutes": 372
+      },
+      "sunset": {
+        "display": "8:35 PM",
+        "minutes": 1235
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:15 AM",
+          "minutes": 315,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:45 PM",
+          "minutes": 1245,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-08-13",
+      "year": 2027,
+      "label": "Aug 13",
+      "sunrise": {
+        "display": "6:19 AM",
+        "minutes": 379
+      },
+      "sunset": {
+        "display": "8:25 PM",
+        "minutes": 1225
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:15 AM",
+          "minutes": 315,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:35 PM",
+          "minutes": 1235,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "Combined with Maghrib",
+          "minutes": null,
+          "combinedWith": "maghrib"
+        }
+      }
+    },
+    {
+      "date": "2027-08-20",
+      "year": 2027,
+      "label": "Aug 20",
+      "sunrise": {
+        "display": "6:27 AM",
+        "minutes": 387
+      },
+      "sunset": {
+        "display": "8:14 PM",
+        "minutes": 1214
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:25 PM",
+          "minutes": 1225,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-08-27",
+      "year": 2027,
+      "label": "Aug 27",
+      "sunrise": {
+        "display": "6:35 AM",
+        "minutes": 395
+      },
+      "sunset": {
+        "display": "8:02 PM",
+        "minutes": 1202
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:30 AM",
+          "minutes": 330,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "6:00 PM",
+          "minutes": 1080,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:15 PM",
+          "minutes": 1215,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-09-03",
+      "year": 2027,
+      "label": "Sep 3",
+      "sunrise": {
+        "display": "6:43 AM",
+        "minutes": 403
+      },
+      "sunset": {
+        "display": "7:50 PM",
+        "minutes": 1190
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:45 AM",
+          "minutes": 345,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:30 PM",
+          "minutes": 1290,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-09-10",
+      "year": 2027,
+      "label": "Sep 10",
+      "sunrise": {
+        "display": "6:51 AM",
+        "minutes": 411
+      },
+      "sunset": {
+        "display": "7:37 PM",
+        "minutes": 1177
+      },
+      "prayers": {
+        "fajr": {
+          "display": "5:45 AM",
+          "minutes": 345,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:50 PM",
+          "minutes": 1190,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:15 PM",
+          "minutes": 1275,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-09-17",
+      "year": 2027,
+      "label": "Sep 17",
+      "sunrise": {
+        "display": "6:59 AM",
+        "minutes": 419
+      },
+      "sunset": {
+        "display": "7:24 PM",
+        "minutes": 1164
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:35 PM",
+          "minutes": 1175,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "9:00 PM",
+          "minutes": 1260,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-09-24",
+      "year": 2027,
+      "label": "Sep 24",
+      "sunrise": {
+        "display": "7:07 AM",
+        "minutes": 427
+      },
+      "sunset": {
+        "display": "7:12 PM",
+        "minutes": 1152
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:25 PM",
+          "minutes": 1165,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:45 PM",
+          "minutes": 1245,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-10-01",
+      "year": 2027,
+      "label": "Oct 1",
+      "sunrise": {
+        "display": "7:15 AM",
+        "minutes": 435
+      },
+      "sunset": {
+        "display": "6:59 PM",
+        "minutes": 1139
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:10 PM",
+          "minutes": 1150,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:30 PM",
+          "minutes": 1230,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-10-08",
+      "year": 2027,
+      "label": "Oct 8",
+      "sunrise": {
+        "display": "7:23 AM",
+        "minutes": 443
+      },
+      "sunset": {
+        "display": "6:46 PM",
+        "minutes": 1126
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "7:00 PM",
+          "minutes": 1140,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:30 PM",
+          "minutes": 1230,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-10-15",
+      "year": 2027,
+      "label": "Oct 15",
+      "sunrise": {
+        "display": "7:32 AM",
+        "minutes": 452
+      },
+      "sunset": {
+        "display": "6:34 PM",
+        "minutes": 1114
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:45 PM",
+          "minutes": 1125,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:15 PM",
+          "minutes": 1215,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-10-22",
+      "year": 2027,
+      "label": "Oct 22",
+      "sunrise": {
+        "display": "7:41 AM",
+        "minutes": 461
+      },
+      "sunset": {
+        "display": "6:23 PM",
+        "minutes": 1103
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:35 PM",
+          "minutes": 1115,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-10-29",
+      "year": 2027,
+      "label": "Oct 29",
+      "sunrise": {
+        "display": "7:50 AM",
+        "minutes": 470
+      },
+      "sunset": {
+        "display": "6:12 PM",
+        "minutes": 1092
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:25 PM",
+          "minutes": 1105,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-11-05",
+      "year": 2027,
+      "label": "Nov 5",
+      "sunrise": {
+        "display": "7:59 AM",
+        "minutes": 479
+      },
+      "sunset": {
+        "display": "6:03 PM",
+        "minutes": 1083
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "maghrib": {
+          "display": "6:15 PM",
+          "minutes": 1095,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "8:00 PM",
+          "minutes": 1200,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-11-07",
+      "year": 2027,
+      "label": "Nov 7",
+      "sunrise": {
+        "display": "7:01 AM",
+        "minutes": 421
+      },
+      "sunset": {
+        "display": "5:01 PM",
+        "minutes": 1021
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:15 PM",
+          "minutes": 1035,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-11-12",
+      "year": 2027,
+      "label": "Nov 12",
+      "sunrise": {
+        "display": "7:08 AM",
+        "minutes": 428
+      },
+      "sunset": {
+        "display": "4:55 PM",
+        "minutes": 1015
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:00 AM",
+          "minutes": 360,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:10 PM",
+          "minutes": 1030,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-11-19",
+      "year": 2027,
+      "label": "Nov 19",
+      "sunrise": {
+        "display": "7:17 AM",
+        "minutes": 437
+      },
+      "sunset": {
+        "display": "4:48 PM",
+        "minutes": 1008
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:15 AM",
+          "minutes": 375,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-11-26",
+      "year": 2027,
+      "label": "Nov 26",
+      "sunrise": {
+        "display": "7:26 AM",
+        "minutes": 446
+      },
+      "sunset": {
+        "display": "4:44 PM",
+        "minutes": 1004
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-12-03",
+      "year": 2027,
+      "label": "Dec 3",
+      "sunrise": {
+        "display": "7:34 AM",
+        "minutes": 454
+      },
+      "sunset": {
+        "display": "4:41 PM",
+        "minutes": 1001
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:30 AM",
+          "minutes": 390,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-12-10",
+      "year": 2027,
+      "label": "Dec 10",
+      "sunrise": {
+        "display": "7:41 AM",
+        "minutes": 461
+      },
+      "sunset": {
+        "display": "4:40 PM",
+        "minutes": 1000
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-12-17",
+      "year": 2027,
+      "label": "Dec 17",
+      "sunrise": {
+        "display": "7:46 AM",
+        "minutes": 466
+      },
+      "sunset": {
+        "display": "4:41 PM",
+        "minutes": 1001
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-12-24",
+      "year": 2027,
+      "label": "Dec 24",
+      "sunrise": {
+        "display": "7:50 AM",
+        "minutes": 470
+      },
+      "sunset": {
+        "display": "4:44 PM",
+        "minutes": 1004
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "4:55 PM",
+          "minutes": 1015,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    },
+    {
+      "date": "2027-12-31",
+      "year": 2027,
+      "label": "Dec 31",
+      "sunrise": {
+        "display": "7:52 AM",
+        "minutes": 472
+      },
+      "sunset": {
+        "display": "4:50 PM",
+        "minutes": 1010
+      },
+      "prayers": {
+        "fajr": {
+          "display": "6:45 AM",
+          "minutes": 405,
+          "combinedWith": null
+        },
+        "zuhr": {
+          "display": "2:00 PM",
+          "minutes": 840,
+          "combinedWith": null
+        },
+        "asr": {
+          "display": "Combined with Zuhr",
+          "minutes": null,
+          "combinedWith": "zuhr"
+        },
+        "maghrib": {
+          "display": "5:00 PM",
+          "minutes": 1020,
+          "combinedWith": null
+        },
+        "ishaa": {
+          "display": "7:30 PM",
+          "minutes": 1170,
+          "combinedWith": null
+        }
+      }
+    }
+  ]
+}

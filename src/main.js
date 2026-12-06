@@ -37,6 +37,24 @@ import { AlarmManager } from './engine/alarmManager.js';
 
 const STORAGE_KEY = 'baitul_ghaffar_prayer_board_v1';
 
+// A phone (coarse pointer or narrow screen) or a user who prefers
+// reduced motion gets the still room by default (Dec 2026 real-iPhone
+// lag fix): the gentle breathing motion is continuous WebGL
+// compositing, which is what stutters in a phone WebView. Drag and
+// tap-zoom still work — only the idle breathing is off.
+function isPhoneCalm() {
+  try {
+    return (
+      (window.matchMedia &&
+        (window.matchMedia('(pointer: coarse)').matches ||
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches)) ||
+      window.innerWidth < 700
+    );
+  } catch {
+    return false;
+  }
+}
+
 // Load saved settings or initialize defaults (Baitul Ghaffar, 5420 Kirby Rd, Vaughan ON)
 function loadState() {
   const defaults = {
@@ -62,7 +80,12 @@ function loadState() {
       tahajjud: false
     },
     volume: 0.85,
-    motionEnabled: true,
+    motionEnabled: !isPhoneCalm(),
+    // True once the user has explicitly toggled the motion checkbox:
+    // only then does a stored motionEnabled count as a choice. A
+    // stored `true` from before the calm-mode change is just the old
+    // default and must not re-enable breathing on a phone.
+    motionExplicit: false,
     wakeLock: false, // 'Keep screen on' — restored on load (see wake-lock block)
     lang: 'en' // 'en' | 'ur' — whole-board language (English / Urdu)
   };
@@ -78,6 +101,10 @@ function loadState() {
       // a reload (it used to persist until Live was tapped). Live clock on load.
       manualTimeMin: null
     };
+    // Calm mode (Dec 2026): a stored motionEnabled:true from before
+    // this change is the old default, not a choice — it must not
+    // re-enable breathing on a phone. Only motionExplicit counts.
+    if (!merged.motionExplicit && isPhoneCalm()) merged.motionEnabled = false;
     // One-time migration: a table imported with the old "Import 2027
     // JSON" button moves into the managed custom-timetable slot, so the
     // board keeps using it and the import section can show/switch it.
@@ -502,10 +529,19 @@ boardRenderer.onReady = () => tick();
 const alarmManager = new AlarmManager();
 alarmManager.setVolume(appState.volume);
 
-// Register PWA Service Worker
+// Register PWA Service Worker. Check for an update on load and
+// whenever the page becomes visible again, so a returning visitor
+// picks up a new build promptly instead of sitting on a stale
+// service worker (Dec 2026: Musty saw "same as before" after a
+// preview push because the old worker kept serving its cache).
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   });
 }
 
@@ -838,6 +874,19 @@ const SKY_ICONS = {
 
 let latestData = null;
 
+// Lag fix (Dec 2026): tick() runs every second, but most HUD strings
+// only change at minute/prayer boundaries. Writing textContent every
+// second — even with an identical string — forces style/layout work
+// in WebKit on every tick. Only touch the DOM when the value
+// actually changed. (The countdown timer is the exception: it ticks
+// every second by design and is assigned directly.)
+const _hudTextCache = {};
+function setHudText(el, key, value) {
+  if (!el || _hudTextCache[key] === value) return;
+  _hudTextCache[key] = value;
+  el.textContent = value;
+}
+
 function tick() {
   const data = computeCurrentBoardData();
   latestData = data;
@@ -900,11 +949,11 @@ function tick() {
     data.sunsetMin
   );
 
-  // Update Top & Bottom HUD
-  elTopLocation.textContent = `${appState.mosqueName} • ${appState.cityName}`;
-  elSkyIcon.textContent = SKY_ICONS[data.skyState.phase] || '☀';
-  elSkyText.textContent = t(`sky.${data.skyState.phase}`);
-  elLiveClock.textContent = formatMinutes12h(Math.floor(data.currentMinutesFloat));
+  // Update Top & Bottom HUD (change-only — see setHudText).
+  setHudText(elTopLocation, 'topLocation', `${appState.mosqueName} • ${appState.cityName}`);
+  setHudText(elSkyIcon, 'skyIcon', SKY_ICONS[data.skyState.phase] || '☀');
+  setHudText(elSkyText, 'skyText', t(`sky.${data.skyState.phase}`));
+  setHudText(elLiveClock, 'liveClock', formatMinutes12h(Math.floor(data.currentMinutesFloat)));
 
   // "Now:" line above "Next:" (round 3.1): the current prayer in the
   // same light green as the current-prayer row on the board. The
@@ -917,32 +966,35 @@ function tick() {
   // line is replaced by the Sunnah-ghusl reminder; "Next: Jumu'ah" and
   // the countdown stay underneath.
   if (data.isFriday && data.nextPrayer && data.nextPrayer.key === 'zuhr') {
-    elHudNowLabel.textContent = t('hud.ghusl');
+    setHudText(elHudNowLabel, 'hudNow', t('hud.ghusl'));
     elHudNowLabel.classList.remove('hidden');
   } else if (data.currentPrayer) {
-    elHudNowLabel.textContent = t('hud.now', {
+    setHudText(elHudNowLabel, 'hudNow', t('hud.now', {
       label: data.currentPrayer.label,
       time: data.currentPrayer.displayTime
-    });
+    }));
     elHudNowLabel.classList.remove('hidden');
   } else {
     elHudNowLabel.classList.add('hidden');
   }
-  elHudNextLabel.textContent = t('hud.next', {
+  setHudText(elHudNextLabel, 'hudNext', t('hud.next', {
     label: data.nextPrayer.label,
     time: data.nextPrayer.displayTime
-  });
+  }));
   elHudTimer.textContent = data.countdownClock;
-  elHudTahajjud.textContent = data.skyState.isTahajjudActive
+  setHudText(elHudTahajjud, 'hudTahajjud', data.skyState.isTahajjudActive
     ? t('hud.tahajjudActive', { time: data.tahajjudStr, zenith: data.zenithStr })
-    : t('hud.tahajjud', { time: data.tahajjudStr, zenith: data.zenithStr });
+    : t('hud.tahajjud', { time: data.tahajjudStr, zenith: data.zenithStr }));
 
   // Location pill tooltip names the mosque it will give directions to.
-  elLocationPill.title = t('location.directions', { name: appState.mosqueName });
+  if (_hudTextCache.locationTitle !== appState.mosqueName) {
+    _hudTextCache.locationTitle = appState.mosqueName;
+    elLocationPill.title = t('location.directions', { name: appState.mosqueName });
+  }
 
-  elDrawerSubtitle.textContent = `${appState.mosqueName} • ${data.subtitle}`;
-  if (data.tableEntry) elActiveEff.textContent = data.tableEntry.label;
-  if (data.nextChange) elNextEff.textContent = data.nextChange.label;
+  setHudText(elDrawerSubtitle, 'drawerSubtitle', `${appState.mosqueName} • ${data.subtitle}`);
+  if (data.tableEntry) setHudText(elActiveEff, 'activeEff', data.tableEntry.label);
+  if (data.nextChange) setHudText(elNextEff, 'nextEff', data.nextChange.label);
   // Ramadan window: active/next-change stay on the NORMAL entries
   // (Feb 5 active, Mar 10 next) — Musty, 2026-12-05. The notice card
   // above (ramadan-notice) carries the "separate timings" message.
@@ -1742,6 +1794,7 @@ const toggleMotion = document.getElementById('toggle-camera-motion');
 toggleMotion.checked = appState.motionEnabled;
 toggleMotion.addEventListener('change', (e) => {
   appState.motionEnabled = e.target.checked;
+  appState.motionExplicit = true;
   mosqueScene.setMotionEnabled(appState.motionEnabled);
   saveState();
 });

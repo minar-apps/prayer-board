@@ -42,6 +42,17 @@ export class BoardCanvasRenderer {
     this.canvas._boardRenderer = this;
 
     this.templateImg = new Image();
+    // CORS-clean template (Dec 2026 frame fix): the board canvas is
+    // uploaded to WebGL, and Safari/WebKit refuses texImage2D from a
+    // canvas tainted by a cross-origin image — it throws and the board
+    // stays on its pre-template solid-teal fallback forever (the gold
+    // lattice + mihrab arch + border never appear, and the throw can
+    // kill the animation loop). The preview pages load this image
+    // cross-origin (raw.githack -> raw.githubusercontent redirect), so
+    // fetch it with CORS; both hosts send Access-Control-Allow-Origin:
+    // *, so the canvas stays origin-clean. Same-origin loads are
+    // unaffected (CORS mode on a same-origin response is always clean).
+    this.templateImg.crossOrigin = 'anonymous';
     this.templateLoaded = false;
     this.onReady = null;
     this.templateImg.onload = () => {

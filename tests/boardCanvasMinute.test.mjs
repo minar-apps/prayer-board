@@ -75,5 +75,11 @@ r.render({ ...state, countdownText: 'Next: Fajr — 7h 46m 59s' });
 check('minute rollover bumps version once', r.version === vFull + 1);
 check('board shows minute text, no seconds', r._lastCountdownText === 'Next: Fajr — 7h 46m');
 
+// 3. CORS-clean template (Dec 2026 frame fix): the board canvas is
+// uploaded to WebGL, and Safari refuses texImage2D from a canvas
+// tainted by a cross-origin image — the gold lattice/arch never
+// appears. The template must be fetched with CORS.
+check('template image is fetched CORS-clean', r.templateImg.crossOrigin === 'anonymous');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

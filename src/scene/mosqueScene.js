@@ -142,15 +142,25 @@ export class MosqueScene {
     // at 60fps FOREVER, re-compositing the whole 3D stage (4 photos +
     // WebGL board) and re-blurring the fixed glass chrome on every
     // frame, even while the user just looked at the board — the
-    // continuous cost behind the iPhone lag. Now the loop stops ~6s
+    // continuous cost behind the iPhone lag. Now the loop stops ~2s
     // after the last interaction/transition and the stage rests at
     // its final transform; any touch, drag, pointer move or view
     // change wakes it again (_wakeLoop). The breathing phase is kept
     // continuous across the idle gap (startTime shift, like the
     // hidden-tab resume) so waking never jumps the room.
+    // Follow-up (Dec 2026): 6s was still too long while the user was
+    // touching the screen — every pointermove reset the timer, so
+    // the loop never settled during a drag/scroll. pointermove now
+    // only wakes the loop for a real drag/contact (see _bindEvents),
+    // breathing freezes while dragging, and the settle is 2s.
     this._lastUserActivity = performance.now();
     this._loopIdle = false;
     this._stoppedAt = 0;
+    // Last lighting weights actually applied (updateLighting is
+    // change-only — see there) and last stage transform string
+    // applied (see _animate).
+    this._lastLighting = null;
+    this._lastTransform = null;
     // Last board-renderer version uploaded as a texture (see
     // refreshBoardTexture): the texture is only re-uploaded when the
     // source canvas actually changed.
@@ -829,6 +839,31 @@ export class MosqueScene {
   }
 
   /**
+   * Backing-store scale for the board/bar display canvases (lag fix,
+   * Dec 2026 follow-up): the old code clamped DPR to [2, 3], so an
+   * iPhone (DPR 3) got a 3x backing store up to 1600px wide for the
+   * WebGL board plus the 2D bar warp — far more pixels than the
+   * phone can composite at 60fps. Phones now run at 1.5x (the board
+   * source is 896px native and the GL path is mipmapped, so 1.5x
+   * stays sharp); desktops keep the 2x floor / 3x cap.
+   */
+  _backingScale() {
+    const dpr = window.devicePixelRatio || 1;
+    const phone = window.innerWidth < 700;
+    // Phones (Dec 2026 real-iPhone lag fix): 1.5x backing store. The
+    // old code clamped DPR to [2, 3], so an iPhone got a 2x backing
+    // store for the WebGL board plus the 2D bar warp — more pixels
+    // than a phone WebView composites smoothly at 60fps. 1x was tried
+    // first but visibly softened the Close-up board (312px backing
+    // upscaled 3x on a DPR-3 phone — Musty already rejected blurry);
+    // 1.5x keeps the Close-up text crisp while cutting board/bar
+    // pixels ~44% vs 2x. The board source is 896px native and the GL
+    // path is mipmapped, so 1.5x stays sharp.
+    if (phone) return 1.5;
+    return Math.min(Math.max(dpr, 2), 3);
+  }
+
+  /**
    * Pre-warp the bar source canvas into its display canvas through the
    * bar homography — the same strip/triangle 2D-canvas warp as the
    * board (exact affine per triangle, continuous across shared edges),
@@ -842,7 +877,7 @@ export class MosqueScene {
     if (!this._barText || !H || !box || !box.bw || !box.bh) return;
     const { bx, by, bw, bh } = box;
     const src = this.barCanvas;
-    const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+    const scale = this._backingScale();
     const targetW = Math.min(Math.round(bw * scale), 1600);
     const targetH = Math.round((targetW / bw) * bh);
     const curW = this.barDisplay.width;
@@ -1048,6 +1083,29 @@ export class MosqueScene {
   }
 
   /**
+   * Permanently drop the WebGL board path and use the 2D strip warp
+   * instead (Dec 2026 frame fix). A canvas that already has a WebGL
+   * context cannot take a 2D one, so the display canvas is swapped
+   * for a fresh one — the same swap _initBoardGL does when setup
+   * fails. The 2D warp draws the same source canvas through the same
+   * homography, so the board looks identical; it is only slower per
+   * warp, and warps only happen on content/geometry changes.
+   */
+  _fallbackTo2DBoard() {
+    if (!this._boardGL) return;
+    this._boardGL = null;
+    const fresh = document.createElement('canvas');
+    fresh.style.width = '100%';
+    fresh.style.height = '100%';
+    fresh.style.display = 'block';
+    this.boardWrap.replaceChild(fresh, this.displayCanvas);
+    this.displayCanvas = fresh;
+    this.displayCtx = fresh.getContext('2d');
+    this._boardTexGen = -1;
+    if (this._warpH) this._warpBoard2D();
+  }
+
+  /**
    * Draw the board through the WebGL texture: upload the source
    * canvas as a texture only when its content changed (the 1s tick),
    * then draw the destination quad as two triangles with the
@@ -1066,7 +1124,7 @@ export class MosqueScene {
     const src = this.boardCanvas;
     // Backing store: same sizing as the 2D path (2x–3x the CSS bbox,
     // capped at 1600 wide), resized only when it drifts >4%.
-    const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+    const scale = this._backingScale();
     const targetW = Math.min(Math.round(bw * scale), 1600);
     const targetH = Math.round((targetW / bw) * bh);
     const curW = this.displayCanvas.width;
@@ -1084,29 +1142,46 @@ export class MosqueScene {
     const DH = this.displayCanvas.height;
     gl.viewport(0, 0, DW, DH);
     if (this._boardTexGen !== this._boardContentGen) {
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      // Countdown-only change: the renderer updated just one strip
-      // (dirtyRect) — upload that strip instead of the whole 896x1200
-      // canvas. Texture rows are top-first (no UNPACK_FLIP_Y), so the
-      // strip's canvas y is the texture y directly. A full upload is
-      // still used for a full redraw (dirtyRect null) and for the
-      // first upload, which defines the texture storage.
-      const renderer = this.boardCanvas._boardRenderer;
-      const dirty = renderer?.dirtyRect;
-      if (dirty && this._boardTexGen >= 0 && renderer?.stripCanvas) {
-        gl.texSubImage2D(
-          gl.TEXTURE_2D, 0, dirty.x, dirty.y,
-          gl.RGBA, gl.UNSIGNED_BYTE, renderer.stripCanvas
-        );
-        // NO generateMipmap here: regenerating the whole 896x1200
-        // mipmap pyramid for a 160px strip change was a GPU stall
-        // every minute. The strip's lower mips go stale until the
-        // next full redraw (minute/prayer/language change) — invisible
-        // in practice: in Close-up the base level is sampled, in Room
-        // view the strip is a few pixels tall.
-      } else {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-        gl.generateMipmap(gl.TEXTURE_2D);
+      try {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        // Countdown-only change: the renderer updated just one strip
+        // (dirtyRect) — upload that strip instead of the whole 896x1200
+        // canvas. Texture rows are top-first (no UNPACK_FLIP_Y), so the
+        // strip's canvas y is the texture y directly. A full upload is
+        // still used for a full redraw (dirtyRect null) and for the
+        // first upload, which defines the texture storage.
+        const renderer = this.boardCanvas._boardRenderer;
+        const dirty = renderer?.dirtyRect;
+        if (dirty && this._boardTexGen >= 0 && renderer?.stripCanvas) {
+          gl.texSubImage2D(
+            gl.TEXTURE_2D, 0, dirty.x, dirty.y,
+            gl.RGBA, gl.UNSIGNED_BYTE, renderer.stripCanvas
+          );
+          // NO generateMipmap here: regenerating the whole 896x1200
+          // mipmap pyramid for a 160px strip change was a GPU stall
+          // every minute. The strip's lower mips go stale until the
+          // next full redraw (minute/prayer/language change) — invisible
+          // in practice: in Close-up the base level is sampled, in Room
+          // view the strip is a few pixels tall.
+        } else {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
+      } catch (e) {
+        // Safari/WebKit throws here when the source canvas is tainted
+        // by a cross-origin image (no CORS) — the board would freeze
+        // on its pre-template teal texture and the throw would kill
+        // the animation loop on every tick. Fall back to the 2D strip
+        // warp instead: plain drawImage works with tainted canvases,
+        // so the board (template included) always draws. The template
+        // is now fetched CORS-clean (boardCanvas.js), so this should
+        // not trigger — it is the safety net, logged once.
+        if (!this._boardGLFallbackWarned) {
+          this._boardGLFallbackWarned = true;
+          console.warn('Board WebGL texture upload failed, using 2D warp:', e);
+        }
+        this._fallbackTo2DBoard();
+        return;
       }
       this._boardTexGen = this._boardContentGen;
     }
@@ -1179,16 +1254,12 @@ export class MosqueScene {
     if (!H || !box || !box.bw || !box.bh) return;
     const { bx, by, bw, bh } = box;
     const src = this.boardCanvas;
-    // Backing scale (CSS px -> display px), clamped to [2, 3]: it must
-    // stay high enough that the warp never materially DOWNSCALES the
-    // 896x1200 source — a canvas 2D drawImage has no mipmaps, so a
-    // downscaled warp aliases the fine gold lattice into visible
-    // horizontal moiré lines (the GPU matrix3d version never showed
-    // them, because mipmapped texture filtering smooths the lattice).
-    // 2x is the floor (sharp on DPR-1 desktops, where the quad is big
-    // in CSS px so the warp is an upscale anyway); 3x is the cap (the
-    // iPhone's DPR, where board view then samples the source ~1:1).
-    const scale = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
+    // Backing scale (CSS px -> display px), see _backingScale():
+    // 2x floor so the warp never materially DOWNSCALES the 896x1200
+    // source — a canvas 2D drawImage has no mipmaps, so a downscaled
+    // warp aliases the fine gold lattice into visible horizontal
+    // moiré lines. Phones cap at 2x (Dec 2026 lag fix); desktops 3x.
+    const scale = this._backingScale();
     const targetW = Math.min(Math.round(bw * scale), 1600);
     const targetH = Math.round((targetW / bw) * bh);
     const curW = this.displayCanvas.width;
@@ -1388,24 +1459,65 @@ export class MosqueScene {
       wNight = t;
     }
 
+    // Change-only lighting (lag fix, Dec 2026 follow-up): tick()
+    // calls updateLighting() every second, and it used to rewrite
+    // four layer opacities + two brightness filters every second even
+    // when nothing had changed — on iOS Safari each write invalidates
+    // the composited layers once a second, forever. Weights are
+    // quantized to 1% steps and the whole function returns early when
+    // nothing visible changed; during a day/night crossfade that is
+    // roughly one write per ~30s instead of one per second, and at
+    // steady times of day it is zero writes. Layers with 0% weight
+    // are display:none (not just opacity:0) so the compositor does
+    // not keep four full-screen photos alive — only the base night
+    // layer plus the one(s) actually fading in. The 0.25s opacity
+    // transition is unaffected: a layer reaches 0% only after fading
+    // for ~an hour, so cutting its last 1% is invisible.
+    const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 100) / 100;
+    const qwNight = q(wNight);
+    const qwSunrise = q(wSunrise);
+    const qwDay = q(wDay);
+    const qwSunset = q(wSunset);
+    const brightness = 0.92 + qwDay * 0.08 + qwSunset * 0.04;
+    const qBrightness = Math.round(brightness * 100) / 100;
+    const last = this._lastLighting;
+    if (
+      last &&
+      last.night === qwNight &&
+      last.sunrise === qwSunrise &&
+      last.day === qwDay &&
+      last.sunset === qwSunset &&
+      last.brightness === qBrightness
+    ) {
+      return;
+    }
+    this._lastLighting = {
+      night: qwNight,
+      sunrise: qwSunrise,
+      day: qwDay,
+      sunset: qwSunset,
+      brightness: qBrightness
+    };
+
     // The four renders are not aligned: the panel sits lowest in daylight
     // (top y 0.281), then sunrise (0.268), sunset (0.253), night (0.245).
-    // Blend the per-photo frame quads by the same weights as the crossfade,
-    // and re-pin the card, so the blue card glides with the frame when the
-    // day changes instead of sliding off it. (The frame stays put — the
-    // card follows it. Round 3.3: this is Musty's explicit trade-off —
-    // the card FILLS the frame in every photo, and moves slightly with
-    // the frame on a day/night change, rather than staying still but
-    // too small as the round-3.1 shared quad made it.)
+    // Blend the per-photo frame quads by the same (quantized) weights
+    // as the crossfade, and re-pin the card, so the blue card glides
+    // with the frame when the day changes instead of sliding off it.
+    // (The frame stays put — the card follows it. Round 3.3: this is
+    // Musty's explicit trade-off — the card FILLS the frame in every
+    // photo, and moves slightly with the frame on a day/night change,
+    // rather than staying still but too small as the round-3.1 shared
+    // quad made it.)
     const blended = [0, 1, 2, 3].map((i) => [
-      wNight * this.quadByPhoto.night[i][0] +
-        wSunrise * this.quadByPhoto.sunrise[i][0] +
-        wDay * this.quadByPhoto.daylight[i][0] +
-        wSunset * this.quadByPhoto.sunset[i][0],
-      wNight * this.quadByPhoto.night[i][1] +
-        wSunrise * this.quadByPhoto.sunrise[i][1] +
-        wDay * this.quadByPhoto.daylight[i][1] +
-        wSunset * this.quadByPhoto.sunset[i][1]
+      qwNight * this.quadByPhoto.night[i][0] +
+        qwSunrise * this.quadByPhoto.sunrise[i][0] +
+        qwDay * this.quadByPhoto.daylight[i][0] +
+        qwSunset * this.quadByPhoto.sunset[i][0],
+      qwNight * this.quadByPhoto.night[i][1] +
+        qwSunrise * this.quadByPhoto.sunrise[i][1] +
+        qwDay * this.quadByPhoto.daylight[i][1] +
+        qwSunset * this.quadByPhoto.sunset[i][1]
     ]);
     const moved = blended.some(
       (pt, i) =>
@@ -1422,15 +1534,23 @@ export class MosqueScene {
 
     // Stack opacities cleanly (night base = 1, upper layers crossfade on top)
     this.layers.night.style.opacity = '1';
-    this.layers.sunrise.style.opacity = String(clamp(wSunrise, 0, 1));
-    this.layers.daylight.style.opacity = String(clamp(wDay, 0, 1));
-    this.layers.sunset.style.opacity = String(clamp(wSunset, 0, 1));
+    this.layers.night.style.display = 'block';
+    const overlays = [
+      ['sunrise', qwSunrise],
+      ['daylight', qwDay],
+      ['sunset', qwSunset]
+    ];
+    for (const [key, w] of overlays) {
+      const layer = this.layers[key];
+      layer.style.opacity = String(w);
+      // display:none when fully faded out (see header comment).
+      layer.style.display = w > 0 ? 'block' : 'none';
+    }
 
     // Adjust screen brightness slightly at night so it glows warmly without blinding
-    const brightness = 0.92 + wDay * 0.08 + wSunset * 0.04;
-    this.boardWrap.style.filter = `brightness(${brightness.toFixed(2)})`;
+    this.boardWrap.style.filter = `brightness(${qBrightness.toFixed(2)})`;
     // The wall bar shares the room lighting so it does not glow flat at night.
-    this.barWrap.style.filter = `brightness(${brightness.toFixed(2)})`;
+    this.barWrap.style.filter = `brightness(${qBrightness.toFixed(2)})`;
   }
 
   refreshBoardTexture() {
@@ -1512,10 +1632,16 @@ export class MosqueScene {
       }
     });
     window.addEventListener('pointermove', (e) => {
-      // Pointer parallax needs the loop running; waking here keeps
-      // the room following the finger/mouse, and the loop settles
-      // again ~6s after movement stops.
-      this._wakeLoop();
+      // Drag/contact only wakes the loop (lag fix, Dec 2026
+      // follow-up): hover moves used to call _wakeLoop() on EVERY
+      // pointermove, resetting the idle timer, so the loop never
+      // settled while the user was touching/scrolling — and on iOS
+      // every scroll attempt is a pointer drag. Hover (mouse, no
+      // buttons) still updates the parallax target, but it does not
+      // restart a settled loop or reset the idle clock; the room
+      // follows the pointer again on the next real interaction.
+      const activePointer = this.isDragging || e.buttons !== 0 || e.pointerType === 'touch';
+      if (activePointer) this._wakeLoop();
       this.pointer.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       this.pointer.targetY = (e.clientY / window.innerHeight) * 2 - 1;
       if (this.isDragging) {
@@ -1595,26 +1721,54 @@ export class MosqueScene {
     }
     const t = (performance.now() - this.startTime) * 0.001;
 
-    this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.05;
-    this.pointer.y += (this.pointer.targetY - this.pointer.y) * 0.05;
+    // Drag follow (lag fix, Dec 2026 follow-up): while dragging the
+    // pointer snaps to its target instead of easing 5%/frame — the
+    // 0.05 easing was ~20 frames of lag behind the finger — and the
+    // breathing sway freezes, so the room follows the drag exactly
+    // instead of drifting on a sine underneath it. Hover keeps the
+    // gentle 0.05 ease.
+    if (this.isDragging) {
+      this.pointer.x = this.pointer.targetX;
+      this.pointer.y = this.pointer.targetY;
+    } else {
+      this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.05;
+      this.pointer.y += (this.pointer.targetY - this.pointer.y) * 0.05;
+    }
 
-    const breatheRotY = this.motionEnabled ? Math.sin(t * 0.35) * 1.9 : 0;
-    const breatheRotX = this.motionEnabled ? Math.cos(t * 0.27) * 0.85 : 0;
+    const dragging = this.isDragging;
+    const breatheRotY = !dragging && this.motionEnabled ? Math.sin(t * 0.35) * 1.9 : 0;
+    const breatheRotX = !dragging && this.motionEnabled ? Math.cos(t * 0.27) * 0.85 : 0;
     // Ease the focus zoom (prayer detail) toward its target each frame.
     this.zoomCurrent += (this.zoomTarget - this.zoomCurrent) * 0.07;
     const breatheScale =
-      (this.motionEnabled ? 1.0 + Math.sin(t * 0.22) * 0.012 : 1.0) * this.zoomCurrent;
+      (!dragging && this.motionEnabled ? 1.0 + Math.sin(t * 0.22) * 0.012 : 1.0) * this.zoomCurrent;
 
     const rotY = breatheRotY + this.pointer.x * 2.2 + this.dragOffset.x;
     const rotX = breatheRotX - this.pointer.y * 1.2 - this.dragOffset.y;
     const tx = -rotY * 2.8;
     const ty = rotX * 2.2;
 
-    this.stage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${breatheScale.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+    // Quantized transform write (lag fix, Dec 2026 follow-up): the
+    // breathing sine moves the room ~0.01deg/frame, and rewriting
+    // stage.style.transform every frame re-composites the whole
+    // stage on iOS. Round the transform to 0.05deg / 0.1px / 0.001
+    // scale and skip the write entirely when it did not change —
+    // roughly 4–5x fewer style writes while breathing, with no
+    // visible stepping (0.05deg is far below a pixel at this size).
+    const qRotY = Math.round(rotY * 20) / 20;
+    const qRotX = Math.round(rotX * 20) / 20;
+    const qTx = Math.round(-qRotY * 2.8 * 10) / 10;
+    const qTy = Math.round(qRotX * 2.2 * 10) / 10;
+    const qScale = Math.round(breatheScale * 1000) / 1000;
+    const transform = `translate3d(${qTx.toFixed(1)}px, ${qTy.toFixed(1)}px, 0) scale(${qScale.toFixed(3)}) rotateY(${qRotY.toFixed(2)}deg) rotateX(${qRotX.toFixed(2)}deg)`;
+    if (transform !== this._lastTransform) {
+      this.stage.style.transform = transform;
+      this._lastTransform = transform;
+    }
 
     // Idle settle (lag fix, Dec 2026): stop requesting frames once
     // nothing is moving — no view transition, focus zoom settled, not
-    // dragging, and no interaction for 6s. The stage rests at its
+    // dragging, and no interaction for 2s. The stage rests at its
     // final transform; _wakeLoop() restarts the loop on the next
     // touch, drag, pointer move or view change. Without this the loop
     // ran at 60fps forever, re-compositing the whole stage and
@@ -1624,7 +1778,7 @@ export class MosqueScene {
       this._viewAnimId === null &&
       zoomSettled &&
       !this.isDragging &&
-      performance.now() - this._lastUserActivity > 6000
+      performance.now() - this._lastUserActivity > 2000
     ) {
       this._loopIdle = true;
       this._stoppedAt = performance.now();

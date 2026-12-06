@@ -20,8 +20,69 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <script type="module" crossorigin src="./assets/index-BFE2xhpC.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BJOZVGEb.css">
+    <style>
+      /* Timetable import (Stream 3) — self-contained. Uses the app's own
+         CSS variables with fallbacks; nothing here touches the rest of
+         the app. All classes are prefixed ti-. */
+      #timetable-import-section .ti-status-card {
+        margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(18, 46, 50, 0.6);
+        border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32));
+      }
+      #timetable-import-section .ti-status-title { font-weight: 700; color: var(--gold-bright, #f8de8b); margin-bottom: 2px; }
+      #timetable-import-section .ti-status-text { color: var(--text-muted, rgba(235, 229, 214, 0.72)); font-size: 13px; line-height: 1.45; }
+      #timetable-import-section .ti-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      #timetable-import-section .ti-btn {
+        appearance: none; border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32));
+        background: transparent; color: var(--text-main, #f6f3eb);
+        border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600;
+        cursor: pointer;
+      }
+      #timetable-import-section .ti-btn:hover { border-color: var(--gold-bright, #f8de8b); }
+      #timetable-import-section .ti-btn-primary { background: var(--gold, #e7c062); border-color: var(--gold, #e7c062); color: #1c1503; }
+      #timetable-import-section .ti-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      #timetable-import-section .ti-upload-card { margin-top: 12px; }
+      #timetable-import-section .ti-drop-zone {
+        border: 1.5px dashed var(--gold-dim, rgba(231, 192, 98, 0.7));
+        border-radius: 12px; padding: 16px 14px; text-align: center; cursor: pointer;
+        display: flex; flex-direction: column; gap: 4px;
+        color: var(--text-main, #f6f3eb); background: rgba(18, 46, 50, 0.35);
+      }
+      #timetable-import-section .ti-drop-zone:focus-visible { outline: 2px solid var(--gold-bright, #f8de8b); outline-offset: 2px; }
+      #timetable-import-section .ti-drop-zone.ti-drag-over { background: rgba(231, 192, 98, 0.18); border-style: solid; }
+      #timetable-import-section .ti-small { font-size: 12px; color: var(--text-muted, rgba(235, 229, 214, 0.72)); line-height: 1.45; }
+      #timetable-import-section .ti-status { margin-top: 10px; font-size: 13px; color: var(--text-main, #f6f3eb); }
+      #timetable-import-section .ti-status.ti-error { color: #ffb4a2; }
+      #timetable-import-section .ti-verify { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+      #timetable-import-section .ti-verify-head { display: flex; flex-direction: column; gap: 2px; }
+      #timetable-import-section .ti-meta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+      #timetable-import-section .ti-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted, rgba(235, 229, 214, 0.72)); }
+      #timetable-import-section .ti-field .ti-input { min-width: 0; }
+      #timetable-import-section .ti-input, #timetable-import-section .ti-cell {
+        background: rgba(6, 20, 24, 0.85); color: var(--text-main, #f6f3eb);
+        border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32));
+        border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 13px;
+      }
+      #timetable-import-section .ti-input:focus, #timetable-import-section .ti-cell:focus { outline: 2px solid var(--gold-bright, #f8de8b); outline-offset: 0; border-color: var(--gold-bright, #f8de8b); }
+      #timetable-import-section .ti-summary { font-size: 13px; font-weight: 600; color: var(--gold-bright, #f8de8b); }
+      #timetable-import-section .ti-warnings { font-size: 13px; background: rgba(231, 192, 98, 0.12); border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32)); border-radius: 10px; padding: 10px 12px; }
+      #timetable-import-section .ti-warnings ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+      #timetable-import-section .ti-table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32)); }
+      #timetable-import-section .ti-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      #timetable-import-section .ti-table th, #timetable-import-section .ti-table td { padding: 5px 4px; text-align: left; border-bottom: 1px solid rgba(226, 186, 94, 0.14); vertical-align: middle; }
+      #timetable-import-section .ti-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, rgba(235, 229, 214, 0.72)); padding: 8px 4px; }
+      #timetable-import-section .ti-table tr.ti-row-missing { box-shadow: inset 3px 0 0 #d96a4f; }
+      #timetable-import-section .ti-cell { width: 74px; padding: 6px 6px; }
+      #timetable-import-section .ti-cell.ti-date { width: 132px; }
+      #timetable-import-section .ti-cell.ti-low-conf { background: rgba(231, 192, 98, 0.22); border-color: var(--gold, #e7c062); }
+      #timetable-import-section .ti-actions { white-space: nowrap; }
+      #timetable-import-section .ti-icon-btn { appearance: none; background: none; border: none; color: var(--text-muted, rgba(235, 229, 214, 0.72)); font: inherit; cursor: pointer; padding: 4px 6px; }
+      #timetable-import-section .ti-icon-btn:hover { color: #ffb4a2; }
+      #timetable-import-section .ti-confirm { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+      #timetable-import-section .ti-save-note { margin-top: 2px; }
+    </style>
+    <script type="module" crossorigin src="./assets/index-ConoKf9J.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-jNiCs0b1.css">
   </head>
   <body>
     <div id="app">
@@ -123,16 +184,21 @@
             <div class="panel-card">
               <div class="card-label" data-i18n="times.source">Timing Source</div>
               <div class="segmented-control">
-                <button id="mode-tarbiyat" class="seg-btn active" data-i18n="times.tarbiyat">Tarbiyat.ca 2026 Table</button>
+                <button id="mode-tarbiyat" class="seg-btn active" data-i18n="times.tarbiyat">Tarbiyat.ca Table</button>
                 <button id="mode-astro" class="seg-btn" data-i18n="times.astro">City Prescribed (Al-Islam)</button>
               </div>
               <p class="helper-text" id="schedule-source-note" data-i18n-html="times.note">
-                Automatically follows the official 2026 Baitul Islam / GTA effective dates from
+                Automatically follows the official Baitul Islam / GTA effective dates from
                 <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>.
               </p>
               <div class="effective-meta" id="effective-meta">
                 <span><span data-i18n="times.active">Active:</span> <strong id="active-effective-date">Dec 25</strong></span>
                 <span><span data-i18n="times.nextChange">Next change:</span> <strong id="next-effective-date">Jan 2</strong></span>
+              </div>
+              <div id="ramadan-notice" class="ramadan-notice hidden">
+                <strong>Ramadan 2027</strong>
+                <p>Separate prayer timings will be provided for Ramadan from February 8 to March 9, 2027.</p>
+                <p>Eidul Fitr is on March 10, 2027. Times shown are the regular times until a Ramadan timetable is uploaded — use “Import timetable from image / PDF” below to add one.</p>
               </div>
             </div>
 
@@ -147,12 +213,12 @@
 
             <details class="panel-card details-card">
               <summary class="details-summary">
-                <span class="card-label" data-i18n="times.table">2026 Effective Date Table</span>
+                <span class="card-label" data-i18n="times.table">Effective Date Table</span>
               </summary>
               <div class="table-actions" style="margin-bottom:8px">
                 <button id="btn-export-json" class="link-btn" type="button" data-i18n="times.exportJson">Export JSON</button>
                 <label class="link-btn file-label">
-                  <span data-i18n="times.importJson">Import 2027 JSON</span>
+                  <span data-i18n="times.importJson">Import custom JSON</span>
                   <input id="input-import-json" type="file" accept=".json" hidden />
                 </label>
               </div>
@@ -163,6 +229,12 @@
               </div>
               <div id="schedule-table-list" class="schedule-table-list"></div>
             </details>
+
+            <div class="panel-card" id="timetable-import-section">
+              <div class="card-label">Import timetable from image / PDF</div>
+              <p class="helper-text">Upload a photo or PDF of a timetable (for example the 2027 Baitul Islam flyer). You check every row before it is saved, and you can switch back to the official timetable at any time.</p>
+              <!-- timetableImport.js mounts the status card, upload control and verification table here. -->
+            </div>
           </section>
 
           <!-- TAB 2: SETTINGS — Mosques, Azan & 3D View, each collapsible -->

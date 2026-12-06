@@ -96,14 +96,15 @@ export class MosqueScene {
     this.startTime = performance.now();
 
     this.paths = imagePaths || {
-      night: './images/mosque_night.webp',
-      sunrise: './images/mosque_sunrise.webp',
-      daylight: './images/mosque_daylight.webp',
-      sunset: './images/mosque_sunset.webp'
+      night: './images/mosque_night.jpg',
+      sunrise: './images/mosque_sunrise.jpg',
+      daylight: './images/mosque_daylight.jpg',
+      sunset: './images/mosque_sunset.jpg'
     };
-    // JPG fallback for each photo (WebP undecodable on very old
-    // browsers): derived from the path itself, so custom imagePaths
-    // keep working.
+    // JPG is the original format (quality first, Dec 2026): the
+    // 55KB WebP room photos were visibly softer than the 550KB
+    // JPGs Musty liked. The fallback below is kept for custom
+    // imagePaths that still point at WebP.
     this._jpgFallback = {};
     for (const key of Object.keys(this.paths)) {
       this._jpgFallback[key] = this.paths[key].replace(/\.webp$/i, '.jpg');
@@ -138,29 +139,16 @@ export class MosqueScene {
     this._animId = null;
     this._loopPaused = false;
     this._hiddenAt = 0;
-    // Idle settle (lag fix, Dec 2026): the breathing loop used to run
-    // at 60fps FOREVER, re-compositing the whole 3D stage (4 photos +
-    // WebGL board) and re-blurring the fixed glass chrome on every
-    // frame, even while the user just looked at the board — the
-    // continuous cost behind the iPhone lag. Now the loop stops ~2s
-    // after the last interaction/transition and the stage rests at
-    // its final transform; any touch, drag, pointer move or view
-    // change wakes it again (_wakeLoop). The breathing phase is kept
-    // continuous across the idle gap (startTime shift, like the
-    // hidden-tab resume) so waking never jumps the room.
-    // Follow-up (Dec 2026): 6s was still too long while the user was
-    // touching the screen — every pointermove reset the timer, so
-    // the loop never settled during a drag/scroll. pointermove now
-    // only wakes the loop for a real drag/contact (see _bindEvents),
-    // breathing freezes while dragging, and the settle is 2s.
+    // QUALITY FIRST (Dec 2026, Musty): the breathing loop runs
+    // continuously while the page is visible, as the original did —
+    // the 2s idle settle that froze the sway and the gold shimmer
+    // is reverted. It still pauses when the page is hidden.
     this._lastUserActivity = performance.now();
     this._loopIdle = false;
     this._stoppedAt = 0;
     // Last lighting weights actually applied (updateLighting is
-    // change-only — see there) and last stage transform string
-    // applied (see _animate).
+    // change-only — see there; invisible, so kept).
     this._lastLighting = null;
-    this._lastTransform = null;
     // Last board-renderer version uploaded as a texture (see
     // refreshBoardTexture): the texture is only re-uploaded when the
     // source canvas actually changed.
@@ -839,27 +827,15 @@ export class MosqueScene {
   }
 
   /**
-   * Backing-store scale for the board/bar display canvases (lag fix,
-   * Dec 2026 follow-up): the old code clamped DPR to [2, 3], so an
-   * iPhone (DPR 3) got a 3x backing store up to 1600px wide for the
-   * WebGL board plus the 2D bar warp — far more pixels than the
-   * phone can composite at 60fps. Phones now run at 1.5x (the board
-   * source is 896px native and the GL path is mipmapped, so 1.5x
-   * stays sharp); desktops keep the 2x floor / 3x cap.
+   * Backing-store scale for the board/bar display canvases — QUALITY
+   * FIRST (Dec 2026, Musty): the original clamp [2, 3], so an iPhone
+   * (DPR 3) gets a 3x backing store up to 1600px wide, exactly as the
+   * live site he liked. The 1.5x phone cap (preview3) halved the
+   * board pixels and visibly softened the Close-up board text and the
+   * fine gold lattice — Musty rejected it. Lag is accepted instead.
    */
   _backingScale() {
     const dpr = window.devicePixelRatio || 1;
-    const phone = window.innerWidth < 700;
-    // Phones (Dec 2026 real-iPhone lag fix): 1.5x backing store. The
-    // old code clamped DPR to [2, 3], so an iPhone got a 2x backing
-    // store for the WebGL board plus the 2D bar warp — more pixels
-    // than a phone WebView composites smoothly at 60fps. 1x was tried
-    // first but visibly softened the Close-up board (312px backing
-    // upscaled 3x on a DPR-3 phone — Musty already rejected blurry);
-    // 1.5x keeps the Close-up text crisp while cutting board/bar
-    // pixels ~44% vs 2x. The board source is 896px native and the GL
-    // path is mipmapped, so 1.5x stays sharp.
-    if (phone) return 1.5;
     return Math.min(Math.max(dpr, 2), 3);
   }
 
@@ -1157,12 +1133,13 @@ export class MosqueScene {
             gl.TEXTURE_2D, 0, dirty.x, dirty.y,
             gl.RGBA, gl.UNSIGNED_BYTE, renderer.stripCanvas
           );
-          // NO generateMipmap here: regenerating the whole 896x1200
-          // mipmap pyramid for a 160px strip change was a GPU stall
-          // every minute. The strip's lower mips go stale until the
-          // next full redraw (minute/prayer/language change) — invisible
-          // in practice: in Close-up the base level is sampled, in Room
-          // view the strip is a few pixels tall.
+          // QUALITY FIRST (Dec 2026): regenerate the mipmaps after a
+          // strip upload too. Skipping it (preview2/3) left the lower
+          // mips stale, so in Room view — where the board is minified
+          // and sampled from those mips — the countdown strip (and
+          // the gold around it) went soft/stale. It now runs once a
+          // minute (minute-resolution countdown), not once a second.
+          gl.generateMipmap(gl.TEXTURE_2D);
         } else {
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
           gl.generateMipmap(gl.TEXTURE_2D);
@@ -1258,7 +1235,9 @@ export class MosqueScene {
     // 2x floor so the warp never materially DOWNSCALES the 896x1200
     // source — a canvas 2D drawImage has no mipmaps, so a downscaled
     // warp aliases the fine gold lattice into visible horizontal
-    // moiré lines. Phones cap at 2x (Dec 2026 lag fix); desktops 3x.
+    // moiré lines. Backing is the original [2, 3] clamp (see
+    // _backingScale) — an iPhone gets 3x, so the warp samples the
+    // source ~1:1.
     const scale = this._backingScale();
     const targetW = Math.min(Math.round(bw * scale), 1600);
     const targetH = Math.round((targetW / bw) * bh);
@@ -1715,76 +1694,41 @@ export class MosqueScene {
   }
 
   _animate() {
+    // QUALITY FIRST (Dec 2026, Musty): the original continuous loop.
+    // The 2s idle settle (preview2/3) FROZE the room after 2s, so the
+    // gentle left-right sway — and with it the light play / shimmer
+    // on the gold lattice and the glass sheen — simply stopped, and
+    // Musty could not tell whether it was moving at all. The
+    // quantized transform writes had the same effect: the breathing
+    // sine moves ~0.01deg/frame, so a 0.05deg quantization held the
+    // stage still for several frames, then jumped. Both are reverted:
+    // the loop runs every frame while the page is visible, the
+    // pointer eases 0.05/frame as before, breathing runs even while
+    // dragging, and the transform is written unquantized every frame.
+    // (Only the hidden-tab pause remains — invisible while looking.)
     if (this._loopPaused) {
       this._animId = null;
       return;
     }
     const t = (performance.now() - this.startTime) * 0.001;
 
-    // Drag follow (lag fix, Dec 2026 follow-up): while dragging the
-    // pointer snaps to its target instead of easing 5%/frame — the
-    // 0.05 easing was ~20 frames of lag behind the finger — and the
-    // breathing sway freezes, so the room follows the drag exactly
-    // instead of drifting on a sine underneath it. Hover keeps the
-    // gentle 0.05 ease.
-    if (this.isDragging) {
-      this.pointer.x = this.pointer.targetX;
-      this.pointer.y = this.pointer.targetY;
-    } else {
-      this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.05;
-      this.pointer.y += (this.pointer.targetY - this.pointer.y) * 0.05;
-    }
+    this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.05;
+    this.pointer.y += (this.pointer.targetY - this.pointer.y) * 0.05;
 
-    const dragging = this.isDragging;
-    const breatheRotY = !dragging && this.motionEnabled ? Math.sin(t * 0.35) * 1.9 : 0;
-    const breatheRotX = !dragging && this.motionEnabled ? Math.cos(t * 0.27) * 0.85 : 0;
+    const breatheRotY = this.motionEnabled ? Math.sin(t * 0.35) * 1.9 : 0;
+    const breatheRotX = this.motionEnabled ? Math.cos(t * 0.27) * 0.85 : 0;
     // Ease the focus zoom (prayer detail) toward its target each frame.
     this.zoomCurrent += (this.zoomTarget - this.zoomCurrent) * 0.07;
     const breatheScale =
-      (!dragging && this.motionEnabled ? 1.0 + Math.sin(t * 0.22) * 0.012 : 1.0) * this.zoomCurrent;
+      (this.motionEnabled ? 1.0 + Math.sin(t * 0.22) * 0.012 : 1.0) * this.zoomCurrent;
 
     const rotY = breatheRotY + this.pointer.x * 2.2 + this.dragOffset.x;
     const rotX = breatheRotX - this.pointer.y * 1.2 - this.dragOffset.y;
     const tx = -rotY * 2.8;
     const ty = rotX * 2.2;
 
-    // Quantized transform write (lag fix, Dec 2026 follow-up): the
-    // breathing sine moves the room ~0.01deg/frame, and rewriting
-    // stage.style.transform every frame re-composites the whole
-    // stage on iOS. Round the transform to 0.05deg / 0.1px / 0.001
-    // scale and skip the write entirely when it did not change —
-    // roughly 4–5x fewer style writes while breathing, with no
-    // visible stepping (0.05deg is far below a pixel at this size).
-    const qRotY = Math.round(rotY * 20) / 20;
-    const qRotX = Math.round(rotX * 20) / 20;
-    const qTx = Math.round(-qRotY * 2.8 * 10) / 10;
-    const qTy = Math.round(qRotX * 2.2 * 10) / 10;
-    const qScale = Math.round(breatheScale * 1000) / 1000;
-    const transform = `translate3d(${qTx.toFixed(1)}px, ${qTy.toFixed(1)}px, 0) scale(${qScale.toFixed(3)}) rotateY(${qRotY.toFixed(2)}deg) rotateX(${qRotX.toFixed(2)}deg)`;
-    if (transform !== this._lastTransform) {
-      this.stage.style.transform = transform;
-      this._lastTransform = transform;
-    }
+    this.stage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${breatheScale.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
 
-    // Idle settle (lag fix, Dec 2026): stop requesting frames once
-    // nothing is moving — no view transition, focus zoom settled, not
-    // dragging, and no interaction for 2s. The stage rests at its
-    // final transform; _wakeLoop() restarts the loop on the next
-    // touch, drag, pointer move or view change. Without this the loop
-    // ran at 60fps forever, re-compositing the whole stage and
-    // re-blurring the glass chrome on every frame.
-    const zoomSettled = Math.abs(this.zoomCurrent - this.zoomTarget) < 0.002;
-    if (
-      this._viewAnimId === null &&
-      zoomSettled &&
-      !this.isDragging &&
-      performance.now() - this._lastUserActivity > 2000
-    ) {
-      this._loopIdle = true;
-      this._stoppedAt = performance.now();
-      this._animId = null;
-      return;
-    }
     this._animId = requestAnimationFrame(() => this._animate());
   }
 

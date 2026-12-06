@@ -37,24 +37,6 @@ import { AlarmManager } from './engine/alarmManager.js';
 
 const STORAGE_KEY = 'baitul_ghaffar_prayer_board_v1';
 
-// A phone (coarse pointer or narrow screen) or a user who prefers
-// reduced motion gets the still room by default (Dec 2026 real-iPhone
-// lag fix): the gentle breathing motion is continuous WebGL
-// compositing, which is what stutters in a phone WebView. Drag and
-// tap-zoom still work — only the idle breathing is off.
-function isPhoneCalm() {
-  try {
-    return (
-      (window.matchMedia &&
-        (window.matchMedia('(pointer: coarse)').matches ||
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches)) ||
-      window.innerWidth < 700
-    );
-  } catch {
-    return false;
-  }
-}
-
 // Load saved settings or initialize defaults (Baitul Ghaffar, 5420 Kirby Rd, Vaughan ON)
 function loadState() {
   const defaults = {
@@ -80,12 +62,11 @@ function loadState() {
       tahajjud: false
     },
     volume: 0.85,
-    motionEnabled: !isPhoneCalm(),
-    // True once the user has explicitly toggled the motion checkbox:
-    // only then does a stored motionEnabled count as a choice. A
-    // stored `true` from before the calm-mode change is just the old
-    // default and must not re-enable breathing on a phone.
-    motionExplicit: false,
+    // QUALITY FIRST (Dec 2026, Musty): breathing motion is ON by
+    // default on every device, as the original was — the phone calm
+    // mode that switched it off is reverted. The toggle in Settings
+    // ("Gentle Ambient Camera Motion") is still the user's off switch.
+    motionEnabled: true,
     wakeLock: false, // 'Keep screen on' — restored on load (see wake-lock block)
     lang: 'en' // 'en' | 'ur' — whole-board language (English / Urdu)
   };
@@ -101,10 +82,13 @@ function loadState() {
       // a reload (it used to persist until Live was tapped). Live clock on load.
       manualTimeMin: null
     };
-    // Calm mode (Dec 2026): a stored motionEnabled:true from before
-    // this change is the old default, not a choice — it must not
-    // re-enable breathing on a phone. Only motionExplicit counts.
-    if (!merged.motionExplicit && isPhoneCalm()) merged.motionEnabled = false;
+    // Quality-first migration (Dec 2026): preview3's calm mode stored
+    // motionEnabled:false on phones without the user ever choosing it
+    // (motionExplicit is false). That stored false must not keep the
+    // sway off in preview4 — only an explicit toggle counts as a
+    // choice. localStorage is per-origin, so it carries across the
+    // preview2/3/4 paths on raw.githack.com.
+    if (!parsed.motionExplicit) merged.motionEnabled = true;
     // One-time migration: a table imported with the old "Import 2027
     // JSON" button moves into the managed custom-timetable slot, so the
     // board keeps using it and the import section can show/switch it.

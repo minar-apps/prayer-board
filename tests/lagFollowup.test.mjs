@@ -4,10 +4,12 @@
 //
 // These are source-level guards: they assert the fixes are present
 // in the shipped code so a later edit cannot silently reintroduce
-// the per-second style writes, the never-settling loop, the 3x
-// phone backing store, or the cache-first service worker. Rendered
-// frame measurements live in the merge report (Playwright, iPhone
-// 390x844 DPR 3); run them after any scene change.
+// the cache-first service worker. QUALITY FIRST (Dec 2026, Musty):
+// the loop-settle, transform quantization, drag snap and 1.5x phone
+// backing cap that were added for lag were REVERTED — they froze
+// the sway/shimmer and softened the board. This file now guards the
+// QUALITY-FIRST state instead. Rendered measurements live in the
+// merge report (Playwright, iPhone 390x844 DPR 3).
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -40,21 +42,19 @@ check('zero-weight photo layers are display:none', /layer\.style\.display = w > 
 check('lighting no longer writes opacities/filters every second unconditionally',
   !/this\.layers\.sunrise\.style\.opacity = String\(clamp\(wSunrise/.test(scene));
 
-// 3. Loop: settles in 2s, freezes breathing while dragging, snaps pointer.
-check('idle settle is 2s, not 6s', /performance\.now\(\) - this\._lastUserActivity > 2000/.test(scene));
-check('breathing freezes while dragging', /!dragging && this\.motionEnabled \? Math\.sin\(t \* 0\.35\)/.test(scene));
-check('pointer snaps to target while dragging (no 5%/frame lag)', /this\.pointer\.x = this\.pointer\.targetX/.test(scene));
-check('pointermove only wakes the loop for a real drag/contact',
-  /const activePointer = this\.isDragging \|\| e\.buttons !== 0/.test(scene));
-check('transform write is skipped when quantized transform is unchanged',
-  /if \(transform !== this\._lastTransform\)/.test(scene));
+// 3. Loop (QUALITY FIRST, Dec 2026): continuous breathing, no idle
+// settle, no quantized transform writes, original 0.05 pointer ease.
+check('no idle settle — loop never stops while visible', !/_lastUserActivity > 2000/.test(scene) && !/this\._loopIdle = true/.test(scene));
+check('breathing runs even while dragging (original)', /const breatheRotY = this\.motionEnabled \? Math\.sin\(t \* 0\.35\)/.test(scene));
+check('pointer eases 0.05/frame (original, no drag snap)', /this\.pointer\.x \+= \(this\.pointer\.targetX - this\.pointer\.x\) \* 0\.05/.test(scene));
+check('transform is written unquantized every frame', /this\.stage\.style\.transform = `translate3d\(\$\{tx\.toFixed\(2\)/.test(scene));
+check('no quantized-transform skip', !/if \(transform !== this\._lastTransform\)/.test(scene));
+check('strip upload regenerates mipmaps (Room-view crispness)', /texSubImage2D\([\s\S]*?generateMipmap/.test(scene));
 
-// 4. Backing store: phones run at 1.5x (Dec 2026 real-iPhone lag fix —
-// the old 2x cap still composited too many pixels in a phone
-// WebView; 1x was tried and visibly softened the Close-up board),
-// desktops keep the 2x floor / 3x cap.
-check('backing scale is 1.5x on phones', /if \(phone\) return 1\.5;/.test(scene));
-check('backing scale keeps 2x floor / 3x cap on desktops', /Math\.min\(Math\.max\(dpr, 2\), 3\)/.test(scene));
+// 4. Backing store (QUALITY FIRST, Dec 2026): original [2, 3] clamp
+// on every device — an iPhone gets 3x. The 1.5x phone cap softened
+// the board and the gold lattice and was reverted.
+check('backing scale is the original [2, 3] clamp, no phone cap', /return Math\.min\(Math\.max\(dpr, 2\), 3\);/.test(scene) && !/return 1\.5/.test(scene));
 check('all three warp paths use _backingScale()', (scene.match(/this\._backingScale\(\)/g) || []).length >= 3);
 
 // 5. HUD: per-second tick only touches the DOM on change.
@@ -67,14 +67,21 @@ check('SW registration checks for updates on load and on visible', /reg\.update\
 check('board GL upload is guarded and falls back to 2D warp',
   /catch \(e\) \{[\s\S]*?_fallbackTo2DBoard\(\)/.test(scene) && /_fallbackTo2DBoard\(\) \{/.test(scene));
 
-// 7. Phone calm mode (Dec 2026): breathing off by default on phones,
-// remembered only when the user explicitly toggles it.
-check('phones default to calm mode (no breathing)',
-  /function isPhoneCalm\(\)/.test(main) && /motionEnabled: !isPhoneCalm\(\)/.test(main));
-check('stored pre-change motion does not re-enable breathing on phones',
-  /if \(!merged\.motionExplicit && isPhoneCalm\(\)\) merged\.motionEnabled = false/.test(main));
-check('toggling motion marks the choice explicit',
-  /appState\.motionExplicit = true/.test(main));
+// 7. Motion (QUALITY FIRST, Dec 2026): breathing ON by default on
+// every device; the phone calm mode is gone, and a stored
+// motionEnabled:false from the calm-mode previews (no explicit
+// toggle) is migrated back to on.
+check('no phone calm mode', !/function isPhoneCalm\(\)/.test(main));
+check('motion defaults to on', /motionEnabled: true,/.test(main));
+check('stored calm-mode false is migrated back to on',
+  /if \(!parsed\.motionExplicit\) merged\.motionEnabled = true/.test(main));
+// 8. Assets (QUALITY FIRST, Dec 2026): original JPGs, not WebP —
+// the 55KB WebP room photos and 232KB WebP template were softer
+// than the 550KB / 819KB JPGs Musty liked.
+check('room photos are JPG (original)', /mosque_night\.jpg/.test(scene) && /mosque_sunset\.jpg/.test(scene));
+const board = read('src/scene/boardCanvas.js');
+check('board template is JPG (original)', /flyer_template\.jpg/.test(board));
+check('template is fetched CORS-clean (frame fix, kept)', /templateImg\.crossOrigin = 'anonymous'/.test(board));
 
 console.log(`\nlag follow-up tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

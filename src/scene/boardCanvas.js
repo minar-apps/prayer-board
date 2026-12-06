@@ -1,12 +1,12 @@
 /**
  * High-resolution HTML5 Canvas renderer for the Baitul Ghaffār Display Board.
- * Uses the photorealistic ornate flyer_template.webp with bold, high-contrast
+ * Uses the photorealistic ornate flyer_template.jpg with bold, high-contrast
  * Apple-inspired typography, raised 3D-effect glass/gold boxes for each prayer time,
  * Tahajjud indicator, Sunrise • Zenith • Sunset footer, and live countdown pill.
  */
 
 export class BoardCanvasRenderer {
-  constructor(width = 896, height = 1200, templateUrl = './images/flyer_template.webp') {
+  constructor(width = 896, height = 1200, templateUrl = './images/flyer_template.jpg') {
     this.width = width;
     this.height = height;
     this.canvas = document.createElement('canvas');
@@ -59,7 +59,9 @@ export class BoardCanvasRenderer {
       this.templateLoaded = true;
       this.onReady?.();
     };
-    // WebP template with JPG fallback (very old browsers).
+    // JPG is the original template (quality first, Dec 2026): the
+    // 232KB WebP flattened the gold foil lattice; the 819KB JPG
+    // keeps it. Fallback below only fires for a WebP custom URL.
     this._templateJpgTried = false;
     this.templateImg.onerror = () => {
       if (this._templateJpgTried) return;

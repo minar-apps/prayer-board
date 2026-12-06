@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#062c33" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="Dynamic 3D mosque display board with Ahmadiyya prayer times (Tarbiyat.ca 2026 & worldwide location), Tahajjud, live day/night sunlight, 20-minute Azan reminders, and nearest Ahmadiyya mosque finder."
+    />
+    <title>Baitul Ghaffār — 3D Mosque Prayer Times</title>
+    <link rel="icon" type="image/svg+xml" href="./icon-192.svg" />
+    <link rel="apple-touch-icon" href="./icon-192.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Timetable import (Stream 3) — self-contained. Uses the app's own
+         CSS variables with fallbacks; nothing here touches the rest of
+         the app. All classes are prefixed ti-. */
+      #timetable-import-section .ti-status-card {
+        margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+        background: rgba(18, 46, 50, 0.6);
+        border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32));
+      }
+      #timetable-import-section .ti-status-title { font-weight: 700; color: var(--gold-bright, #f8de8b); margin-bottom: 2px; }
+      #timetable-import-section .ti-status-text { color: var(--text-muted, rgba(235, 229, 214, 0.72)); font-size: 13px; line-height: 1.45; }
+      #timetable-import-section .ti-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      #timetable-import-section .ti-btn {
+        appearance: none; border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32));
+        background: transparent; color: var(--text-main, #f6f3eb);
+        border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600;
+        cursor: pointer;
+      }
+      #timetable-import-section .ti-btn:hover { border-color: var(--gold-bright, #f8de8b); }
+      #timetable-import-section .ti-btn-primary { background: var(--gold, #e7c062); border-color: var(--gold, #e7c062); color: #1c1503; }
+      #timetable-import-section .ti-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      #timetable-import-section .ti-upload-card { margin-top: 12px; }
+      #timetable-import-section .ti-drop-zone {
+        border: 1.5px dashed var(--gold-dim, rgba(231, 192, 98, 0.7));
+        border-radius: 12px; padding: 16px 14px; text-align: center; cursor: pointer;
+        display: flex; flex-direction: column; gap: 4px;
+        color: var(--text-main, #f6f3eb); background: rgba(18, 46, 50, 0.35);
+      }
+      #timetable-import-section .ti-drop-zone:focus-visible { outline: 2px solid var(--gold-bright, #f8de8b); outline-offset: 2px; }
+      #timetable-import-section .ti-drop-zone.ti-drag-over { background: rgba(231, 192, 98, 0.18); border-style: solid; }
+      #timetable-import-section .ti-small { font-size: 12px; color: var(--text-muted, rgba(235, 229, 214, 0.72)); line-height: 1.45; }
+      #timetable-import-section .ti-status { margin-top: 10px; font-size: 13px; color: var(--text-main, #f6f3eb); }
+      #timetable-import-section .ti-status.ti-error { color: #ffb4a2; }
+      #timetable-import-section .ti-verify { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+      #timetable-import-section .ti-verify-head { display: flex; flex-direction: column; gap: 2px; }
+      #timetable-import-section .ti-meta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+      #timetable-import-section .ti-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-muted, rgba(235, 229, 214, 0.72)); }
+      #timetable-import-section .ti-field .ti-input { min-width: 0; }
+      #timetable-import-section .ti-input, #timetable-import-section .ti-cell {
+        background: rgba(6, 20, 24, 0.85); color: var(--text-main, #f6f3eb);
+        border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32));
+        border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 13px;
+      }
+      #timetable-import-section .ti-input:focus, #timetable-import-section .ti-cell:focus { outline: 2px solid var(--gold-bright, #f8de8b); outline-offset: 0; border-color: var(--gold-bright, #f8de8b); }
+      #timetable-import-section .ti-summary { font-size: 13px; font-weight: 600; color: var(--gold-bright, #f8de8b); }
+      #timetable-import-section .ti-warnings { font-size: 13px; background: rgba(231, 192, 98, 0.12); border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32)); border-radius: 10px; padding: 10px 12px; }
+      #timetable-import-section .ti-warnings ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+      #timetable-import-section .ti-table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--glass-border, rgba(226, 186, 94, 0.32)); }
+      #timetable-import-section .ti-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+      #timetable-import-section .ti-table th, #timetable-import-section .ti-table td { padding: 5px 4px; text-align: left; border-bottom: 1px solid rgba(226, 186, 94, 0.14); vertical-align: middle; }
+      #timetable-import-section .ti-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, rgba(235, 229, 214, 0.72)); padding: 8px 4px; }
+      #timetable-import-section .ti-table tr.ti-row-missing { box-shadow: inset 3px 0 0 #d96a4f; }
+      #timetable-import-section .ti-cell { width: 74px; padding: 6px 6px; }
+      #timetable-import-section .ti-cell.ti-date { width: 132px; }
+      #timetable-import-section .ti-cell.ti-low-conf { background: rgba(231, 192, 98, 0.22); border-color: var(--gold, #e7c062); }
+      #timetable-import-section .ti-actions { white-space: nowrap; }
+      #timetable-import-section .ti-icon-btn { appearance: none; background: none; border: none; color: var(--text-muted, rgba(235, 229, 214, 0.72)); font: inherit; cursor: pointer; padding: 4px 6px; }
+      #timetable-import-section .ti-icon-btn:hover { color: #ffb4a2; }
+      #timetable-import-section .ti-confirm { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+      #timetable-import-section .ti-save-note { margin-top: 2px; }
+    </style>
+    <script>
+/* preview4: NO service worker. Unregister anything in scope and drop
+   every cache, so this page can never serve a stale build. */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(function (rs) {
+    rs.forEach(function (r) { r.unregister(); });
+  });
+}
+if (window.caches) {
+  caches.keys().then(function (keys) {
+    keys.forEach(function (k) { caches.delete(k); });
+  });
+}
+</script>
+<script type="module" crossorigin src="./assets/index-B55B-sjU.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DKoxHXyt.css">
+  </head>
+  <body>
+    <div id="app">
+      <!-- Fullscreen 3D Mosque Scene -->
+      <div id="scene-container" aria-label="3D Mosque Prayer Display Board"></div>
+
+      <!-- Minimal Top Bar -->
+      <header class="top-bar">
+        <button id="btn-location-pill" class="glass-pill location-pill" title="Get directions to Baitul Ghaffār in Maps">
+          <span class="dot-gold"></span>
+          <span id="top-location-label">Baitul Ghaffār • Vaughan, ON</span>
+          <span class="chevron">↗</span>
+        </button>
+
+        <div class="top-actions">
+          <div id="sky-phase-pill" class="glass-pill sky-pill" title="Current sky lighting phase">
+            <span id="sky-phase-icon">☾</span>
+            <span id="sky-phase-text">Night</span>
+            <span class="sep">•</span>
+            <span id="live-clock-text">--:--</span>
+          </div>
+
+          <button id="btn-lang-toggle" class="glass-icon-btn lang-btn" title="Switch language / زبان بدلیں" aria-label="Switch language">اردو</button>
+          <button id="btn-open-drawer" class="glass-icon-btn" title="Times & Settings" aria-label="Open Controls">
+            ☰
+          </button>
+        </div>
+      </header>
+
+      <!-- Active Azan / 20-Min Reminder Toast Banner -->
+      <div id="alarm-banner" class="alarm-banner hidden" role="alert">
+        <div class="alarm-banner-content">
+          <div class="alarm-title" id="alarm-banner-title" data-i18n="alarm.title">🕌 Prayer Reminder</div>
+          <div class="alarm-sub" id="alarm-banner-sub" data-i18n="alarm.sub">Next prayer starts in 20 minutes</div>
+        </div>
+        <button id="btn-dismiss-alarm" class="btn-gold-sm" data-i18n="alarm.stop">Stop Azan</button>
+      </div>
+
+      <!-- Short in-app toast (e.g. GPS feedback) — plain message, auto-hides -->
+      <div id="app-toast" class="app-toast hidden" role="status"></div>
+
+      <!-- Floating Time-of-Day Scrubber Popover (optional quick preview) -->
+      <div id="sky-scrubber-bar" class="sky-scrubber hidden">
+        <div class="scrubber-header">
+          <span class="scrubber-title"><span data-i18n="scrubber.title">3D Sky Preview:</span> <strong id="scrubber-time-label">Live</strong></span>
+          <div class="scrubber-presets">
+            <button class="chip-btn" data-preset="tahajjud" data-i18n="scrubber.tahajjud">Tahajjud</button>
+            <button class="chip-btn" data-preset="sunrise" data-i18n="scrubber.sunrise">Sunrise</button>
+            <button class="chip-btn" data-preset="noon" data-i18n="scrubber.noon">Daylight</button>
+            <button class="chip-btn" data-preset="sunset" data-i18n="scrubber.sunset">Sunset</button>
+            <button class="chip-btn" data-preset="night">9:42 PM</button>
+            <button class="chip-btn chip-live" data-preset="live" data-i18n="scrubber.live">● Live</button>
+          </div>
+        </div>
+        <input id="sky-slider" type="range" min="0" max="1439" step="1" value="1080" aria-label="Preview time of day" />
+      </div>
+
+      <!-- Compact Bottom HUD -->
+      <footer class="bottom-hud">
+        <div class="hud-countdown">
+          <div class="hud-now-label" id="hud-now-label">Now: Fajr</div>
+          <div class="hud-next-label" id="hud-next-label">Next: Maghrib</div>
+          <div class="hud-timer" id="hud-timer">00:00:00</div>
+          <div class="hud-tahajjud" id="hud-tahajjud">✦ Tahajjud: --:-- AM</div>
+        </div>
+
+        <div class="hud-quick-actions">
+          <button id="btn-toggle-sky" class="hud-btn" title="Preview the sky at any time of day" aria-pressed="false">
+            ☀ <span data-i18n="hud.sky">Sky</span>
+          </button>
+          <button id="btn-toggle-room" class="hud-btn" title="See the whole mosque room, both windows" aria-pressed="false">
+            🪟 Room
+          </button>
+          <button id="btn-open-settings" class="hud-btn" title="Mosques, Azan & 3D View settings">
+            ⚙ <span data-i18n="hud.settings">Settings</span>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Slide-Over Control Drawer -->
+      <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+      <aside id="control-drawer" class="control-drawer hidden" aria-label="Settings and Schedule">
+        <div class="drawer-header">
+          <div>
+            <h1 class="drawer-title" data-i18n="drawer.title">Mosque Prayer Board</h1>
+            <p class="drawer-subtitle" id="drawer-subtitle">Baitul Ghaffār • Tarbiyat.ca 2026</p>
+          </div>
+          <button id="btn-close-drawer" class="close-btn" aria-label="Close panel">✕</button>
+        </div>
+
+        <nav class="drawer-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="schedule" role="tab" data-i18n="tabs.times">Times</button>
+          <button class="tab-btn" data-tab="settings" role="tab" data-i18n="tabs.settings">Settings</button>
+        </nav>
+
+        <div class="drawer-body">
+          <!-- TAB 1: SCHEDULE & MANUAL OVERRIDES -->
+          <section id="tab-schedule" class="tab-panel active">
+            <div class="panel-card">
+              <div class="card-label" data-i18n="times.source">Timing Source</div>
+              <div class="segmented-control">
+                <button id="mode-tarbiyat" class="seg-btn active" data-i18n="times.tarbiyat">Tarbiyat.ca Table</button>
+                <button id="mode-astro" class="seg-btn" data-i18n="times.astro">City Prescribed (Al-Islam)</button>
+              </div>
+              <p class="helper-text" id="schedule-source-note" data-i18n-html="times.note">
+                Automatically follows the official Baitul Islam / GTA effective dates from
+                <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>.
+              </p>
+              <div class="effective-meta" id="effective-meta">
+                <span><span data-i18n="times.active">Active:</span> <strong id="active-effective-date">Dec 25</strong></span>
+                <span><span data-i18n="times.nextChange">Next change:</span> <strong id="next-effective-date">Jan 2</strong></span>
+              </div>
+              <div id="ramadan-notice" class="ramadan-notice hidden">
+                <strong>Ramadan 2027</strong>
+                <p>Separate prayer timings will be provided for Ramadan from February 8 to March 9, 2027.</p>
+                <p>Eidul Fitr is on March 10, 2027. Times shown are the regular times until a Ramadan timetable is uploaded — use “Import timetable from image / PDF” below to add one.</p>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="times.override">Quick Custom Override</div>
+                <button id="btn-reset-overrides" class="link-btn" data-i18n="times.resetOfficial">Reset to Official</button>
+              </div>
+              <p class="helper-text" data-i18n="times.overrideHelp">Change any individual prayer time for your board anytime.</p>
+              <div id="custom-override-rows" class="override-list"></div>
+            </div>
+
+            <details class="panel-card details-card">
+              <summary class="details-summary">
+                <span class="card-label" data-i18n="times.table">Effective Date Table</span>
+              </summary>
+              <div class="table-actions" style="margin-bottom:8px">
+                <button id="btn-export-json" class="link-btn" type="button" data-i18n="times.exportJson">Export JSON</button>
+                <label class="link-btn file-label">
+                  <span data-i18n="times.importJson">Import custom JSON</span>
+                  <input id="input-import-json" type="file" accept=".json" hidden />
+                </label>
+              </div>
+              <div class="date-preview-row">
+                <label for="preview-date-input" data-i18n="times.previewDate">Preview any date:</label>
+                <input id="preview-date-input" type="date" />
+                <button id="btn-reset-date" class="link-btn" data-i18n="times.today">Today</button>
+              </div>
+              <div id="schedule-table-list" class="schedule-table-list"></div>
+            </details>
+
+            <div class="panel-card" id="timetable-import-section">
+              <div class="card-label">Import timetable from image / PDF</div>
+              <p class="helper-text">Upload a photo or PDF of a timetable (for example the 2027 Baitul Islam flyer). You check every row before it is saved, and you can switch back to the official timetable at any time.</p>
+              <!-- timetableImport.js mounts the status card, upload control and verification table here. -->
+            </div>
+          </section>
+
+          <!-- TAB 2: SETTINGS — Mosques, Azan & 3D View, each collapsible -->
+          <section id="tab-settings" class="tab-panel">
+            <div class="panel-card lang-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="settings.language">Language</div>
+                <button id="btn-lang-toggle-settings" class="hud-btn lang-btn-settings" type="button">اردو</button>
+              </div>
+              <p class="helper-text" data-i18n="settings.languageHelp">Switch the whole board between English and Urdu.</p>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="settings.guide">Guide — how to install &amp; use</div>
+                <button id="btn-open-guide" class="hud-btn" type="button" data-i18n="settings.guideOpen">Open guide</button>
+              </div>
+              <p class="helper-text" data-i18n="settings.guideHelp">Step-by-step pictures: install the board on iPhone or Android, and how to use it.</p>
+            </div>
+
+            <details class="panel-card details-card" open>
+              <summary class="details-summary"><span class="card-label" data-i18n="mosques.title">Mosques — Location &amp; Nearest</span></summary>
+              <div class="panel-card-inner">
+                <div class="panel-card">
+                  <div class="card-label" data-i18n="mosques.location">Your Location / City</div>
+                  <div class="search-row">
+                    <input id="city-search-input" type="text" data-i18n-placeholder="mosques.searchPlaceholder" placeholder="Search any city (e.g. Calgary, London, Chicago)..." />
+                    <button id="btn-city-search" class="btn-gold-sm" data-i18n="mosques.search">Search</button>
+                  </div>
+                  <div id="city-search-results" class="search-results hidden"></div>
+                  <button id="btn-detect-gps" class="btn-outline-full" data-i18n="mosques.gps">📍 Detect My Current Location (GPS)</button>
+                </div>
+                <div class="panel-card">
+                  <div class="card-label" data-i18n="mosques.nearest">Nearest Ahmadiyya Mosques &amp; Namaz Centers</div>
+                  <p class="helper-text" id="mosque-distance-note" data-i18n="mosques.sorted">Sorted by distance from your selected location.</p>
+                  <div id="nearest-mosques-list" class="mosques-list"></div>
+                </div>
+              </div>
+            </details>
+
+            <details class="panel-card details-card">
+              <summary class="details-summary"><span class="card-label" data-i18n="azan.title">Azan &amp; 20-Minute Alarms</span></summary>
+              <div class="panel-card-inner">
+                <div class="panel-card">
+                  <div class="card-header-row">
+                    <div class="card-label" data-i18n="azan.audio">Azan Audio &amp; Pre-Prayer Alarm</div>
+                    <label class="switch">
+                      <input id="toggle-master-alarm" type="checkbox" checked />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="alarm-controls-row">
+                    <button id="btn-test-azan" class="btn-gold" data-i18n="azan.play">▶ Play Azan</button>
+                    <div class="vol-wrap">
+                      <span data-i18n="azan.vol">Vol</span>
+                      <input id="azan-volume" type="range" min="0" max="1" step="0.05" value="0.85" />
+                    </div>
+                  </div>
+                  <div class="lead-time-row">
+                    <label for="alarm-lead-minutes" data-i18n="azan.lead">Play Azan before prayer:</label>
+                    <select id="alarm-lead-minutes">
+                      <option value="20" selected data-i18n="azan.lead20">20 minutes before</option>
+                      <option value="15" data-i18n="azan.lead15">15 minutes before</option>
+                      <option value="10" data-i18n="azan.lead10">10 minutes before</option>
+                      <option value="5" data-i18n="azan.lead5">5 minutes before</option>
+                      <option value="0" data-i18n="azan.lead0">At exact prayer time</option>
+                    </select>
+                  </div>
+                  <div id="prayer-alarm-toggles" class="prayer-toggles-grid"></div>
+                </div>
+                <div class="panel-card">
+                  <div class="card-label" data-i18n="azan.notifTitle">Phone Notifications &amp; Locked-Screen Alarms</div>
+                  <p class="helper-text" data-i18n-html="azan.notifHelp">
+                    Enable browser notifications for when the app is open, and use <strong>Add to Phone Calendar (.ics)</strong>
+                    for guaranteed native alarms 20 minutes before every prayer even when your phone is locked.
+                  </p>
+                  <div class="stack-btns">
+                    <button id="btn-enable-notifs" class="btn-outline-full" data-i18n="azan.enableNotifs">🔔 Enable Browser / PWA Notifications</button>
+                    <button id="btn-export-ics" class="btn-gold-full" data-i18n="azan.exportIcs">📅 Add 7-Day 20-Min Reminders to Phone Calendar (.ics)</button>
+                    <button id="btn-wakelock" class="btn-outline-full" data-i18n="azan.wakelockOff">💡 Keep screen on (wall display)</button>
+                  </div>
+                  <p class="helper-text small-note" data-i18n="azan.wakelockHelp">
+                    Stops the screen from sleeping while the board is open.
+                  </p>
+                  <p class="helper-text small-note" data-i18n="azan.iphoneTip">
+                    Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.
+                  </p>
+                </div>
+              </div>
+            </details>
+
+            <details class="panel-card details-card">
+              <summary class="details-summary"><span class="card-label" data-i18n="view3d.title">3D View — Room, Sky &amp; Camera</span></summary>
+              <div class="panel-card-inner">
+                <div class="panel-card">
+                  <div class="card-label" data-i18n="view3d.lighting">3D Mosque Lighting &amp; Camera</div>
+                  <p class="helper-text" data-i18n="view3d.dragHelp">
+                    Drag anywhere on the 3D mosque view to gently look around. The window light, sunbeams, stars, and brass pendant lamps automatically match your real local time.
+                  </p>
+                  <div class="toggle-row">
+                    <span data-i18n="view3d.motion">Gentle Ambient Camera Motion</span>
+                    <label class="switch">
+                      <input id="toggle-camera-motion" type="checkbox" checked />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                  <div class="stack-btns" style="margin-top: 12px;">
+                    <button id="btn-reset-camera" class="btn-outline-full" data-i18n="view3d.reset">↺ Reset 3D Camera View</button>
+                  </div>
+                  <p class="helper-text small-note" style="margin-top:10px" data-i18n="view3d.tip">Tip: tap ☀ Sky at the bottom of the screen to preview the sky at any time of day, and 🪟 Room to see the whole mosque room.</p>
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>
+      </aside>
+
+      <!-- Namaz detail sheet: tap a prayer row on the board to open it -->
+      <div id="namaz-backdrop" class="namaz-backdrop hidden"></div>
+      <section id="namaz-sheet" class="namaz-sheet hidden" role="dialog" aria-label="Prayer details" aria-modal="false">
+        <div class="namaz-sheet-handle"></div>
+        <div class="namaz-sheet-header">
+          <div>
+            <div class="namaz-sheet-eyebrow" id="namaz-status">Next prayer</div>
+            <h2 class="namaz-sheet-title" id="namaz-title">Fajr</h2>
+            <p class="namaz-sheet-time" id="namaz-time">--:--</p>
+          </div>
+          <button id="btn-close-namaz" class="close-btn" aria-label="Close prayer details">✕</button>
+        </div>
+        <div class="namaz-sheet-body">
+          <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.window">Time window</span><span class="namaz-value" id="namaz-window"></span></div>
+          <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.rakats">Rakats</span><span class="namaz-value" id="namaz-rakats"></span></div>
+          <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.countdown">Countdown</span><span class="namaz-value" id="namaz-countdown"></span></div>
+          <div class="namaz-fazila">
+            <div class="namaz-fazila-label" data-i18n="sheet.fazila">Fazila</div>
+            <p class="namaz-fazila-quote" id="namaz-fazila-quote" dir="ltr"></p>
+            <p class="namaz-fazila-ref" id="namaz-fazila-ref"></p>
+          </div>
+          <p class="namaz-note" id="namaz-note" dir="ltr"></p>
+          <div class="namaz-row namaz-azan-row">
+            <span class="namaz-label" id="namaz-azan-label">Azan 20 min before</span>
+            <label class="switch">
+              <input id="namaz-azan-toggle" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <button id="btn-namaz-play-azan" class="btn-gold-full" data-i18n="azan.play">▶ Play Azan</button>
+        </div>
+      </section>
+
+      <!-- Guide viewer: rendered guide pages, opened from Settings -->
+      <div id="guide-viewer" class="guide-viewer hidden" role="dialog" aria-label="Guide — how to install and use">
+        <div class="guide-viewer-bar">
+          <button id="btn-guide-prev" class="guide-nav-btn" type="button" aria-label="Previous guide page">‹</button>
+          <span id="guide-page-label" class="guide-page-label">1 of 5</span>
+          <button id="btn-guide-next" class="guide-nav-btn" type="button" aria-label="Next guide page">›</button>
+          <button id="btn-close-guide" class="close-btn" type="button" aria-label="Close guide">✕</button>
+        </div>
+        <div class="guide-viewer-body" id="guide-viewer-body">
+          <img id="guide-page-img" alt="Guide page 1 of 5" />
+        </div>
+      </div>
+
+      <!-- Close-up red strip: mirrors the 3D wall-bar text at the top of the
+           screen while the Close-up view is open (the wall bar itself is
+           cropped out at that zoom). Shown/hidden by main.js. -->
+      <div id="closeup-strip" class="closeup-strip hidden"></div>
+
+      <!-- Close-up exit button: bottom-right, shown only in Close-up view
+           (the HUD toggle is hidden there; tapping anywhere also returns
+           to Room). -->
+      <button id="btn-close-closeup" class="close-btn closeup-close" type="button" aria-label="Back to room">×</button>
+    </div>
+
+  </body>
+</html>

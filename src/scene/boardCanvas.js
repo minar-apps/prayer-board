@@ -1,18 +1,45 @@
 /**
  * High-resolution HTML5 Canvas renderer for the Baitul Ghaffār Display Board.
- * Uses the photorealistic ornate flyer_template.jpg with bold, high-contrast
+ * Uses the photorealistic ornate flyer_template.webp with bold, high-contrast
  * Apple-inspired typography, raised 3D-effect glass/gold boxes for each prayer time,
  * Tahajjud indicator, Sunrise • Zenith • Sunset footer, and live countdown pill.
  */
 
 export class BoardCanvasRenderer {
-  constructor(width = 896, height = 1200, templateUrl = './images/flyer_template.jpg') {
+  constructor(width = 896, height = 1200, templateUrl = './images/flyer_template.webp') {
     this.width = width;
     this.height = height;
     this.canvas = document.createElement('canvas');
     this.canvas.width = width;
     this.canvas.height = height;
     this.ctx = this.canvas.getContext('2d');
+
+    // Countdown band (y 960..1120): the Tahajjud pill, the sun strip
+    // and the countdown bar — everything updateCountdown() repaints.
+    this._bandY = 960;
+    this._bandH = 160;
+
+    // Render cache (performance): render() is called every second by
+    // main.js, but the board only changes at prayer/window boundaries,
+    // language switches or timetable-entry changes — the countdown
+    // seconds are the only per-second change, and they live in the
+    // countdown band (see updateCountdown). `version` bumps on every
+    // actual canvas change; the scene reads it (via
+    // canvas._boardRenderer) to skip redundant texture uploads.
+    // `dirtyRect` is the changed band after a countdown-only update,
+    // or null after a full redraw (whole canvas changed).
+    this.version = 0;
+    this.dirtyRect = null;
+    this.stripCanvas = document.createElement('canvas');
+    this.stripCanvas.width = width;
+    this.stripCanvas.height = this._bandH;
+    this._lastRenderKey = null;
+    this._lastCountdownText = null;
+    this._lastState = null;
+    // The scene only receives the canvas element (main.js passes
+    // boardRenderer.canvas), so the renderer instance is reachable
+    // from the scene through this back-reference.
+    this.canvas._boardRenderer = this;
 
     this.templateImg = new Image();
     this.templateLoaded = false;
@@ -21,7 +48,25 @@ export class BoardCanvasRenderer {
       this.templateLoaded = true;
       this.onReady?.();
     };
+    // WebP template with JPG fallback (very old browsers).
+    this._templateJpgTried = false;
+    this.templateImg.onerror = () => {
+      if (this._templateJpgTried) return;
+      this._templateJpgTried = true;
+      this.templateImg.src = templateUrl.replace(/\.webp$/i, '.jpg');
+    };
     this.templateImg.src = templateUrl;
+
+    // Webfonts (Nastaliq especially) can arrive after the first
+    // render: the cached board would then keep fallback glyphs until
+    // the next prayer/language change. Invalidate the cache when the
+    // document's fonts settle so the next tick redraws with the real
+    // fonts (within a second).
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        this._lastRenderKey = null;
+      }).catch(() => {});
+    }
   }
 
   _drawCrescentIcon(ctx, cx, cy, r = 21, dark = false) {
@@ -228,8 +273,10 @@ export class BoardCanvasRenderer {
    * maxWidth (round 3.1: Urdu Nastaliq is bigger now but must still fit
    * its row/box — the title, the row names and the strips shrink to fit
    * rather than overflowing or getting cut). Never grows above
-   * targetPx. Returns the size used. The board re-renders every second,
-   * so once the Nastaliq webfont has loaded the measurements are exact.
+   * targetPx. Returns the size used. The board is cached between
+   * renders (see render()), so a webfont arriving late is picked up
+   * by the fonts.ready cache invalidation in the constructor, and the
+   * measurements are exact from then on.
    */
   _fitFont(ctx, text, targetPx, maxWidth, family, weight = 700) {
     let px = targetPx;
@@ -242,7 +289,156 @@ export class BoardCanvasRenderer {
     return px;
   }
 
+  /**
+   * Cache key for the full board: everything that can change the
+   * board EXCEPT the countdown seconds. The countdown text (and the
+   * minute count behind it) changes every second; the rest only
+   * changes at prayer/window boundaries, language switches or
+   * timetable-entry changes. `isSoon` (<= 20 min) is in the key
+   * because it flips the countdown bar gold; the raw minute count is
+   * not, so a minute ticking over does not force a full redraw. The
+   * template-loaded flag is in the key so a late template load still
+   * repaints the board instead of staying on the fallback colour.
+   */
+  _renderKey(state) {
+    const t = state.times || {};
+    return JSON.stringify([
+      state.lang,
+      !!state.isFriday,
+      state.mosqueName || '',
+      state.subtitle || '',
+      t.fajr, t.zuhr, t.asr, t.maghrib, t.ishaa,
+      state.currentPrayerKey || '',
+      state.nextPrayerKey || '',
+      (state.changedPrayerKeys || []).slice().sort().join(','),
+      state.tahajjudTime || '',
+      state.fajrAstroTime || '',
+      !!state.isTahajjudActive,
+      state.sunrise || '',
+      state.zenith || '',
+      state.sunset || '',
+      state.minutesRemaining !== null && state.minutesRemaining !== undefined
+        ? state.minutesRemaining <= 20
+        : null,
+      this.templateLoaded
+    ]);
+  }
+
+  /** Raised 3D Tahajjud pill (y 910..958 on the 896x1200 board). */
+  _drawTahajjudPill(ctx, state, ur, NASTALIQ) {
+    const W = this.width;
+    const tahY = 934;
+    this._draw3DBox(ctx, 134, tahY - 24, W - 268, 48, 24, state.isTahajjudActive ? 'gold' : 'normal');
+    ctx.textAlign = 'center';
+    ctx.fillStyle = state.isTahajjudActive ? '#ffffff' : '#f2d37c';
+    const tahText = ur
+      ? state.isTahajjudActive
+        ? `✦ تہجد جاری ہے  •  شروع ${state.tahajjudTime}`
+        : `✦ تہجد ${state.tahajjudTime}  •  فجر ${state.fajrAstroTime || state.times.fajr}`
+      : state.isTahajjudActive
+        ? `✦ TAHAJJUD ACTIVE  •  Started ${state.tahajjudTime}`
+        : `✦ Tahajjud ${state.tahajjudTime}  •  Fajr Dawn ${state.fajrAstroTime || state.times.fajr}`;
+    if (ur) {
+      // Tahajjud Urdu 22px -> 26px (round 3.1), fit to the pill width.
+      this._fitFont(ctx, tahText, 26, 600, NASTALIQ);
+    } else {
+      ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+    }
+    ctx.fillText(tahText, W / 2, tahY + 1);
+  }
+
+  /** Sunrise • Zenith • Sunset strip (y ~987..1020). */
+  _drawSunStrip(ctx, state, ur, NASTALIQ) {
+    const W = this.width;
+    const sunY = 998;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ebd083';
+    if (ur) {
+      // Sun strip Urdu 20px -> 24px (round 3.1), fit to the board width.
+      const sunText = `طلوع آفتاب ${state.sunrise}  •  زوال ${state.zenith || '--:--'}  •  غروب آفتاب ${state.sunset}`;
+      this._fitFont(ctx, sunText, 24, 820, NASTALIQ);
+      ctx.fillText(sunText, W / 2, sunY);
+    } else {
+      ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+      ctx.fillText(
+        `Sunrise ${state.sunrise}  •  Zenith ${state.zenith || '--:--'}  •  Sunset ${state.sunset}`,
+        W / 2,
+        sunY
+      );
+    }
+  }
+
+  /** Live 3D countdown bar (y 1030..1086). */
+  _drawCountdownBar(ctx, state, ur, NASTALIQ) {
+    const W = this.width;
+    const cdY = 1058;
+    const isSoon = state.minutesRemaining !== null && state.minutesRemaining <= 20;
+    this._draw3DBox(ctx, 134, cdY - 28, W - 268, 56, 28, isSoon ? 'gold' : 'normal');
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isSoon ? '#ffffff' : '#fae39c';
+    // Urdu mode: Nastaliq first in the stack so the Urdu words in the
+    // countdown ("اگلی نماز: ظہر — …") render in Nastaliq at 29px instead
+    // of a small system fallback; Latin digits keep Inter.
+    ctx.font = ur
+      ? `800 29px ${NASTALIQ}, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif`
+      : '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
+    ctx.fillText(state.countdownText || 'Next: Fajr — 00:00:00', W / 2, cdY + 1);
+  }
+
+  /**
+   * Lightweight per-second update: redraw ONLY the countdown band
+   * (y 960..1120 — Tahajjud pill, sun strip, countdown bar) instead
+   * of the whole 896x1200 board. The template is opaque, so painting
+   * its band first erases the old bar/text exactly; the three elements
+   * are then redrawn in the same order as the full render, so the
+   * result is pixel-identical to a full redraw for this band (the
+   * 'Ishaa' row's shadow ends above it, nothing else draws in it).
+   * Bumps `version` and sets `dirtyRect` so the scene can do a
+   * partial texture upload. Returns false when the text did not
+   * change — the canvas is untouched, so the scene skips the upload
+   * entirely. main.js keeps calling render() every second; render()
+   * routes here when the full-render key is unchanged.
+   */
+  updateCountdown(countdownText, minutesRemaining) {
+    if (!this._lastState) return false;
+    if (countdownText === this._lastCountdownText) return false;
+    const state = { ...this._lastState, countdownText, minutesRemaining };
+    const ur = state.lang === 'ur';
+    const NASTALIQ = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif';
+    const ctx = this.ctx;
+    const W = this.width;
+    const y = this._bandY;
+    const h = this._bandH;
+    if (this.templateLoaded) {
+      ctx.drawImage(this.templateImg, 0, y, W, h, 0, y, W, h);
+    } else {
+      ctx.fillStyle = '#062c33';
+      ctx.fillRect(0, y, W, h);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    this._drawTahajjudPill(ctx, state, ur, NASTALIQ);
+    this._drawSunStrip(ctx, state, ur, NASTALIQ);
+    this._drawCountdownBar(ctx, state, ur, NASTALIQ);
+    // Copy the band for the scene's partial texture upload.
+    const sctx = this.stripCanvas.getContext('2d');
+    sctx.clearRect(0, 0, W, h);
+    sctx.drawImage(this.canvas, 0, y, W, h, 0, 0, W, h);
+    this._lastCountdownText = countdownText;
+    this._lastState = state;
+    this.version++;
+    this.dirtyRect = { x: 0, y, w: W, h };
+    return true;
+  }
+
   render(state) {
+    // Full redraw only when the render key changed; otherwise only
+    // the countdown seconds move (updateCountdown, once a second).
+    // Returns true when the canvas actually changed.
+    const key = this._renderKey(state);
+    if (key === this._lastRenderKey) {
+      return this.updateCountdown(state.countdownText, state.minutesRemaining);
+    }
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;
@@ -417,54 +613,19 @@ export class BoardCanvasRenderer {
     });
 
     // Raised 3D Tahajjud Pill
-    const tahY = 934;
-    this._draw3DBox(ctx, 134, tahY - 24, W - 268, 48, 24, state.isTahajjudActive ? 'gold' : 'normal');
-    ctx.textAlign = 'center';
-    ctx.fillStyle = state.isTahajjudActive ? '#ffffff' : '#f2d37c';
-    const tahText = ur
-      ? state.isTahajjudActive
-        ? `✦ تہجد جاری ہے  •  شروع ${state.tahajjudTime}`
-        : `✦ تہجد ${state.tahajjudTime}  •  فجر ${state.fajrAstroTime || state.times.fajr}`
-      : state.isTahajjudActive
-        ? `✦ TAHAJJUD ACTIVE  •  Started ${state.tahajjudTime}`
-        : `✦ Tahajjud ${state.tahajjudTime}  •  Fajr Dawn ${state.fajrAstroTime || state.times.fajr}`;
-    if (ur) {
-      // Tahajjud Urdu 22px -> 26px (round 3.1), fit to the pill width.
-      this._fitFont(ctx, tahText, 26, 600, NASTALIQ);
-    } else {
-      ctx.font = '700 24px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-    }
-    ctx.fillText(tahText, W / 2, tahY + 1);
+    this._drawTahajjudPill(ctx, state, ur, NASTALIQ);
 
     // Sunrise • Zenith • Sunset Strip
-    const sunY = 998;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ebd083';
-    if (ur) {
-      // Sun strip Urdu 20px -> 24px (round 3.1), fit to the board width.
-      const sunText = `طلوع آفتاب ${state.sunrise}  •  زوال ${state.zenith || '--:--'}  •  غروب آفتاب ${state.sunset}`;
-      this._fitFont(ctx, sunText, 24, 820, NASTALIQ);
-      ctx.fillText(sunText, W / 2, sunY);
-    } else {
-      ctx.font = '700 22px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-      ctx.fillText(
-        `Sunrise ${state.sunrise}  •  Zenith ${state.zenith || '--:--'}  •  Sunset ${state.sunset}`,
-        W / 2,
-        sunY
-      );
-    }
+    this._drawSunStrip(ctx, state, ur, NASTALIQ);
 
     // Live 3D Countdown Bar
-    const cdY = 1058;
-    const isSoon = state.minutesRemaining !== null && state.minutesRemaining <= 20;
-    this._draw3DBox(ctx, 134, cdY - 28, W - 268, 56, 28, isSoon ? 'gold' : 'normal');
-    ctx.fillStyle = isSoon ? '#ffffff' : '#fae39c';
-    // Urdu mode: Nastaliq first in the stack so the Urdu words in the
-    // countdown ("اگلی نماز: ظہر — …") render in Nastaliq at 29px instead
-    // of a small system fallback; Latin digits keep Inter.
-    ctx.font = ur
-      ? `800 29px ${NASTALIQ}, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif`
-      : '800 29px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif';
-    ctx.fillText(state.countdownText || 'Next: Fajr — 00:00:00', W / 2, cdY + 1);
+    this._drawCountdownBar(ctx, state, ur, NASTALIQ);
+
+    this._lastRenderKey = key;
+    this._lastCountdownText = state.countdownText;
+    this._lastState = state;
+    this.version++;
+    this.dirtyRect = null;
+    return true;
   }
 }

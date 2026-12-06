@@ -96,11 +96,18 @@ export class MosqueScene {
     this.startTime = performance.now();
 
     this.paths = imagePaths || {
-      night: './images/mosque_night.jpg',
-      sunrise: './images/mosque_sunrise.jpg',
-      daylight: './images/mosque_daylight.jpg',
-      sunset: './images/mosque_sunset.jpg'
+      night: './images/mosque_night.webp',
+      sunrise: './images/mosque_sunrise.webp',
+      daylight: './images/mosque_daylight.webp',
+      sunset: './images/mosque_sunset.webp'
     };
+    // JPG fallback for each photo (WebP undecodable on very old
+    // browsers): derived from the path itself, so custom imagePaths
+    // keep working.
+    this._jpgFallback = {};
+    for (const key of Object.keys(this.paths)) {
+      this._jpgFallback[key] = this.paths[key].replace(/\.webp$/i, '.jpg');
+    }
 
     // View modes: 'room' (default: whole mosque room, both arched windows
     // visible, zoomed in just a little past a bare fit), 'board' (zoomed
@@ -122,6 +129,19 @@ export class MosqueScene {
     // Generation counter for view transitions: a stale step callback from
     // an earlier (cancelled or fallback-finished) transition is ignored.
     this._viewTransitionGen = 0;
+    // Tap queued while a view transition is in flight (see _handleTap):
+    // replayed once the transition lands instead of being swallowed.
+    this._pendingTap = null;
+    // requestAnimationFrame loop state (see _animate / _pauseLoop /
+    // _resumeLoop): the breathing/parallax loop stops when the page is
+    // hidden and resumes on visible.
+    this._animId = null;
+    this._loopPaused = false;
+    this._hiddenAt = 0;
+    // Last board-renderer version uploaded as a texture (see
+    // refreshBoardTexture): the texture is only re-uploaded when the
+    // source canvas actually changed.
+    this._boardCanvasVersion = -1;
     // Tap (not drag) on a prayer row on the board: set by main.js.
     this.onBoardTap = null;
     // Tap on the board in Board view that hits no prayer row: set by
@@ -217,6 +237,13 @@ export class MosqueScene {
     for (const key of ['night', 'sunrise', 'daylight', 'sunset']) {
       const img = document.createElement('img');
       img.src = this.paths[key];
+      // WebP with JPG fallback: if the WebP cannot be decoded, swap
+      // once to the JPG (the guard stops a loop if that fails too).
+      img.onerror = () => {
+        if (img.dataset.jpgFallback) return;
+        img.dataset.jpgFallback = '1';
+        img.src = this._jpgFallback[key];
+      };
       img.alt = `Mosque interior ${key}`;
       img.draggable = false;
       img.style.position = 'absolute';
@@ -383,6 +410,10 @@ export class MosqueScene {
 
   isRoomView() {
     return this.viewMode === 'room';
+  }
+
+  isViewTransitioning() {
+    return this._viewAnimId !== null;
   }
 
   /** Temporary extra zoom on the board while a prayer detail sheet is open. */
@@ -1007,7 +1038,8 @@ export class MosqueScene {
    * homography denominator as gl_Position.w (exact projective map,
    * prefiltered by mipmaps + anisotropy). Geometry-only re-warps
    * (view transitions, quad blends) just update the vertices and
-   * redraw — no re-upload.
+   * redraw — no re-upload. A countdown-only change uploads just the
+   * changed strip (texSubImage2D), not the whole canvas.
    */
   _warpBoardGL() {
     const H = this._warpH;
@@ -1037,7 +1069,22 @@ export class MosqueScene {
     gl.viewport(0, 0, DW, DH);
     if (this._boardTexGen !== this._boardContentGen) {
       gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      // Countdown-only change: the renderer updated just one strip
+      // (dirtyRect) — upload that strip instead of the whole 896x1200
+      // canvas. Texture rows are top-first (no UNPACK_FLIP_Y), so the
+      // strip's canvas y is the texture y directly. A full upload is
+      // still used for a full redraw (dirtyRect null) and for the
+      // first upload, which defines the texture storage.
+      const renderer = this.boardCanvas._boardRenderer;
+      const dirty = renderer?.dirtyRect;
+      if (dirty && this._boardTexGen >= 0 && renderer?.stripCanvas) {
+        gl.texSubImage2D(
+          gl.TEXTURE_2D, 0, dirty.x, dirty.y,
+          gl.RGBA, gl.UNSIGNED_BYTE, renderer.stripCanvas
+        );
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      }
       gl.generateMipmap(gl.TEXTURE_2D);
       this._boardTexGen = this._boardContentGen;
     }
@@ -1251,6 +1298,11 @@ export class MosqueScene {
           this._viewFallbackId = null;
         }
         this._layoutStage(); // snap exactly to the final layout
+        if (this._pendingTap) {
+          const queued = this._pendingTap;
+          this._pendingTap = null;
+          this._handleTap(queued.x, queued.y);
+        }
       }
     };
     this._viewAnimId = requestAnimationFrame(step);
@@ -1265,6 +1317,11 @@ export class MosqueScene {
         this._viewAnimId = null;
         this._viewTransitionGen++; // neutralise any late step callback
         this._layoutStage();
+        if (this._pendingTap) {
+          const queued = this._pendingTap;
+          this._pendingTap = null;
+          this._handleTap(queued.x, queued.y);
+        }
       }
     }, dur + 150);
   }
@@ -1360,9 +1417,22 @@ export class MosqueScene {
     // current homography into the display canvas. Geometry is
     // unchanged, so only the warp runs — no layout work. The WebGL
     // path re-uploads the texture (the content generation bumped
-    // below); the 2D fallback re-blits from the source canvas. The
-    // wall bar above the board re-warps with it (same geometry, tiny
-    // cost).
+    // below); the 2D fallback re-blits from the source canvas.
+    //
+    // The 1s tick calls this every second, but the board renderer only
+    // bumps its `version` when the source canvas actually changed
+    // (full redraw, or the countdown strip) — a full texture re-upload
+    // every second was the lag. Skip entirely when nothing changed.
+    // The wall bar needs no re-warp here either: setProhibitedBar
+    // re-warps on its own whenever its text changes, and geometry
+    // re-warps run through _refreshBoardTransform. A canvas with no
+    // renderer attached (older callers) keeps the old always-refresh
+    // behaviour.
+    const renderer = this.boardCanvas._boardRenderer;
+    if (renderer && typeof renderer.version === 'number') {
+      if (renderer.version === this._boardCanvasVersion) return;
+      this._boardCanvasVersion = renderer.version;
+    }
     this._boardContentGen++;
     if (this._warpH) this._warpBoard();
     this._warpBar();
@@ -1384,6 +1454,14 @@ export class MosqueScene {
   }
 
   _bindEvents() {
+    // Pause the breathing/parallax loop while the page is hidden
+    // (background tab, locked/wall-display phone) and resume on
+    // visible — the loop otherwise burns CPU/GPU for nothing.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this._pauseLoop();
+      else this._resumeLoop();
+    });
+
     window.addEventListener('resize', () => this._layoutStage());
 
     this.container.addEventListener('pointerdown', (e) => {
@@ -1429,6 +1507,13 @@ export class MosqueScene {
    * _bindEvents: within ~10px and <400ms).
    */
   _handleTap(clientX, clientY) {
+    // Do not hit-test while a view transition is in flight (600 ms): the row
+    // rects are moving and a tap can be swallowed or land on the wrong row.
+    // Queue the tap and replay it once the transition lands.
+    if (this._viewAnimId !== null) {
+      this._pendingTap = { x: clientX, y: clientY };
+      return;
+    }
     const br = this.boardWrap.getBoundingClientRect();
     const inBoard =
       clientX >= br.left && clientX <= br.right && clientY >= br.top && clientY <= br.bottom;
@@ -1471,7 +1556,11 @@ export class MosqueScene {
   }
 
   _animate() {
-    requestAnimationFrame(() => this._animate());
+    if (this._loopPaused) {
+      this._animId = null;
+      return;
+    }
+    this._animId = requestAnimationFrame(() => this._animate());
     const t = (performance.now() - this.startTime) * 0.001;
 
     this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.05;
@@ -1490,5 +1579,28 @@ export class MosqueScene {
     const ty = rotX * 2.2;
 
     this.stage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${breatheScale.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+  }
+
+  /** Stop the breathing/parallax rAF loop (page hidden). */
+  _pauseLoop() {
+    if (this._loopPaused) return;
+    this._loopPaused = true;
+    this._hiddenAt = performance.now();
+    if (this._animId !== null) {
+      cancelAnimationFrame(this._animId);
+      this._animId = null;
+    }
+  }
+
+  /**
+   * Restart the rAF loop (page visible). The breathing phase is kept
+   * continuous across the hidden gap by shifting startTime forward,
+   * so the room does not jump when the tab comes back.
+   */
+  _resumeLoop() {
+    if (!this._loopPaused) return;
+    this._loopPaused = false;
+    this.startTime += performance.now() - this._hiddenAt;
+    if (this._animId === null) this._animate();
   }
 }

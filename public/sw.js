@@ -1,5 +1,10 @@
-const CACHE_NAME = 'prayer-board-v1';
-const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.svg', './audio/azan.mp3'];
+const CACHE_NAME = 'prayer-board-v2';
+// Core precache: the shell only. The Azan MP3 (2.5 MB) is NOT
+// precached — it is fetched and cached on first use (the fetch
+// handler below caches every 200 response), so first load does not
+// pay for audio the user may never play. Cache name bumped v1 -> v2
+// so existing installs drop the old precached MP3.
+const CORE_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

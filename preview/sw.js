@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prayer-board-v2';
+const CACHE_NAME = 'prayer-board-v3';
 // Core precache: the shell only. The Azan MP3 (2.5 MB) is NOT
 // precached — it is fetched and cached on first use (the fetch
 // handler below caches every 200 response), so first load does not

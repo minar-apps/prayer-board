@@ -386,6 +386,22 @@ export class BoardCanvasRenderer {
   }
 
   /**
+   * Board countdown text at MINUTE resolution. The HUD countdown
+   * (main.js, DOM textContent) keeps ticking every second — that is
+   * cheap. But the board's countdown bar is drawn into the WebGL
+   * texture: if it changed every second, the texture was re-uploaded
+   * and its full mipmap pyramid regenerated every second, forever —
+   * the per-second GPU stall behind the lag on phones. Stripping the
+   * trailing seconds ("Next: Fajr — 7h 47m 09s" -> "7h 47m") means
+   * the board only changes when the minute rolls over, so the
+   * texture work drops ~60x. The format is the same in EN and Urdu
+   * (Latin digits, trailing " NNs"), so one regex covers both.
+   */
+  static _minuteText(t) {
+    return typeof t === 'string' ? t.replace(/ \d{2}s$/, '') : t;
+  }
+
+  /**
    * Lightweight per-second update: redraw ONLY the countdown band
    * (y 960..1120 — Tahajjud pill, sun strip, countdown bar) instead
    * of the whole 896x1200 board. The template is opaque, so painting
@@ -400,6 +416,10 @@ export class BoardCanvasRenderer {
    * routes here when the full-render key is unchanged.
    */
   updateCountdown(countdownText, minutesRemaining) {
+    // Minute resolution on the board (see _minuteText): most seconds
+    // the text is unchanged, so return false and the scene skips the
+    // texture upload entirely.
+    countdownText = BoardCanvasRenderer._minuteText(countdownText);
     if (!this._lastState) return false;
     if (countdownText === this._lastCountdownText) return false;
     const state = { ...this._lastState, countdownText, minutesRemaining };
@@ -439,6 +459,10 @@ export class BoardCanvasRenderer {
     if (key === this._lastRenderKey) {
       return this.updateCountdown(state.countdownText, state.minutesRemaining);
     }
+    // Full redraw: draw the board countdown at minute resolution too,
+    // so _lastCountdownText/_lastState stay consistent with what
+    // updateCountdown() compares against (see _minuteText).
+    state = { ...state, countdownText: BoardCanvasRenderer._minuteText(state.countdownText) };
     const ctx = this.ctx;
     const W = this.width;
     const H = this.height;

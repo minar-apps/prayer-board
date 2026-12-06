@@ -138,6 +138,19 @@ export class MosqueScene {
     this._animId = null;
     this._loopPaused = false;
     this._hiddenAt = 0;
+    // Idle settle (lag fix, Dec 2026): the breathing loop used to run
+    // at 60fps FOREVER, re-compositing the whole 3D stage (4 photos +
+    // WebGL board) and re-blurring the fixed glass chrome on every
+    // frame, even while the user just looked at the board — the
+    // continuous cost behind the iPhone lag. Now the loop stops ~6s
+    // after the last interaction/transition and the stage rests at
+    // its final transform; any touch, drag, pointer move or view
+    // change wakes it again (_wakeLoop). The breathing phase is kept
+    // continuous across the idle gap (startTime shift, like the
+    // hidden-tab resume) so waking never jumps the room.
+    this._lastUserActivity = performance.now();
+    this._loopIdle = false;
+    this._stoppedAt = 0;
     // Last board-renderer version uploaded as a texture (see
     // refreshBoardTexture): the texture is only re-uploaded when the
     // source canvas actually changed.
@@ -394,6 +407,7 @@ export class MosqueScene {
       return;
     }
     this.viewMode = mode;
+    this._wakeLoop();
     if (mode === 'room') this.setFocusZoom(1);
     this._syncBarDisplay();
     this._startViewTransition();
@@ -419,6 +433,8 @@ export class MosqueScene {
   /** Temporary extra zoom on the board while a prayer detail sheet is open. */
   setFocusZoom(factor) {
     this.zoomTarget = factor;
+    // The zoom eases inside _animate — wake the loop if it settled.
+    this._wakeLoop();
   }
 
   /**
@@ -1082,10 +1098,16 @@ export class MosqueScene {
           gl.TEXTURE_2D, 0, dirty.x, dirty.y,
           gl.RGBA, gl.UNSIGNED_BYTE, renderer.stripCanvas
         );
+        // NO generateMipmap here: regenerating the whole 896x1200
+        // mipmap pyramid for a 160px strip change was a GPU stall
+        // every minute. The strip's lower mips go stale until the
+        // next full redraw (minute/prayer/language change) — invisible
+        // in practice: in Close-up the base level is sampled, in Room
+        // view the strip is a few pixels tall.
       } else {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+        gl.generateMipmap(gl.TEXTURE_2D);
       }
-      gl.generateMipmap(gl.TEXTURE_2D);
       this._boardTexGen = this._boardContentGen;
     }
     // Quad corners: source rect -> stage coords through the homography,
@@ -1435,7 +1457,10 @@ export class MosqueScene {
     }
     this._boardContentGen++;
     if (this._warpH) this._warpBoard();
-    this._warpBar();
+    // No _warpBar() here: the bar re-warps on its own when its text
+    // changes (setProhibitedBar) or its geometry changes
+    // (_refreshBoardTransform). Re-warping its 24 clipped triangles
+    // on every texture refresh was pure per-second waste.
   }
 
   resetCamera() {
@@ -1451,6 +1476,9 @@ export class MosqueScene {
 
   setMotionEnabled(enabled) {
     this.motionEnabled = enabled;
+    // Re-enabling motion should visibly breathe again — wake the loop
+    // if it settled while motion was off.
+    if (enabled) this._wakeLoop();
   }
 
   _bindEvents() {
@@ -1465,6 +1493,7 @@ export class MosqueScene {
     window.addEventListener('resize', () => this._layoutStage());
 
     this.container.addEventListener('pointerdown', (e) => {
+      this._wakeLoop();
       this.isDragging = true;
       this.lastPointer.x = e.clientX;
       this.lastPointer.y = e.clientY;
@@ -1483,6 +1512,10 @@ export class MosqueScene {
       }
     });
     window.addEventListener('pointermove', (e) => {
+      // Pointer parallax needs the loop running; waking here keeps
+      // the room following the finger/mouse, and the loop settles
+      // again ~6s after movement stops.
+      this._wakeLoop();
       this.pointer.targetX = (e.clientX / window.innerWidth) * 2 - 1;
       this.pointer.targetY = (e.clientY / window.innerHeight) * 2 - 1;
       if (this.isDragging) {
@@ -1560,7 +1593,6 @@ export class MosqueScene {
       this._animId = null;
       return;
     }
-    this._animId = requestAnimationFrame(() => this._animate());
     const t = (performance.now() - this.startTime) * 0.001;
 
     this.pointer.x += (this.pointer.targetX - this.pointer.x) * 0.05;
@@ -1579,6 +1611,40 @@ export class MosqueScene {
     const ty = rotX * 2.2;
 
     this.stage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${breatheScale.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+
+    // Idle settle (lag fix, Dec 2026): stop requesting frames once
+    // nothing is moving — no view transition, focus zoom settled, not
+    // dragging, and no interaction for 6s. The stage rests at its
+    // final transform; _wakeLoop() restarts the loop on the next
+    // touch, drag, pointer move or view change. Without this the loop
+    // ran at 60fps forever, re-compositing the whole stage and
+    // re-blurring the glass chrome on every frame.
+    const zoomSettled = Math.abs(this.zoomCurrent - this.zoomTarget) < 0.002;
+    if (
+      this._viewAnimId === null &&
+      zoomSettled &&
+      !this.isDragging &&
+      performance.now() - this._lastUserActivity > 6000
+    ) {
+      this._loopIdle = true;
+      this._stoppedAt = performance.now();
+      this._animId = null;
+      return;
+    }
+    this._animId = requestAnimationFrame(() => this._animate());
+  }
+
+  /** Restart the breathing/parallax loop after an idle settle. */
+  _wakeLoop() {
+    this._lastUserActivity = performance.now();
+    if (this._loopPaused) return;
+    if (this._loopIdle) {
+      // Keep the breathing phase continuous across the idle gap, so
+      // waking never jumps the room (same trick as _resumeLoop).
+      this.startTime += performance.now() - this._stoppedAt;
+      this._loopIdle = false;
+    }
+    if (this._animId === null) this._animate();
   }
 
   /** Stop the breathing/parallax rAF loop (page hidden). */
@@ -1601,6 +1667,11 @@ export class MosqueScene {
     if (!this._loopPaused) return;
     this._loopPaused = false;
     this.startTime += performance.now() - this._hiddenAt;
+    // Coming back counts as activity: clear any idle settle (but do
+    // NOT call _wakeLoop here — it would shift startTime a second
+    // time for the same gap).
+    this._lastUserActivity = performance.now();
+    this._loopIdle = false;
     if (this._animId === null) this._animate();
   }
 }

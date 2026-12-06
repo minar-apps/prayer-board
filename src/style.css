@@ -81,10 +81,12 @@ body,
   gap: 8px;
   padding: 8px 14px;
   border-radius: var(--radius-pill);
-  background: var(--glass-bg);
+  /* Solid, no backdrop-filter (lag fix, Dec 2026): these pills sit
+     over the continuously-moving 3D stage, and iOS Safari re-blurred
+     the backdrop on every frame. The strong glass colour over the
+     dark room looks the same. */
+  background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   color: var(--text-main);
   font-size: 13px;
   font-weight: 500;
@@ -123,9 +125,8 @@ body,
   height: 38px;
   border-radius: 50%;
   border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  /* Solid, no backdrop-filter — same lag reason as .glass-pill. */
+  background: var(--glass-bg-strong);
   color: var(--gold-bright);
   font-size: 16px;
   display: grid;
@@ -186,7 +187,8 @@ body,
   border-radius: 16px;
   background: rgba(18, 46, 50, 0.94);
   border: 1px solid var(--gold-bright);
-  backdrop-filter: blur(16px);
+  /* No backdrop-filter (lag fix, Dec 2026): the banner is already
+     0.94 opaque, and the blur forced a re-blur over the moving stage. */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -238,7 +240,7 @@ body,
   border-radius: 18px;
   background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(16px);
+  /* No backdrop-filter (lag fix, Dec 2026). */
   z-index: 25;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 }
@@ -305,10 +307,10 @@ body,
   width: min(94vw, 660px);
   padding: 10px 16px;
   border-radius: 22px;
-  background: var(--glass-bg);
+  /* Solid, no backdrop-filter (lag fix, Dec 2026): the HUD sits over
+     the moving stage and was re-blurred every frame. */
+  background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -452,8 +454,7 @@ details.details-card[open ] .details-summary::after {
   border-radius: 22px;
   background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  /* No backdrop-filter (lag fix, Dec 2026). */
   z-index: 31;
   box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55);
 }

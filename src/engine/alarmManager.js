@@ -5,8 +5,11 @@
 
 export class AlarmManager {
   constructor() {
-    this.audio = new Audio('./audio/azan.mp3');
-    this.audio.preload = 'auto';
+    // Lazy Azan: the 2.5 MB MP3 used to preload on every page load
+    // (preload:auto + precached by the service worker). Now nothing is
+    // fetched until Azan is actually played — src is set in playAzan().
+    this.audio = new Audio();
+    this.audio.preload = 'none';
     this.isPlaying = false;
     this.loadError = null;
     this.firedKeys = new Set();
@@ -92,6 +95,8 @@ export class AlarmManager {
 
   async playAzan() {
     try {
+      // Lazy-load the Azan file on first play (see constructor).
+      if (!this.audio.src) this.audio.src = './audio/azan.mp3';
       this.audio.currentTime = 0;
       await this.audio.play();
       this.isPlaying = true;

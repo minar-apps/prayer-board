@@ -1,10 +1,21 @@
 import './style.css';
 import {
   TARBIYAT_2026_SCHEDULE,
-  getActiveScheduleEntry,
-  getNextScheduleChange,
   getNamazChangeEntries
 } from './data/schedule2026.js';
+import { TARBIYAT_2027_SCHEDULE } from './data/schedule2027.js';
+import {
+  getActiveScheduleEntry,
+  getNextScheduleChange,
+  isRamadanNoticePeriod,
+  getRamadanNotice
+} from './engine/scheduleStore.js';
+import {
+  getActiveTimetable,
+  loadCustomTimetable,
+  saveCustomTimetable,
+  setActiveTimetableSource
+} from './engine/timetableImport.js';
 import {
   AHMADIYYA_MOSQUES,
   findNearestMosques,
@@ -51,18 +62,47 @@ function loadState() {
       tahajjud: false
     },
     volume: 0.85,
+    // QUALITY FIRST (Dec 2026, Musty): breathing motion is ON by
+    // default on every device, as the original was — the phone calm
+    // mode that switched it off is reverted. The toggle in Settings
+    // ("Gentle Ambient Camera Motion") is still the user's off switch.
     motionEnabled: true,
+    wakeLock: false, // 'Keep screen on' — restored on load (see wake-lock block)
     lang: 'en' // 'en' | 'ur' — whole-board language (English / Urdu)
   };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
-    return {
+    const merged = {
       ...defaults,
       ...parsed,
-      alarmEnabled: { ...defaults.alarmEnabled, ...(parsed.alarmEnabled || {}) }
+      alarmEnabled: { ...defaults.alarmEnabled, ...(parsed.alarmEnabled || {}) },
+      // Sky preview is session-only: a preset/scrubber time must never survive
+      // a reload (it used to persist until Live was tapped). Live clock on load.
+      manualTimeMin: null
     };
+    // Quality-first migration (Dec 2026): preview3's calm mode stored
+    // motionEnabled:false on phones without the user ever choosing it
+    // (motionExplicit is false). That stored false must not keep the
+    // sway off in preview4 — only an explicit toggle counts as a
+    // choice. localStorage is per-origin, so it carries across the
+    // preview2/3/4 paths on raw.githack.com.
+    if (!parsed.motionExplicit) merged.motionEnabled = true;
+    // One-time migration: a table imported with the old "Import 2027
+    // JSON" button moves into the managed custom-timetable slot, so the
+    // board keeps using it and the import section can show/switch it.
+    if (Array.isArray(parsed.customTable) && parsed.customTable.length > 0 && !loadCustomTimetable()) {
+      try {
+        const year = Number(String(parsed.customTable[0].date).slice(0, 4)) || new Date().getFullYear();
+        saveCustomTimetable({ name: `Imported JSON ${year}`, year, rows: parsed.customTable, sourceFile: null });
+        setActiveTimetableSource('custom');
+        merged.customTable = null;
+      } catch {
+        // Keep the legacy slot; the board still reads it as a fallback.
+      }
+    }
+    return merged;
   } catch {
     return defaults;
   }
@@ -75,6 +115,61 @@ function saveState() {
   } catch {
     // Ignore storage quota errors
   }
+  syncAlarmSettingsToNative();
+}
+
+// Year-aware official tables (2026 + 2027). The scheduleStore compares
+// FULL YYYY-MM-DD dates — never MM-DD only (the old 2026 helpers did,
+// so Jan 2 2027 showed last year's times).
+const SCHEDULES_BY_YEAR = { 2026: TARBIYAT_2026_SCHEDULE, 2027: TARBIYAT_2027_SCHEDULE };
+
+// Single accessor for the timetable the board displays. The uploaded
+// custom timetable applies when it is activated AND its year matches
+// the date being displayed (so a 2027 upload takes over on 1 Jan 2027,
+// and previewing a 2027 date already shows it). The legacy JSON-import
+// slot (appState.customTable) stays as the fallback "official" table.
+function getBoardTimetable(forDate = new Date()) {
+  const yearEntry = getActiveScheduleEntry(forDate, SCHEDULES_BY_YEAR);
+  const yearTable =
+    (yearEntry && SCHEDULES_BY_YEAR[yearEntry.date.slice(0, 4)]) || TARBIYAT_2026_SCHEDULE;
+  return getActiveTimetable({
+    officialTable: appState.customTable || yearTable,
+    forDate
+  });
+}
+
+// Native bridge: carry the web alarm settings into Android SharedPreferences
+// so AlarmManager reminders follow the same toggles. No-op on the web.
+async function syncAlarmSettingsToNative() {
+  try {
+    const bridge = window.Capacitor?.Plugins?.AlarmBridge;
+    if (!bridge?.syncSettings) return;
+    await bridge.syncSettings({
+      master: appState.masterAlarm,
+      leadMinutes: appState.leadMinutes,
+      enabled: appState.alarmEnabled
+    });
+  } catch { /* native bridge absent on web — ignore */ }
+}
+// Pick up stored settings on a fresh install (no-op on the web).
+syncAlarmSettingsToNative();
+
+// Native bridge: push the effective timetable to Android (widget + alarms)
+// when it changes. Change-only, so the 1-second tick does not call the
+// bridge every second. No-op on the web, and guarded — the native
+// syncTimetable method lands as a follow-up; until then the widget and
+// alarms follow the bundled official table.
+let lastNativeTimetableKey = null;
+async function syncTimetableToNative(activeTimetable) {
+  try {
+    const bridge = window.Capacitor?.Plugins?.AlarmBridge;
+    if (!bridge?.syncTimetable || !activeTimetable?.table?.length) return;
+    const table = activeTimetable.table;
+    const key = `${activeTimetable.source}:${activeTimetable.name || ''}:${table[0].date}:${table[table.length - 1].date}:${table.length}`;
+    if (key === lastNativeTimetableKey) return;
+    lastNativeTimetableKey = key;
+    await bridge.syncTimetable({ entries: table });
+  } catch { /* native bridge absent on web — ignore */ }
 }
 
 // ---- Language (English / Urdu) ----
@@ -114,18 +209,18 @@ const I18N = {
     'tabs.times': 'Times',
     'tabs.settings': 'Settings',
     'times.source': 'Timing Source',
-    'times.tarbiyat': 'Tarbiyat.ca 2026 Table',
+    'times.tarbiyat': 'Tarbiyat.ca Table',
     'times.astro': 'City Prescribed (Al-Islam)',
     'times.note':
-      'Automatically follows the official 2026 Baitul Islam / GTA effective dates from <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>.',
+      'Automatically follows the official Baitul Islam / GTA effective dates from <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a> (2026) and <a href="https://www.tarbiyat.ca/prayer-timings-2027/" target="_blank" rel="noopener">tarbiyat.ca</a> (2027).',
     'times.active': 'Active:',
     'times.nextChange': 'Next change:',
     'times.override': 'Quick Custom Override',
     'times.resetOfficial': 'Reset to Official',
     'times.overrideHelp': 'Change any individual prayer time for your board anytime.',
-    'times.table': '2026 Effective Date Table',
+    'times.table': 'Effective Date Table',
     'times.exportJson': 'Export JSON',
-    'times.importJson': 'Import 2027 JSON',
+    'times.importJson': 'Import custom JSON',
     'times.previewDate': 'Preview any date:',
     'times.today': 'Today',
     'settings.language': 'Language',
@@ -242,18 +337,18 @@ const I18N = {
     'tabs.times': 'اوقات',
     'tabs.settings': 'ترتیبات',
     'times.source': 'اوقات کا ماخذ',
-    'times.tarbiyat': 'تربیت 2026 جدول',
+    'times.tarbiyat': 'تربیت جدول',
     'times.astro': 'شہر کے مقررہ اوقات (الاسلام)',
     'times.note':
-      'تربیت ڈاٹ سی اے کے مطابق 2026 بیت الاسلام / جی ٹی اے کے نافذ اوقات خودکار طور پر استعمال ہوتے ہیں۔ <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>',
+      'تربیت ڈاٹ سی اے کے مطابق بیت الاسلام / جی ٹی اے کے نافذ اوقات خودکار طور پر استعمال ہوتے ہیں۔ <a href="https://www.tarbiyat.ca/prayer-timings-2026/" target="_blank" rel="noopener">tarbiyat.ca</a>',
     'times.active': 'نافذ:',
     'times.nextChange': 'اگلی تبدیلی:',
     'times.override': 'وقت کی فوری تبدیلی',
     'times.resetOfficial': 'سرکاری اوقات پر واپس',
     'times.overrideHelp': 'آپ کسی بھی نماز کا وقت کسی بھی وقت بدل سکتے ہیں۔',
-    'times.table': '2026 نافذ تاریخوں کا جدول',
+    'times.table': 'نافذ تاریخوں کا جدول',
     'times.exportJson': 'JSON برآمد کریں',
-    'times.importJson': '2027 JSON درآمد کریں',
+    'times.importJson': 'اپنی JSON درآمد کریں',
     'times.previewDate': 'کوئی تاریخ دیکھیں:',
     'times.today': 'آج',
     'settings.language': 'زبان',
@@ -418,10 +513,19 @@ boardRenderer.onReady = () => tick();
 const alarmManager = new AlarmManager();
 alarmManager.setVolume(appState.volume);
 
-// Register PWA Service Worker
+// Register PWA Service Worker. Check for an update on load and
+// whenever the page becomes visible again, so a returning visitor
+// picks up a new build promptly instead of sitting on a stale
+// service worker (Dec 2026: Musty saw "same as before" after a
+// preview push because the old worker kept serving its cache).
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   });
 }
 
@@ -432,10 +536,32 @@ function computeCurrentBoardData() {
     ? new Date(`${appState.previewDateStr}T12:00:00`)
     : now;
 
-  const table = appState.customTable || TARBIYAT_2026_SCHEDULE;
+  // Year-aware official table for this date; the user's uploaded
+  // timetable wins when activated and its year matches the date.
+  const activeTimetable = getBoardTimetable(activeDate);
+  const table = activeTimetable.table;
   const astro = computeAstronomicalTimes(activeDate, appState.lat, appState.lng, appState.tz);
-  const tableEntry = getActiveScheduleEntry(activeDate, table);
-  const nextChange = getNextScheduleChange(activeDate, table);
+  // Official tables span years, so look the entry/next-change up across
+  // the year map (2026-12-25 -> next change 2027-01-01). A custom table
+  // is a single table, so it is looked up on its own rows.
+  const lookupArg = activeTimetable.source === 'custom' ? table : SCHEDULES_BY_YEAR;
+  const tableEntry = getActiveScheduleEntry(activeDate, lookupArg);
+  const nextChange = getNextScheduleChange(activeDate, lookupArg);
+
+  // Ramadan 2027: the 2027 flyer provides NO Ramadan times — only the notice
+  // "Separate prayer timings will be provided for Ramadan from February 8 to
+  // March 9, 2027" / "Eidul Fitr is on March 10, 2027". MUSTY'S DECISION
+  // (2026-12-05): do NOT pause anything in this window. Keep using the
+  // NORMAL times (the last official entry, 5-Feb) for the board, countdown,
+  // NOW/Next, widget and alarms until he — or a user — uploads their own
+  // Ramadan timetable via the import feature. A custom timetable governs
+  // itself, so the notice only applies to the official table, and it is
+  // only a small notice (the #ramadan-notice card in the Times drawer) —
+  // it never replaces the times or stops the reminders.
+  const ramadanNotice =
+    appState.mode === 'tarbiyat' && activeTimetable.source === 'official' && isRamadanNoticePeriod(activeDate)
+      ? getRamadanNotice(activeDate)
+      : null;
 
   // Base times from either Tarbiyat 2026 table or Location Astronomical calculation
   const baseTimes =
@@ -632,16 +758,21 @@ function computeCurrentBoardData() {
 
   const skyState = getSkyState(currentMinutesFloat, sunriseMin, sunsetMin, tahajjudMin, fajrAstroMin);
 
+  // Subtitle keeps the NORMAL effective entry even in the Ramadan window
+  // (Musty, 2026-12-05: normal times until a Ramadan timetable is
+  // uploaded). The Ramadan notice is only the small card in the drawer.
   const subtitle =
     appState.mode === 'tarbiyat' && tableEntry
-      ? `${appState.shortAddress} • ${t('subtitle.effective')} ${tableEntry.label}`
-      : `${appState.cityName} • ${t('subtitle.prescribed')}`;
+        ? `${appState.shortAddress} • ${t('subtitle.effective')} ${tableEntry.label}${activeTimetable.source === 'custom' ? ` • ${activeTimetable.name}` : ''}`
+        : `${appState.cityName} • ${t('subtitle.prescribed')}`;
 
   return {
     now,
     activeDate,
     isFriday,
     table,
+    activeTimetable,
+    ramadanNotice,
     tableEntry,
     nextChange,
     times: finalTimes,
@@ -727,9 +858,29 @@ const SKY_ICONS = {
 
 let latestData = null;
 
+// Lag fix (Dec 2026): tick() runs every second, but most HUD strings
+// only change at minute/prayer boundaries. Writing textContent every
+// second — even with an identical string — forces style/layout work
+// in WebKit on every tick. Only touch the DOM when the value
+// actually changed. (The countdown timer is the exception: it ticks
+// every second by design and is assigned directly.)
+const _hudTextCache = {};
+function setHudText(el, key, value) {
+  if (!el || _hudTextCache[key] === value) return;
+  _hudTextCache[key] = value;
+  el.textContent = value;
+}
+
 function tick() {
   const data = computeCurrentBoardData();
   latestData = data;
+  syncTimetableToNative(data.activeTimetable);
+
+  // Ramadan notice: a small card in the Times drawer only. The board,
+  // countdown and alarms all keep running on the NORMAL (Feb 5) times
+  // until a Ramadan timetable is uploaded (Musty, 2026-12-05).
+  const elRamadanNotice = document.getElementById('ramadan-notice');
+  if (elRamadanNotice) elRamadanNotice.classList.toggle('hidden', !data.ramadanNotice);
 
   // Update 3D Board Canvas & Texture
   boardRenderer.render({
@@ -782,11 +933,11 @@ function tick() {
     data.sunsetMin
   );
 
-  // Update Top & Bottom HUD
-  elTopLocation.textContent = `${appState.mosqueName} • ${appState.cityName}`;
-  elSkyIcon.textContent = SKY_ICONS[data.skyState.phase] || '☀';
-  elSkyText.textContent = t(`sky.${data.skyState.phase}`);
-  elLiveClock.textContent = formatMinutes12h(Math.floor(data.currentMinutesFloat));
+  // Update Top & Bottom HUD (change-only — see setHudText).
+  setHudText(elTopLocation, 'topLocation', `${appState.mosqueName} • ${appState.cityName}`);
+  setHudText(elSkyIcon, 'skyIcon', SKY_ICONS[data.skyState.phase] || '☀');
+  setHudText(elSkyText, 'skyText', t(`sky.${data.skyState.phase}`));
+  setHudText(elLiveClock, 'liveClock', formatMinutes12h(Math.floor(data.currentMinutesFloat)));
 
   // "Now:" line above "Next:" (round 3.1): the current prayer in the
   // same light green as the current-prayer row on the board. The
@@ -799,34 +950,50 @@ function tick() {
   // line is replaced by the Sunnah-ghusl reminder; "Next: Jumu'ah" and
   // the countdown stay underneath.
   if (data.isFriday && data.nextPrayer && data.nextPrayer.key === 'zuhr') {
-    elHudNowLabel.textContent = t('hud.ghusl');
+    setHudText(elHudNowLabel, 'hudNow', t('hud.ghusl'));
     elHudNowLabel.classList.remove('hidden');
   } else if (data.currentPrayer) {
-    elHudNowLabel.textContent = t('hud.now', {
+    setHudText(elHudNowLabel, 'hudNow', t('hud.now', {
       label: data.currentPrayer.label,
       time: data.currentPrayer.displayTime
-    });
+    }));
     elHudNowLabel.classList.remove('hidden');
   } else {
     elHudNowLabel.classList.add('hidden');
   }
-  elHudNextLabel.textContent = t('hud.next', {
+  setHudText(elHudNextLabel, 'hudNext', t('hud.next', {
     label: data.nextPrayer.label,
     time: data.nextPrayer.displayTime
-  });
+  }));
   elHudTimer.textContent = data.countdownClock;
-  elHudTahajjud.textContent = data.skyState.isTahajjudActive
+  setHudText(elHudTahajjud, 'hudTahajjud', data.skyState.isTahajjudActive
     ? t('hud.tahajjudActive', { time: data.tahajjudStr, zenith: data.zenithStr })
-    : t('hud.tahajjud', { time: data.tahajjudStr, zenith: data.zenithStr });
+    : t('hud.tahajjud', { time: data.tahajjudStr, zenith: data.zenithStr }));
 
   // Location pill tooltip names the mosque it will give directions to.
-  elLocationPill.title = t('location.directions', { name: appState.mosqueName });
+  if (_hudTextCache.locationTitle !== appState.mosqueName) {
+    _hudTextCache.locationTitle = appState.mosqueName;
+    elLocationPill.title = t('location.directions', { name: appState.mosqueName });
+  }
 
-  elDrawerSubtitle.textContent = `${appState.mosqueName} • ${data.subtitle}`;
-  if (data.tableEntry) elActiveEff.textContent = data.tableEntry.label;
-  if (data.nextChange) elNextEff.textContent = data.nextChange.label;
+  setHudText(elDrawerSubtitle, 'drawerSubtitle', `${appState.mosqueName} • ${data.subtitle}`);
+  if (data.tableEntry) setHudText(elActiveEff, 'activeEff', data.tableEntry.label);
+  if (data.nextChange) setHudText(elNextEff, 'nextEff', data.nextChange.label);
+  // Ramadan window: active/next-change stay on the NORMAL entries
+  // (Feb 5 active, Mar 10 next) — Musty, 2026-12-05. The notice card
+  // above (ramadan-notice) carries the "separate timings" message.
+  // When a custom timetable is active, say so under "Timing Source"
+  // (the static HTML note describes the official table).
+  if (data.activeTimetable && data.activeTimetable.source === 'custom') {
+    const elSourceNote = document.getElementById('schedule-source-note');
+    if (elSourceNote) {
+      elSourceNote.textContent = `Using your uploaded timetable “${data.activeTimetable.name}” (${data.activeTimetable.year}). Switch back to the official table in “Import timetable from image / PDF” below.`;
+    }
+  }
 
-  // Check 20-minute pre-prayer Azan alarms (only in live clock mode)
+  // Check 20-minute pre-prayer Azan alarms (only in live clock mode).
+  // Ramadan 2027: NOT paused (Musty, 2026-12-05) — alarms keep firing
+  // on the normal (Feb 5) times until a Ramadan timetable is uploaded.
   if (appState.manualTimeMin === null) {
     alarmManager.checkAlarms({
       nowDate: data.now,
@@ -958,7 +1125,9 @@ const syncRoomBtn = () => {
 // Sky scrubber while the Close-up view is open — the board uses the full
 // viewport there, and the chrome fades back in on leaving (CSS,
 // body.closeup-view).
+let lastViewChangeAt = 0;
 mosqueScene.onViewModeChange = () => {
+  lastViewChangeAt = performance.now();
   syncRoomBtn();
   updateCloseupStrip();
   document.body.classList.toggle('closeup-view', mosqueScene.viewMode === 'closeup');
@@ -1192,10 +1361,17 @@ document.getElementById('btn-reset-overrides').addEventListener('click', () => {
   renderOverrideRows();
 });
 
-// 2026 Schedule Table List (Namaz Change Dates Only) & Date Preview
+// Schedule Table List (Namaz Change Dates Only) & Date Preview
 function renderScheduleTableList() {
   const container = document.getElementById('schedule-table-list');
-  const table = getNamazChangeEntries(appState.customTable || TARBIYAT_2026_SCHEDULE);
+  const activeTimetable = getBoardTimetable();
+  const table = getNamazChangeEntries(activeTimetable.table);
+  const tableLabel = document.querySelector('#tab-schedule details .details-summary .card-label');
+  if (tableLabel) {
+    tableLabel.textContent = activeTimetable.source === 'custom'
+      ? `${activeTimetable.name} — Effective Date Table`
+      : `${activeTimetable.table[0]?.date?.slice(0, 4) || ''} Effective Date Table`;
+  }
   const activeEntry = computeCurrentBoardData().tableEntry;
   container.innerHTML = '';
 
@@ -1243,12 +1419,15 @@ document.getElementById('btn-reset-date').addEventListener('click', () => {
 
 // Export / Import JSON Schedule (for 2027 updates!)
 document.getElementById('btn-export-json').addEventListener('click', () => {
-  const table = appState.customTable || TARBIYAT_2026_SCHEDULE;
+  const active = getBoardTimetable();
+  const table = active.table;
   const blob = new Blob([JSON.stringify(table, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'tarbiyat-prayer-schedule.json';
+  a.download = active.source === 'custom'
+    ? `${active.name.replace(/\s+/g, '-').toLowerCase()}-schedule.json`
+    : `tarbiyat-prayer-schedule-${table[0]?.date?.slice(0, 4) || ''}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
@@ -1259,11 +1438,15 @@ document.getElementById('input-import-json').addEventListener('change', async (e
   try {
     const parsed = JSON.parse(await file.text());
     if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].date && parsed[0].fajr) {
-      appState.customTable = parsed;
+      const year = Number(String(parsed[0].date).slice(0, 4)) || new Date().getFullYear();
+      saveCustomTimetable({ name: `Imported JSON ${year}`, year, rows: parsed, sourceFile: file.name });
+      setActiveTimetableSource('custom');
+      appState.customTable = null;
       saveState();
       tick();
       renderScheduleTableList();
       renderOverrideRows();
+      window.dispatchEvent(new CustomEvent('pb:timetable-changed'));
       alert(`Imported ${parsed.length} effective schedule dates successfully!`);
     } else {
       alert('Invalid schedule JSON format. Expected an array of { date, label, fajr, sunrise, zuhr, asr, sunset, maghrib, ishaa }.');
@@ -1505,7 +1688,26 @@ let wakeLockOn = false;
 const btnWakeLock = document.getElementById('btn-wakelock');
 btnWakeLock.addEventListener('click', async () => {
   wakeLockOn = await alarmManager.toggleWakeLock(!wakeLockOn);
+  appState.wakeLock = wakeLockOn;
+  saveState();
   btnWakeLock.textContent = wakeLockOn ? t('azan.wakelockOn') : t('azan.wakelockOff');
+});
+// Restore 'Keep screen on' after a reload if it was on (the Wake Lock API
+// releases the lock on reload / tab hide, so the setting must be re-requested).
+// Failures are silent by design (e.g. the page loaded in a hidden tab, or
+// the browser has no Wake Lock API) — the button then simply stays OFF.
+async function restoreWakeLock() {
+  if (!appState.wakeLock) return;
+  wakeLockOn = await alarmManager.toggleWakeLock(true);
+  btnWakeLock.textContent = wakeLockOn ? t('azan.wakelockOn') : t('azan.wakelockOff');
+  if (!wakeLockOn) {
+    appState.wakeLock = false;
+    saveState();
+  }
+}
+restoreWakeLock();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && appState.wakeLock && !wakeLockOn) restoreWakeLock();
 });
 
 // Sky Scrubber & 3D View Controls
@@ -1516,6 +1718,7 @@ const scrubberTimeLabel = document.getElementById('scrubber-time-label');
 function updateScrubberLabel() {
   if (appState.manualTimeMin === null) {
     scrubberTimeLabel.textContent = t('scrubber.liveClock');
+    if (latestData) skySlider.value = Math.floor(latestData.currentMinutesFloat);
   } else {
     scrubberTimeLabel.textContent = formatMinutes12h(appState.manualTimeMin);
   }
@@ -1549,6 +1752,9 @@ document.querySelectorAll('.scrubber-presets .chip-btn').forEach((btn) => {
     const d = latestData || computeCurrentBoardData();
     if (preset === 'live') {
       appState.manualTimeMin = null;
+      // Sync the thumb back to the live time (it used to stay at the preset).
+      skySlider.value = Math.floor(d.currentMinutesFloat);
+      saveState();
     } else if (preset === 'tahajjud') {
       appState.manualTimeMin = d.tahajjudMin + 15;
     } else if (preset === 'sunrise') {
@@ -1572,6 +1778,7 @@ const toggleMotion = document.getElementById('toggle-camera-motion');
 toggleMotion.checked = appState.motionEnabled;
 toggleMotion.addEventListener('change', (e) => {
   appState.motionEnabled = e.target.checked;
+  appState.motionExplicit = true;
   mosqueScene.setMotionEnabled(appState.motionEnabled);
   saveState();
 });
@@ -1805,7 +2012,16 @@ document.getElementById('btn-namaz-play-azan').addEventListener('click', () => {
 // Board taps: the scene itself zooms in from Room view on a board tap and
 // zooms out on a tap outside the board; onBoardTap only fires for a tap on
 // a prayer row in board view, which opens that prayer's detail sheet.
-mosqueScene.onBoardTap = (key) => openNamazSheet(key);
+// A tap that lands mid-zoom (600 ms transition + 150 ms fallback = 750 ms)
+// is deferred until the camera settles instead of being dropped.
+mosqueScene.onBoardTap = (key) => {
+  const sinceZoom = performance.now() - lastViewChangeAt;
+  if (sinceZoom < 750) {
+    setTimeout(() => openNamazSheet(key), 750 - sinceZoom);
+  } else {
+    openNamazSheet(key);
+  }
+};
 
 // Initial render & 1-second live heartbeat
 syncModeButtons();

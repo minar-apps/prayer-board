@@ -206,6 +206,7 @@ const I18N = {
     'hud.flat': 'Flat',
     'hud.sky': 'Sky',
     'hud.calm': 'Calm',
+    'hud.mosques': 'Mosques',
     'hud.settings': 'Settings',
     'countdown.next': 'Next: {label} — {time}',
     'subtitle.effective': 'Effective',
@@ -362,6 +363,7 @@ const I18N = {
     'hud.flat': 'سادہ بورڈ',
     'hud.sky': 'آسمان',
     'hud.calm': 'سکون',
+    'hud.mosques': 'مساجد',
     'hud.settings': 'ترتیبات',
     'countdown.next': 'اگلی نماز: {label} — {time}',
     'subtitle.effective': 'نافذ',
@@ -1289,6 +1291,22 @@ function cycleView() {
 // Board view, tap on the board but on no prayer row: advance to Close-up.
 mosqueScene.onBoardTapMiss = () => mosqueScene.setViewMode('closeup');
 on('btn-open-settings', 'click', () => openDrawer('settings'));
+// Bottom HUD Mosques button: one tap from the board straight to the
+// nearest-mosques list (previously buried in Settings). Opens the
+// drawer on the Settings tab, expands the Mosques section and scrolls
+// it into view. Also reachable by deep link (#mosques / ?mosques),
+// e.g. from the contact card.
+function openMosques() {
+  openDrawer('settings');
+  const section = document.getElementById('mosques-section');
+  if (!section) return;
+  section.open = true;
+  requestAnimationFrame(() => section.scrollIntoView({ block: 'start' }));
+}
+on('btn-open-mosques', 'click', openMosques);
+if (location.hash === '#mosques' || new URLSearchParams(location.search).has('mosques')) {
+  openMosques();
+}
 // Language switch (top bar + top of Settings): flips the whole board EN ↔ UR.
 const toggleLang = () => setLang(appState.lang === 'ur' ? 'en' : 'ur');
 on('btn-lang-toggle', 'click', toggleLang);

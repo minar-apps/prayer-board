@@ -171,6 +171,9 @@
           <button id="btn-toggle-room" class="hud-btn" title="See the whole mosque room, both windows" aria-pressed="false">
             🪟 Room
           </button>
+          <button id="btn-open-mosques" class="hud-btn hud-btn-mosques" title="Nearest Ahmadiyya mosques & Namaz centres">
+            📍 <span data-i18n="hud.mosques">Mosques</span>
+          </button>
           <button id="btn-open-settings" class="hud-btn" title="Mosques, Azan & 3D View settings">
             ⚙ <span data-i18n="hud.settings">Settings</span>
           </button>
@@ -279,7 +282,7 @@
               <p class="helper-text" data-i18n="settings.guideHelp">Step-by-step pictures: install the board on iPhone or Android, and how to use it.</p>
             </div>
 
-            <details class="panel-card details-card" open>
+            <details class="panel-card details-card" id="mosques-section" open>
               <summary class="details-summary"><span class="card-label" data-i18n="mosques.title">Mosques — Location &amp; Nearest</span></summary>
               <div class="panel-card-inner">
                 <div class="panel-card">

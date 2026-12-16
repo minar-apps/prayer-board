@@ -197,9 +197,13 @@ export function computeTahajjudFromMin(sunsetMin, fajrMin) {
  */
 export function getSkyState(currentMinutes, sunriseMin, sunsetMin, tahajjudMin, fajrMin) {
   const m = ((currentMinutes % 1440) + 1440) % 1440;
+  const isTahajjudActive =
+    tahajjudMin <= fajrMin
+      ? (m >= tahajjudMin && m < fajrMin)
+      : (m >= tahajjudMin || m < fajrMin);
 
   let phase = 'Night';
-  if (m >= tahajjudMin && m < fajrMin) {
+  if (isTahajjudActive) {
     phase = 'Tahajjud';
   } else if (m >= fajrMin && m < sunriseMin - 20) {
     phase = 'Dawn';
@@ -230,12 +234,7 @@ export function getSkyState(currentMinutes, sunriseMin, sunsetMin, tahajjudMin, 
     sunElevation = -Math.min(1, nearestEdge / 90);
   }
 
-  const isTahajjudActive =
-    tahajjudMin < fajrMin
-      ? m >= tahajjudMin && m < fajrMin
-      : m >= tahajjudMin || m < fajrMin;
-
-  return {
+    return {
     phase,
     sunElevation, // -1 (deep night) .. 0 (horizon) .. +1 (noon)
     isDay: m >= sunriseMin && m <= sunsetMin,

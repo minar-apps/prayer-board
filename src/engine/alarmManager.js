@@ -168,7 +168,8 @@ export class AlarmManager {
    */
   async checkAlarms({ nowDate, currentMinutes, prayersList, enabledMap, leadMinutes = 20, masterEnabled = true }) {
     if (!masterEnabled) return;
-    const dayKey = nowDate.toISOString().slice(0, 10);
+    // Local YYYY-MM-DD (not UTC toISOString, which rolls over to tomorrow at 7-8 PM EST)
+    const dayKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
 
     for (const p of prayersList) {
       if (!enabledMap[p.key] || p.minutes === null) continue;

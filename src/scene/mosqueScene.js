@@ -19,6 +19,8 @@
  * because only its layout geometry matters for hit-testing.
  */
 
+import { AmbientAtmosphere } from './ambientAtmosphere.js';
+
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
@@ -185,31 +187,20 @@ export class MosqueScene {
     // below it. Round 3.3 reverts to per-photo quads, his explicit
     // trade-off: the card fills the frame, and follows the frame when
     // the photo changes between day and night.)
+    // Exact normalized inner corners of the dark bronze-framed display screen
+    // in the new Western Ahmadiyya mosque prayer hall (pixel-aligned across all
+    // 4 renders to within ~1px so the board never drifts between day and night).
+    const westernQuad = [
+      [0.5318, 0.2913], // Top-Left     (476.5, 349.5) px
+      [0.6975, 0.2646], // Top-Right    (625.0, 317.5) px
+      [0.6975, 0.4950], // Bottom-Right (625.0, 594.0) px
+      [0.5329, 0.5038]  // Bottom-Left  (477.5, 604.5) px
+    ];
     this.quadByPhoto = {
-      daylight: [
-        [0.4196, 0.2808], // Top-Left     (376, 337) px
-        [0.7400, 0.2308], // Top-Right    (663, 277) px
-        [0.7400, 0.6125], // Bottom-Right (663, 735) px
-        [0.4196, 0.6233] // Bottom-Left  (376, 748) px
-      ],
-      sunrise: [
-        [0.4196, 0.2683], // (376, 322) px
-        [0.7400, 0.2167], // (663, 260) px
-        [0.7400, 0.6200], // (663, 744) px
-        [0.4196, 0.6317] // (376, 758) px
-      ],
-      sunset: [
-        [0.4196, 0.2533], // (376, 304) px
-        [0.7400, 0.1925], // (663, 231) px
-        [0.7400, 0.5850], // (663, 702) px
-        [0.4196, 0.5967] // (376, 716) px
-      ],
-      night: [
-        [0.4196, 0.2450], // (376, 294) px
-        [0.7400, 0.1942], // (663, 233) px
-        [0.7400, 0.5783], // (663, 694) px
-        [0.4196, 0.5908] // (376, 709) px
-      ]
+      daylight: westernQuad,
+      sunrise:  westernQuad,
+      sunset:   westernQuad,
+      night:    westernQuad
     };
     // Current blended quad (starts at daylight).
     this.quadNorm = this.quadByPhoto.daylight;
@@ -393,6 +384,18 @@ export class MosqueScene {
     });
 
     this.stage.appendChild(this.hitLayer);
+
+    // Calming living atmosphere (sunbeam dust motes, pendant lamp glow, live window weather)
+    this.atmosphere = new AmbientAtmosphere(this.stage);
+    this.calmMode = false;
+  }
+
+  /** Toggle serene Sanctuary / Calm Mode pacing for the 3D hall. */
+  setCalmMode(active) {
+    this.calmMode = !!active;
+    if (this.atmosphere?.root) {
+      this.atmosphere.root.classList.toggle('is-calm', this.calmMode);
+    }
   }
 
   /** Switch between 'room' (default), 'board' (close-up) and 'closeup'
@@ -455,12 +458,22 @@ export class MosqueScene {
       if (vw / vh > imgAspect) {
         stageH = vh * ROOM_ZOOM;
         stageW = stageH * imgAspect;
+        marginL = -stageW / 2;
+        marginT = -stageH / 2;
       } else {
-        stageW = vw * ROOM_ZOOM;
-        stageH = stageW / imgAspect;
+        // Portrait phones (vw/vh < 0.7467): fill 100% of the phone height
+        // edge-to-edge (zero top/bottom letterbox bars) and center horizontally
+        // on the mihrab + arched window + prayer board (focusX ≈ 0.49),
+        // keeping the entire prayer board comfortably inside the screen.
+        stageH = vh * ROOM_ZOOM;
+        stageW = stageH * imgAspect;
+        const focusX = 0.49;
+        const rawMarginL = -focusX * stageW;
+        const minMarginL = vw / 2 - stageW;
+        const maxMarginL = -vw / 2;
+        marginL = clamp(rawMarginL, minMarginL, maxMarginL);
+        marginT = -stageH / 2;
       }
-      marginL = -stageW / 2;
-      marginT = -stageH / 2;
     } else if (mode === 'board') {
       // Board view — GROW IN PLACE (round 3.1): the close-up zooms about
       // the card's own centre. The card centre stays where it is in Room
@@ -1403,6 +1416,9 @@ export class MosqueScene {
    * based on current time of day, sunrise, and sunset.
    */
   updateLighting(skyState, currentMinutes, sunriseMin, sunsetMin) {
+    if (skyState?.phase && this.atmosphere) {
+      this.atmosphere.setPhase(skyState.phase);
+    }
     const m = ((currentMinutes % 1440) + 1440) % 1440;
     const noon = (sunriseMin + sunsetMin) / 2;
 
@@ -1722,8 +1738,9 @@ export class MosqueScene {
     const breatheScale =
       (this.motionEnabled ? 1.0 + Math.sin(t * 0.22) * 0.012 : 1.0) * this.zoomCurrent;
 
-    const rotY = breatheRotY + this.pointer.x * 2.2 + this.dragOffset.x;
-    const rotX = breatheRotX - this.pointer.y * 1.2 - this.dragOffset.y;
+    const calmDamp = this.calmMode ? 0.55 : 1.0;
+    const rotY = breatheRotY * calmDamp + this.pointer.x * (this.calmMode ? 1.1 : 2.2) + this.dragOffset.x;
+    const rotX = breatheRotX * calmDamp - this.pointer.y * (this.calmMode ? 0.6 : 1.2) - this.dragOffset.y;
     const tx = -rotY * 2.8;
     const ty = rotX * 2.2;
 

@@ -34,6 +34,7 @@ import {
 import { BoardCanvasRenderer } from './scene/boardCanvas.js';
 import { MosqueScene } from './scene/mosqueScene.js';
 import { AlarmManager } from './engine/alarmManager.js';
+import { CalmManager } from './engine/calmManager.js';
 
 const STORAGE_KEY = 'baitul_ghaffar_prayer_board_v1';
 
@@ -62,11 +63,13 @@ function loadState() {
       tahajjud: false
     },
     volume: 0.85,
+    calmVolume: 0.55,
     // QUALITY FIRST (Dec 2026, Musty): breathing motion is ON by
     // default on every device, as the original was — the phone calm
     // mode that switched it off is reverted. The toggle in Settings
     // ("Gentle Ambient Camera Motion") is still the user's off switch.
     motionEnabled: true,
+    flatView: false,
     wakeLock: false, // 'Keep screen on' — restored on load (see wake-lock block)
     lang: 'en' // 'en' | 'ur' — whole-board language (English / Urdu)
   };
@@ -200,7 +203,9 @@ const I18N = {
     'hud.room': 'Room',
     'hud.board': 'Board',
     'hud.closeup': 'Close-up',
+    'hud.flat': 'Flat',
     'hud.sky': 'Sky',
+    'hud.calm': 'Calm',
     'hud.settings': 'Settings',
     'countdown.next': 'Next: {label} — {time}',
     'subtitle.effective': 'Effective',
@@ -277,6 +282,7 @@ const I18N = {
     'scrubber.sunrise': 'Sunrise',
     'scrubber.noon': 'Daylight',
     'scrubber.sunset': 'Sunset',
+    'scrubber.night': '9:42 PM',
     'scrubber.live': '● Live',
     'alarm.title': '🕌 Prayer Reminder',
     'alarm.sub': 'Next prayer starts in 20 minutes',
@@ -303,7 +309,32 @@ const I18N = {
     'prohibited.zenith': 'zenith',
     'prohibited.sunset': 'sunset',
     'prohibited.afterAsr': 'No prayers until sunset',
-    'prohibited.afterAsrCond': "If you have prayed 'Asr — 'Asr can still be prayed"
+    'prohibited.afterAsrCond': "If you have prayed 'Asr — 'Asr can still be prayed",
+    'ramadan.title': 'Ramadan 2027',
+    'ramadan.line1': 'Separate prayer timings will be provided for Ramadan from February 8 to March 9, 2027.',
+    'ramadan.line2': 'Eidul Fitr is on March 10, 2027. Times shown are the regular times until a Ramadan timetable is uploaded — use “Import timetable from image / PDF” below to add one.',
+    'times.importTitle': 'Import timetable from image / PDF',
+    'times.importHelp': 'Upload a photo or PDF of a timetable (for example the 2027 Baitul Islam flyer). You check every row before it is saved, and you can switch back to the official timetable at any time.',
+    'times.customActive': 'Using your uploaded timetable “{name}” ({year}). Switch back to the official table in “Import timetable from image / PDF” below.',
+    'calm.settingsTitle': 'Calm Sanctuary Mode — Darood Sharif',
+    'calm.audioLabel': 'Sanctuary Recitation',
+    'calm.settingsHelp': 'Hides the interface, slows the room into a serene breathing sanctuary, and softly loops Darood Sharif. Automatically pauses when Azan plays and resumes afterward.',
+    'calm.enterBtn': '✦ Enter Calm Sanctuary Mode',
+    'calm.pickAudio': '🎵 Choose Custom Audio File (MP3 / M4A)',
+    'calm.resetAudio': '↺ Reset to Darood Sharif',
+    'calm.breath': 'Breathe',
+    'calm.breatheIn': 'Breathe in…',
+    'calm.breatheOut': 'Breathe out…',
+    'calm.timerOff': '∞',
+    'calm.exit': 'Exit',
+    'calm.ducked': 'Paused for Azan…',
+    'calm.timerDone': 'Calm timer finished — recitation gently faded out.',
+    'display.title': 'Display Style',
+    'top.immersive': 'Immersive',
+    'top.flat': 'Flat',
+    'display.room': '3D Mosque Room',
+    'display.flat': 'Flat Board Only',
+    'display.help': 'Choose between the 3D mosque room or a clean, flat view of just the prayer board.'
   },
   ur: {
     'prayer.fajr': 'فجر',
@@ -328,7 +359,9 @@ const I18N = {
     'hud.room': 'کمرہ',
     'hud.board': 'بورڈ',
     'hud.closeup': 'قریب سے',
+    'hud.flat': 'سادہ بورڈ',
     'hud.sky': 'آسمان',
+    'hud.calm': 'سکون',
     'hud.settings': 'ترتیبات',
     'countdown.next': 'اگلی نماز: {label} — {time}',
     'subtitle.effective': 'نافذ',
@@ -405,6 +438,7 @@ const I18N = {
     'scrubber.sunrise': 'طلوع آفتاب',
     'scrubber.noon': 'دن کی روشنی',
     'scrubber.sunset': 'غروب آفتاب',
+    'scrubber.night': '9:42 PM',
     'scrubber.live': '● براہ راست',
     'alarm.title': '🕌 نماز کی یاد دہانی',
     'alarm.sub': 'اگلی نماز 20 منٹ میں شروع ہوگی',
@@ -431,7 +465,32 @@ const I18N = {
     'prohibited.zenith': 'زوال',
     'prohibited.sunset': 'غروب آفتاب',
     'prohibited.afterAsr': 'غروبِ آفتاب تک کوئی نماز نہیں',
-    'prohibited.afterAsrCond': 'اگر آپ نے عصر پڑھ لی ہے تو — عصر ابھی پڑھی جا سکتی ہے'
+    'prohibited.afterAsrCond': 'اگر آپ نے عصر پڑھ لی ہے تو — عصر ابھی پڑھی جا سکتی ہے',
+    'ramadan.title': 'رمضان 2027',
+    'ramadan.line1': 'رمضان کے لیے 8 فروری سے 9 مارچ 2027 تک الگ اوقاتِ نماز فراہم کیے جائیں گے۔',
+    'ramadan.line2': 'عید الفطر 10 مارچ 2027 کو ہے۔ رمضان کا جدول اپ لوڈ ہونے تک معمول کے اوقات دکھائے جا رہے ہیں — نیچے “تصویر / PDF سے جدول درآمد کریں” استعمال کریں۔',
+    'times.importTitle': 'تصویر / PDF سے جدول درآمد کریں',
+    'times.importHelp': 'کسی بھی جدول کی تصویر یا PDF اپ لوڈ کریں (مثلاً 2027 کا بیت الاسلام جدول)۔ محفوظ کرنے سے پہلے ہر سطر کی جانچ کر سکتے ہیں، اور کسی بھی وقت سرکاری جدول پر واپس جا سکتے ہیں۔',
+    'times.customActive': 'آپ کا اپ لوڈ کردہ جدول “{name}” ({year}) استعمال ہو رہا ہے۔ سرکاری جدول پر واپس جانے کے لیے نیچے “تصویر / PDF سے جدول درآمد کریں” کھولیں۔',
+    'calm.settingsTitle': 'پُرسکون موڈ — درود شریف',
+    'calm.audioLabel': 'پُرسکون تلاوت / درود شریف',
+    'calm.settingsHelp': 'اسکرین صاف کر کے کمرے کو پُرسکون بنا دیتا ہے اور درود شریف آہستگی سے چلاتا ہے۔ اذان کے وقت خودکار طور پر رک جاتا ہے اور بعد میں دوبارہ شروع ہو جاتا ہے۔',
+    'calm.enterBtn': '✦ پُرسکون موڈ شروع کریں',
+    'calm.pickAudio': '🎵 اپنی آڈیو فائل منتخب کریں (MP3 / M4A)',
+    'calm.resetAudio': '↺ واپس درود شریف پر لگائیں',
+    'calm.breath': 'سانس',
+    'calm.breatheIn': 'آہستہ سانس لیں…',
+    'calm.breatheOut': 'آہستہ سانس چھوڑیں…',
+    'calm.timerOff': '∞',
+    'calm.exit': 'بند کریں',
+    'calm.ducked': 'اذان کے لیے موقوف…',
+    'calm.timerDone': 'ٹائمر مکمل ہو گیا — آواز آہستگی سے بند کر دی گئی۔',
+    'display.title': 'ڈسپلے انداز',
+    'top.immersive': 'کمرہ',
+    'top.flat': 'سادہ',
+    'display.room': 'تھری ڈی مسجد کمرہ',
+    'display.flat': 'صرف سادہ بورڈ',
+    'display.help': 'تھری ڈی مسجد کے کمرے یا صرف سادہ اور صاف نماز بورڈ میں سے منتخب کریں۔'
   }
 };
 
@@ -512,6 +571,8 @@ boardRenderer.onReady = () => tick();
 
 const alarmManager = new AlarmManager();
 alarmManager.setVolume(appState.volume);
+
+const calmManager = new CalmManager({ volume: appState.calmVolume ?? 0.55 });
 
 // Register PWA Service Worker. Check for an update on load and
 // whenever the page becomes visible again, so a returning visitor
@@ -916,6 +977,7 @@ function tick() {
   }
   mosqueScene.setProhibitedBar(barText, appState.lang === 'ur');
   mosqueScene.refreshBoardTexture();
+  syncFlatBoardCanvas(barText);
   // Close-up view (third zoom stage): the 3D wall bar above the board
   // is cropped out at that zoom, so mirror its text in the DOM red
   // strip at the top of the screen whenever the close-up is open.
@@ -984,10 +1046,24 @@ function tick() {
   // above (ramadan-notice) carries the "separate timings" message.
   // When a custom timetable is active, say so under "Timing Source"
   // (the static HTML note describes the official table).
-  if (data.activeTimetable && data.activeTimetable.source === 'custom') {
+  {
     const elSourceNote = document.getElementById('schedule-source-note');
     if (elSourceNote) {
-      elSourceNote.textContent = `Using your uploaded timetable “${data.activeTimetable.name}” (${data.activeTimetable.year}). Switch back to the official table in “Import timetable from image / PDF” below.`;
+      const isCustom = !!(data.activeTimetable && data.activeTimetable.source === 'custom');
+      const noteKey = isCustom
+        ? `custom:${appState.lang}:${data.activeTimetable.name}:${data.activeTimetable.year}`
+        : `official:${appState.lang}`;
+      if (_hudTextCache.sourceNote !== noteKey) {
+        _hudTextCache.sourceNote = noteKey;
+        if (isCustom) {
+          elSourceNote.textContent = t('times.customActive', {
+            name: data.activeTimetable.name,
+            year: data.activeTimetable.year
+          });
+        } else {
+          elSourceNote.innerHTML = t('times.note');
+        }
+      }
     }
   }
 
@@ -1018,7 +1094,10 @@ alarmManager.onPlaybackChange = (playing) => {
   // (e.g. the browser blocked the timer-triggered play).
   const dismissBtn = document.getElementById('btn-dismiss-alarm');
   if (dismissBtn) dismissBtn.textContent = playing ? t('alarm.stop') : t('azan.play');
-  if (!playing) {
+  if (playing) {
+    calmManager.duckForAzan();
+  } else {
+    calmManager.restoreAfterAzan();
     elAlarmBanner.classList.add('hidden');
   }
 };
@@ -1107,6 +1186,12 @@ document.getElementById('btn-close-drawer').addEventListener('click', closeDrawe
 const elRoomBtn = document.getElementById('btn-toggle-room');
 const syncRoomBtn = () => {
   if (!elRoomBtn) return;
+  if (appState.flatView) {
+    elRoomBtn.classList.add('active');
+    elRoomBtn.setAttribute('aria-pressed', 'true');
+    elRoomBtn.textContent = `🪟 ${t('hud.room')}`;
+    return;
+  }
   const isRoom = mosqueScene.isRoomView();
   elRoomBtn.classList.toggle('active', isRoom);
   elRoomBtn.setAttribute('aria-pressed', String(isRoom));
@@ -1141,7 +1226,11 @@ on('btn-close-closeup', 'click', () => {
 if (elRoomBtn) {
   elRoomBtn.addEventListener('click', () => {
     closeNamazSheet();
-    cycleView();
+    if (appState.flatView) {
+      setFlatView(false);
+    } else {
+      cycleView();
+    }
   });
 }
 
@@ -1488,6 +1577,7 @@ function renderNearestMosques() {
       appState.lng = m.lng;
       appState.tz = m.tz;
       saveState();
+      mosqueScene.atmosphere?.fetchLiveWeather(appState.lat, appState.lng);
       tick();
       renderNearestMosques();
       renderOverrideRows();
@@ -1549,6 +1639,7 @@ document.getElementById('btn-city-search').addEventListener('click', async () =>
         }
         resultsEl.classList.add('hidden');
         saveState();
+        mosqueScene.atmosphere?.fetchLiveWeather(appState.lat, appState.lng);
         tick();
         renderNearestMosques();
         renderOverrideRows();
@@ -1591,6 +1682,7 @@ document.getElementById('btn-detect-gps').addEventListener('click', () => {
         syncModeButtons();
       }
       saveState();
+      mosqueScene.atmosphere?.fetchLiveWeather(appState.lat, appState.lng);
       tick();
       renderNearestMosques();
       renderOverrideRows();
@@ -2023,15 +2115,298 @@ mosqueScene.onBoardTap = (key) => {
   }
 };
 
+
+// ---- Live Window Weather Pill (Open-Meteo, silent offline) ----
+const elSkyWeather = document.getElementById('sky-weather-text');
+const WEATHER_ICONS = { clear: '', cloudy: '☁', rain: '🌧', snow: '❄' };
+if (mosqueScene.atmosphere) {
+  mosqueScene.atmosphere.onWeatherUpdate = (info) => {
+    if (!elSkyWeather || !info) return;
+    const icon = WEATHER_ICONS[info.mode] || '';
+    elSkyWeather.textContent = `• ${icon ? icon + ' ' : ''}${info.tempC}°C`;
+    elSkyWeather.classList.remove('hidden');
+  };
+  mosqueScene.atmosphere.fetchLiveWeather(appState.lat, appState.lng);
+}
+
+// ---- Calm / Sanctuary Mode (Darood Sharif + Serene Atmosphere) ----
+const elBtnToggleCalm = document.getElementById('btn-toggle-calm');
+const elCalmDock = document.getElementById('calm-dock');
+const elCalmTrackTitle = document.getElementById('calm-track-title');
+const elCalmTrackSub = document.getElementById('calm-track-sub');
+const elCalmSettingsTitle = document.getElementById('calm-settings-title');
+const elCalmSettingsSub = document.getElementById('calm-settings-sub');
+const elBtnCalmPlay = document.getElementById('btn-calm-play');
+const elCalmVolume = document.getElementById('calm-volume');
+const elBtnCalmBreath = document.getElementById('btn-calm-breath');
+const elCalmBreathRing = document.getElementById('calm-breath-ring');
+const elCalmBreathLabel = document.getElementById('calm-breath-label');
+const elBtnCalmTimer = document.getElementById('btn-calm-timer');
+const elCalmTimerLabel = document.getElementById('calm-timer-label');
+const elBtnResetCalmAudio = document.getElementById('btn-reset-calm-audio');
+
+let calmAcquiredWakeLock = false;
+let breathGuideOn = false;
+let breathTimerId = null;
+const TIMER_PRESETS = [0, 10, 20, 30];
+
+if (elCalmVolume) elCalmVolume.value = String(appState.calmVolume ?? 0.55);
+
+function syncCalmUI(state) {
+  const active = state.active;
+  document.body.classList.toggle('calm-mode', active);
+  if (elCalmDock) elCalmDock.classList.toggle('hidden', !active);
+  if (elBtnToggleCalm) {
+    elBtnToggleCalm.classList.toggle('active', active);
+    elBtnToggleCalm.setAttribute('aria-pressed', String(active));
+  }
+  if (elBtnCalmPlay) {
+    elBtnCalmPlay.textContent = state.isPlaying ? '⏸' : '▶';
+    elBtnCalmPlay.classList.toggle('is-playing', state.isPlaying);
+  }
+  if (elCalmTrackTitle) elCalmTrackTitle.textContent = state.trackTitle;
+  if (elCalmTrackSub) {
+    elCalmTrackSub.textContent = state.isDucked ? t('calm.ducked') : state.trackSubtitle;
+  }
+  if (elCalmSettingsTitle) elCalmSettingsTitle.textContent = state.trackTitle;
+  if (elCalmSettingsSub) elCalmSettingsSub.textContent = state.trackSubtitle;
+  if (elBtnResetCalmAudio) {
+    elBtnResetCalmAudio.classList.toggle('hidden', !state.isCustomTrack);
+  }
+}
+
+calmManager.onStateChange = syncCalmUI;
+calmManager.onTimerTick = (remSec) => {
+  if (!elCalmTimerLabel) return;
+  if (!remSec || remSec <= 0) {
+    elCalmTimerLabel.textContent = t('calm.timerOff');
+    return;
+  }
+  const m = Math.floor(remSec / 60);
+  const s = remSec % 60;
+  elCalmTimerLabel.textContent = `${m}:${String(s).padStart(2, '0')}`;
+};
+calmManager.onTimerComplete = () => {
+  showToast(t('calm.timerDone'), 4500);
+};
+
+function stopBreathGuide() {
+  breathGuideOn = false;
+  if (breathTimerId) {
+    clearTimeout(breathTimerId);
+    breathTimerId = null;
+  }
+  if (elCalmBreathRing) {
+    elCalmBreathRing.classList.add('hidden');
+    elCalmBreathRing.classList.remove('is-inhaling', 'is-exhaling');
+  }
+  if (elBtnCalmBreath) {
+    elBtnCalmBreath.classList.remove('active');
+    elBtnCalmBreath.setAttribute('aria-pressed', 'false');
+  }
+}
+
+function runBreathCycle(inhale = true) {
+  if (!breathGuideOn || !elCalmBreathRing) return;
+  elCalmBreathRing.classList.toggle('is-inhaling', inhale);
+  elCalmBreathRing.classList.toggle('is-exhaling', !inhale);
+  if (elCalmBreathLabel) {
+    elCalmBreathLabel.textContent = inhale ? t('calm.breatheIn') : t('calm.breatheOut');
+  }
+  breathTimerId = setTimeout(() => runBreathCycle(!inhale), inhale ? 4000 : 6000);
+}
+
+function toggleBreathGuide() {
+  if (breathGuideOn) {
+    stopBreathGuide();
+    return;
+  }
+  breathGuideOn = true;
+  if (elCalmBreathRing) elCalmBreathRing.classList.remove('hidden');
+  if (elBtnCalmBreath) {
+    elBtnCalmBreath.classList.add('active');
+    elBtnCalmBreath.setAttribute('aria-pressed', 'true');
+  }
+  runBreathCycle(true);
+}
+
+async function enterCalmMode() {
+  closeDrawer();
+  closeNamazSheet();
+  if (scrubberBar && !scrubberBar.classList.contains('hidden')) {
+    scrubberBar.classList.add('hidden');
+    const skyBtn = document.getElementById('btn-toggle-sky');
+    if (skyBtn) {
+      skyBtn.classList.remove('active');
+      skyBtn.setAttribute('aria-pressed', 'false');
+    }
+  }
+  if (mosqueScene.viewMode === 'closeup') {
+    mosqueScene.setViewMode('room');
+  }
+  mosqueScene.setCalmMode(true);
+  if (!wakeLockOn) {
+    const acquired = await alarmManager.toggleWakeLock(true);
+    if (acquired) calmAcquiredWakeLock = true;
+  }
+  await calmManager.enter();
+}
+
+async function exitCalmMode() {
+  stopBreathGuide();
+  mosqueScene.setCalmMode(false);
+  calmManager.exit();
+  if (calmAcquiredWakeLock) {
+    calmAcquiredWakeLock = false;
+    if (!appState.wakeLock) {
+      await alarmManager.toggleWakeLock(false);
+    }
+  }
+}
+
+on('btn-toggle-calm', 'click', () => {
+  if (calmManager.active) exitCalmMode();
+  else enterCalmMode();
+});
+on('btn-enter-calm-settings', 'click', () => enterCalmMode());
+on('btn-exit-calm', 'click', () => exitCalmMode());
+on('btn-calm-play', 'click', () => calmManager.togglePlayback());
+on('btn-calm-breath', 'click', () => toggleBreathGuide());
+on('btn-calm-timer', 'click', () => {
+  const idx = TIMER_PRESETS.indexOf(calmManager.timerMinutes);
+  const nextMins = TIMER_PRESETS[(idx + 1) % TIMER_PRESETS.length];
+  calmManager.setTimerMinutes(nextMins);
+});
+if (elCalmVolume) {
+  elCalmVolume.addEventListener('input', (e) => {
+    const v = parseFloat(e.target.value);
+    appState.calmVolume = v;
+    calmManager.setVolume(v);
+    saveState();
+  });
+}
+on('input-calm-audio', 'change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  calmManager.setCustomAudioFile(file);
+  e.target.value = '';
+});
+on('btn-reset-calm-audio', 'click', () => calmManager.resetToDefaultAudio());
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && calmManager.active) {
+    exitCalmMode();
+  }
+});
+
+
+// ---- Flat Board View (standalone board without 3D mosque room) ----
+const elFlatBoardView = document.getElementById('flat-board-view');
+const elFlatBoardCanvas = document.getElementById('flat-board-canvas');
+const elFlatProhibitedBar = document.getElementById('flat-prohibited-bar');
+const elBtnDisplayRoom = document.getElementById('btn-display-room');
+const elBtnDisplayFlat = document.getElementById('btn-display-flat');
+const elBtnTopImmersive = document.getElementById('btn-top-immersive');
+const elBtnTopFlat = document.getElementById('btn-top-flat');
+const flatBoardCtx = elFlatBoardCanvas ? elFlatBoardCanvas.getContext('2d') : null;
+let lastFlatCanvasVersion = -1;
+let lastFlatBarText = null;
+
+function syncFlatBoardCanvas(barText = null) {
+  if (!appState.flatView) return;
+  if (flatBoardCtx && boardRenderer.version !== lastFlatCanvasVersion) {
+    lastFlatCanvasVersion = boardRenderer.version;
+    flatBoardCtx.clearRect(0, 0, elFlatBoardCanvas.width, elFlatBoardCanvas.height);
+    flatBoardCtx.drawImage(boardRenderer.canvas, 0, 0);
+  }
+  if (elFlatProhibitedBar && barText !== lastFlatBarText) {
+    lastFlatBarText = barText;
+    if (barText) {
+      const [mainLine, subLine] = String(barText).split('\n');
+      elFlatProhibitedBar.textContent = mainLine || '';
+      if (subLine) {
+        const sub = document.createElement('span');
+        sub.className = 'flat-prohibited-sub';
+        sub.textContent = subLine;
+        elFlatProhibitedBar.appendChild(sub);
+      }
+      elFlatProhibitedBar.classList.remove('hidden');
+    } else {
+      elFlatProhibitedBar.classList.add('hidden');
+    }
+  }
+}
+
+function setFlatView(enabled, { persist = true } = {}) {
+  appState.flatView = !!enabled;
+  if (persist) saveState();
+  document.body.classList.toggle('flat-view', appState.flatView);
+  if (elFlatBoardView) elFlatBoardView.classList.toggle('hidden', !appState.flatView);
+  if (elBtnDisplayRoom) elBtnDisplayRoom.classList.toggle('active', !appState.flatView);
+  if (elBtnDisplayFlat) elBtnDisplayFlat.classList.toggle('active', appState.flatView);
+  if (elBtnTopImmersive) {
+    elBtnTopImmersive.classList.toggle('active', !appState.flatView);
+    elBtnTopImmersive.setAttribute('aria-pressed', String(!appState.flatView));
+  }
+  if (elBtnTopFlat) {
+    elBtnTopFlat.classList.toggle('active', appState.flatView);
+    elBtnTopFlat.setAttribute('aria-pressed', String(appState.flatView));
+  }
+  if (appState.flatView) {
+    if (scrubberBar && !scrubberBar.classList.contains('hidden')) {
+      scrubberBar.classList.add('hidden');
+      const skyBtn = document.getElementById('btn-toggle-sky');
+      if (skyBtn) {
+        skyBtn.classList.remove('active');
+        skyBtn.setAttribute('aria-pressed', 'false');
+      }
+    }
+    lastFlatCanvasVersion = -1;
+    syncFlatBoardCanvas(closeupBarText);
+  }
+  syncRoomBtn();
+}
+
+on('btn-display-room', 'click', () => setFlatView(false));
+on('btn-display-flat', 'click', () => setFlatView(true));
+on('btn-top-immersive', 'click', () => setFlatView(false));
+on('btn-top-flat', 'click', () => setFlatView(true));
+
+// Tap a prayer row on the Flat Board to open the same Namaz detail sheet
+if (elFlatBoardCanvas) {
+  elFlatBoardCanvas.addEventListener('click', (e) => {
+    if (!appState.flatView) return;
+    const rect = elFlatBoardCanvas.getBoundingClientRect();
+    const yNorm = ((e.clientY - rect.top) / rect.height) * 1200;
+    const rows = [
+      { key: 'fajr', centerY: 468 },
+      { key: 'zuhr', centerY: 562 },
+      { key: 'asr', centerY: 656 },
+      { key: 'maghrib', centerY: 750 },
+      { key: 'ishaa', centerY: 844 }
+    ];
+    for (const r of rows) {
+      if (Math.abs(yNorm - r.centerY) <= 44) {
+        openNamazSheet(r.key);
+        return;
+      }
+    }
+  });
+}
+
 // Initial render & 1-second live heartbeat
+
+
 syncModeButtons();
 renderOverrideRows();
 renderScheduleTableList();
 renderNearestMosques();
 renderPrayerAlarmToggles();
 applyStaticI18n();
+setFlatView(appState.flatView, { persist: false });
 syncRoomBtn();
 updateScrubberLabel();
 tick();
 
+requestAnimationFrame(() => document.body.classList.add('app-ready'));
 setInterval(tick, 1000);

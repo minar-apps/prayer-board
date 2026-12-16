@@ -87,6 +87,14 @@
       <!-- Fullscreen 3D Mosque Scene -->
       <div id="scene-container" aria-label="3D Mosque Prayer Display Board"></div>
 
+      <!-- Optional Flat Board View (no 3D mosque room — crisp standalone board) -->
+      <div id="flat-board-view" class="flat-board-view hidden" aria-label="Flat Prayer Display Board">
+        <div id="flat-prohibited-bar" class="flat-prohibited-bar hidden"></div>
+        <div class="flat-board-frame">
+          <canvas id="flat-board-canvas" width="896" height="1200" aria-label="Prayer times board — tap a prayer for details"></canvas>
+        </div>
+      </div>
+
       <!-- Minimal Top Bar -->
       <header class="top-bar">
         <button id="btn-location-pill" class="glass-pill location-pill" title="Get directions to Baitul Ghaffār in Maps">
@@ -101,6 +109,12 @@
             <span id="sky-phase-text">Night</span>
             <span class="sep">•</span>
             <span id="live-clock-text">--:--</span>
+            <span id="sky-weather-text" class="sky-weather hidden"></span>
+          </div>
+
+          <div class="view-mode-toggle" role="group" aria-label="View style">
+            <button id="btn-top-immersive" class="view-toggle-btn active" type="button" data-i18n="top.immersive">Immersive</button>
+            <button id="btn-top-flat" class="view-toggle-btn" type="button" data-i18n="top.flat">Flat</button>
           </div>
 
           <button id="btn-lang-toggle" class="glass-icon-btn lang-btn" title="Switch language / زبان بدلیں" aria-label="Switch language">اردو</button>
@@ -131,7 +145,7 @@
             <button class="chip-btn" data-preset="sunrise" data-i18n="scrubber.sunrise">Sunrise</button>
             <button class="chip-btn" data-preset="noon" data-i18n="scrubber.noon">Daylight</button>
             <button class="chip-btn" data-preset="sunset" data-i18n="scrubber.sunset">Sunset</button>
-            <button class="chip-btn" data-preset="night">9:42 PM</button>
+            <button class="chip-btn" data-preset="night" data-i18n="scrubber.night">9:42 PM</button>
             <button class="chip-btn chip-live" data-preset="live" data-i18n="scrubber.live">● Live</button>
           </div>
         </div>
@@ -148,6 +162,9 @@
         </div>
 
         <div class="hud-quick-actions">
+          <button id="btn-toggle-calm" class="hud-btn hud-btn-calm" title="Enter Calm Sanctuary Mode with Darood Sharif" aria-pressed="false">
+            ✦ <span data-i18n="hud.calm">Calm</span>
+          </button>
           <button id="btn-toggle-sky" class="hud-btn" title="Preview the sky at any time of day" aria-pressed="false">
             ☀ <span data-i18n="hud.sky">Sky</span>
           </button>
@@ -194,9 +211,9 @@
                 <span><span data-i18n="times.nextChange">Next change:</span> <strong id="next-effective-date">Jan 2</strong></span>
               </div>
               <div id="ramadan-notice" class="ramadan-notice hidden">
-                <strong>Ramadan 2027</strong>
-                <p>Separate prayer timings will be provided for Ramadan from February 8 to March 9, 2027.</p>
-                <p>Eidul Fitr is on March 10, 2027. Times shown are the regular times until a Ramadan timetable is uploaded — use “Import timetable from image / PDF” below to add one.</p>
+                <strong data-i18n="ramadan.title">Ramadan 2027</strong>
+                <p data-i18n="ramadan.line1">Separate prayer timings will be provided for Ramadan from February 8 to March 9, 2027.</p>
+                <p data-i18n="ramadan.line2">Eidul Fitr is on March 10, 2027. Times shown are the regular times until a Ramadan timetable is uploaded — use “Import timetable from image / PDF” below to add one.</p>
               </div>
             </div>
 
@@ -229,8 +246,8 @@
             </details>
 
             <div class="panel-card" id="timetable-import-section">
-              <div class="card-label">Import timetable from image / PDF</div>
-              <p class="helper-text">Upload a photo or PDF of a timetable (for example the 2027 Baitul Islam flyer). You check every row before it is saved, and you can switch back to the official timetable at any time.</p>
+              <div class="card-label" data-i18n="times.importTitle">Import timetable from image / PDF</div>
+              <p class="helper-text" data-i18n="times.importHelp">Upload a photo or PDF of a timetable (for example the 2027 Baitul Islam flyer). You check every row before it is saved, and you can switch back to the official timetable at any time.</p>
               <!-- timetableImport.js mounts the status card, upload control and verification table here. -->
             </div>
           </section>
@@ -243,6 +260,15 @@
                 <button id="btn-lang-toggle-settings" class="hud-btn lang-btn-settings" type="button">اردو</button>
               </div>
               <p class="helper-text" data-i18n="settings.languageHelp">Switch the whole board between English and Urdu.</p>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-label" data-i18n="display.title">Display Style</div>
+              <div class="segmented-control">
+                <button id="btn-display-room" class="seg-btn active" type="button" data-i18n="display.room">3D Mosque Room</button>
+                <button id="btn-display-flat" class="seg-btn" type="button" data-i18n="display.flat">Flat Board Only</button>
+              </div>
+              <p class="helper-text" data-i18n="display.help">Choose between the 3D mosque room or a clean, flat view of just the prayer board.</p>
             </div>
 
             <div class="panel-card">
@@ -320,6 +346,33 @@
                   <p class="helper-text small-note" data-i18n="azan.iphoneTip">
                     Tip: On iPhone (Safari → Share → Add to Home Screen) or Android (Chrome → Install App) to save this as a full-screen app.
                   </p>
+                </div>
+              </div>
+            </details>
+
+            <details class="panel-card details-card">
+              <summary class="details-summary"><span class="card-label" data-i18n="calm.settingsTitle">Calm Sanctuary Mode — Darood Sharif</span></summary>
+              <div class="panel-card-inner">
+                <div class="panel-card">
+                  <div class="card-label" data-i18n="calm.audioLabel">Sanctuary Recitation</div>
+                  <p class="helper-text" data-i18n="calm.settingsHelp">
+                    Hides the interface, slows the room into a serene breathing sanctuary, and softly loops Darood Sharif. Automatically pauses when Azan plays and resumes afterward.
+                  </p>
+                  <div class="calm-settings-track">
+                    <span class="calm-settings-dot">✦</span>
+                    <div>
+                      <div id="calm-settings-title" class="calm-settings-name">Darood Sharif</div>
+                      <div id="calm-settings-sub" class="calm-settings-sub">Hazrat Mirza Tahir Ahmad (rh)</div>
+                    </div>
+                  </div>
+                  <div class="stack-btns" style="margin-top: 10px;">
+                    <button id="btn-enter-calm-settings" class="btn-gold-full" type="button" data-i18n="calm.enterBtn">✦ Enter Calm Sanctuary Mode</button>
+                    <label class="btn-outline-full file-label" style="text-align:center; display:block; cursor:pointer;">
+                      <span data-i18n="calm.pickAudio">🎵 Choose Custom Audio File (MP3 / M4A)</span>
+                      <input id="input-calm-audio" type="file" accept="audio/*" hidden />
+                    </label>
+                    <button id="btn-reset-calm-audio" class="link-btn hidden" type="button" data-i18n="calm.resetAudio">↺ Reset to Darood Sharif</button>
+                  </div>
                 </div>
               </div>
             </details>
@@ -405,6 +458,36 @@
            (the HUD toggle is hidden there; tapping anywhere also returns
            to Room). -->
       <button id="btn-close-closeup" class="close-btn closeup-close" type="button" aria-label="Back to room">×</button>
+
+      <!-- Calm / Sanctuary Mode Overlay -->
+      <div id="calm-vignette" class="calm-vignette" aria-hidden="true"></div>
+      <div id="calm-breath-ring" class="calm-breath-ring hidden" aria-hidden="true">
+        <div class="calm-breath-orb"></div>
+        <span id="calm-breath-label" class="calm-breath-label" data-i18n="calm.breatheIn">Breathe in…</span>
+      </div>
+      <div id="calm-dock" class="calm-dock hidden" role="region" aria-label="Calm Sanctuary Mode">
+        <div class="calm-dock-track">
+          <span class="calm-dock-emblem">✦</span>
+          <div class="calm-dock-meta">
+            <div id="calm-track-title" class="calm-dock-title">Darood Sharif</div>
+            <div id="calm-track-sub" class="calm-dock-sub">Hazrat Mirza Tahir Ahmad (rh)</div>
+          </div>
+        </div>
+        <div class="calm-dock-controls">
+          <button id="btn-calm-play" class="calm-ctrl-btn calm-ctrl-primary" type="button" aria-label="Play or pause recitation">⏸</button>
+          <div class="calm-vol-wrap">
+            <span class="calm-vol-icon" aria-hidden="true">♪</span>
+            <input id="calm-volume" type="range" min="0" max="1" step="0.02" value="0.55" aria-label="Sanctuary audio volume" />
+          </div>
+          <button id="btn-calm-breath" class="calm-ctrl-btn" type="button" aria-pressed="false" title="Toggle calm breathing guide">
+            <span data-i18n="calm.breath">Breathe</span>
+          </button>
+          <button id="btn-calm-timer" class="calm-ctrl-btn" type="button" title="Cycle sleep timer">
+            <span id="calm-timer-label" data-i18n="calm.timerOff">∞</span>
+          </button>
+          <button id="btn-exit-calm" class="calm-ctrl-btn calm-ctrl-exit" type="button" data-i18n="calm.exit">Exit</button>
+        </div>
+      </div>
     </div>
 
     <script type="module" src="./src/main.js"></script>

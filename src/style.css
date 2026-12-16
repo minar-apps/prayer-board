@@ -1525,17 +1525,24 @@ body.closeup-view .closeup-close {
   --ease-sanctuary: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Gentle opening reveal */
-.top-bar,
-.bottom-hud {
+/* Gentle opening reveal — preserve translateX(-50%) on centered .bottom-hud */
+.top-bar {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(-6px);
   transition: opacity 0.65s var(--ease-sanctuary), transform 0.65s var(--ease-sanctuary), visibility 0.4s ease;
 }
-body.app-ready .top-bar,
-body.app-ready .bottom-hud {
+.bottom-hud {
+  opacity: 0;
+  transform: translateX(-50%) translateY(6px);
+  transition: opacity 0.65s var(--ease-sanctuary), transform 0.65s var(--ease-sanctuary), visibility 0.4s ease;
+}
+body.app-ready .top-bar {
   opacity: 1;
   transform: translateY(0);
+}
+body.app-ready .bottom-hud {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
 }
 
 /* Live weather text inside sky pill */
@@ -1747,6 +1754,9 @@ body.calm-mode .sky-scrubber {
   visibility: hidden;
   pointer-events: none;
   transform: translateY(10px);
+}
+body.calm-mode .bottom-hud {
+  transform: translateX(-50%) translateY(10px);
 }
 body.calm-mode .top-bar {
   transform: translateY(-10px);

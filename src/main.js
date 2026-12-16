@@ -35,6 +35,7 @@ import { BoardCanvasRenderer } from './scene/boardCanvas.js';
 import { MosqueScene } from './scene/mosqueScene.js';
 import { AlarmManager } from './engine/alarmManager.js';
 import { CalmManager } from './engine/calmManager.js';
+import { StreakManager, PRAYER_KEYS } from './engine/streakManager.js';
 
 const STORAGE_KEY = 'baitul_ghaffar_prayer_board_v1';
 
@@ -335,7 +336,28 @@ const I18N = {
     'top.flat': 'Flat',
     'display.room': '3D Mosque Room',
     'display.flat': 'Flat Board Only',
-    'display.help': 'Choose between the 3D mosque room or a clean, flat view of just the prayer board.'
+    'display.help': 'Choose between the 3D mosque room or a clean, flat view of just the prayer board.',
+    'hud.checkin': 'Check-in',
+    'hud.view': 'View',
+    'tabs.journey': 'Journey',
+    'tabs.more': 'More',
+    'alarm.mosqueDir': 'Mosque ↗',
+    'sheet.markPrayed': '✓ Mark Prayed',
+    'sheet.markedPrayed': '✓ Prayed',
+    'sheet.markMosque': '🕌 At Mosque',
+    'sheet.markedMosque': '🕌 At Mosque ✓',
+    'journey.todayTitle': "Today's 5 Prayers",
+    'journey.todayHelp': 'Tap ✓ when prayed, or 🕌 if prayed in congregation at the mosque.',
+    'journey.streakTitle': 'Daily & Weekly Streak',
+    'journey.kpiDaily': '5/5 Streak',
+    'journey.kpiWeekly': 'Weekly',
+    'journey.kpiWeekTotal': 'This Week',
+    'journey.mercyToggle': 'Mercy Shield (1 grace day/week)',
+    'journey.mosqueTitle': 'Path to the Mosque',
+    'journey.mosqueGoalLabel': 'Weekly goal:',
+    'journey.mosqueDirBtn': '📍 Directions to Mosque ↗',
+    'journey.badgesTitle': 'Collectible Medallions',
+    'journey.badgesHelp': 'Tap any medallion to inspect your collectible up close.'
   },
   ur: {
     'prayer.fajr': 'فجر',
@@ -492,7 +514,28 @@ const I18N = {
     'top.flat': 'سادہ',
     'display.room': 'تھری ڈی مسجد کمرہ',
     'display.flat': 'صرف سادہ بورڈ',
-    'display.help': 'تھری ڈی مسجد کے کمرے یا صرف سادہ اور صاف نماز بورڈ میں سے منتخب کریں۔'
+    'display.help': 'تھری ڈی مسجد کے کمرے یا صرف سادہ اور صاف نماز بورڈ میں سے منتخب کریں۔',
+    'hud.checkin': 'حاضری',
+    'hud.view': 'منظر',
+    'tabs.journey': 'سفر',
+    'tabs.more': 'مزید',
+    'alarm.mosqueDir': 'مسجد ↗',
+    'sheet.markPrayed': '✓ ادا ہو گئی',
+    'sheet.markedPrayed': '✓ ادا شدہ',
+    'sheet.markMosque': '🕌 مسجد میں',
+    'sheet.markedMosque': '🕌 مسجد میں ✓',
+    'journey.todayTitle': 'آج کی پانچ نمازیں',
+    'journey.todayHelp': 'ادا کرنے پر ✓ یا مسجد میں باجماعت کے لیے 🕌 دبائیں۔',
+    'journey.streakTitle': 'روزانہ اور ہفتہ وار سلسلہ',
+    'journey.kpiDaily': '۵/۵ سلسلہ',
+    'journey.kpiWeekly': 'ہفتہ وار',
+    'journey.kpiWeekTotal': 'اس ہفتے',
+    'journey.mercyToggle': 'ہفتہ وار رعایت (۱ دن کی مہلت)',
+    'journey.mosqueTitle': 'مسجد کی طرف سفر',
+    'journey.mosqueGoalLabel': 'ہفتہ وار ہدف:',
+    'journey.mosqueDirBtn': '📍 مسجد کا راستہ ↗',
+    'journey.badgesTitle': 'یادگاری تمغے',
+    'journey.badgesHelp': 'کسی بھی تمغے کو قریب سے دیکھنے کے لیے ٹیپ کریں۔'
   }
 };
 
@@ -558,6 +601,7 @@ function setLang(lang) {
   renderScheduleTableList();
   renderNearestMosques();
   renderPrayerAlarmToggles();
+  renderJourneyUI();
   updateScrubberLabel();
   syncRoomBtn();
   if (namazSheetKey) openNamazSheet(namazSheetKey);
@@ -575,6 +619,7 @@ const alarmManager = new AlarmManager();
 alarmManager.setVolume(appState.volume);
 
 const calmManager = new CalmManager({ volume: appState.calmVolume ?? 0.55 });
+const streakManager = new StreakManager();
 
 // Register PWA Service Worker. Check for an update on load and
 // whenever the page becomes visible again, so a returning visitor
@@ -946,11 +991,13 @@ function tick() {
   if (elRamadanNotice) elRamadanNotice.classList.toggle('hidden', !data.ramadanNotice);
 
   // Update 3D Board Canvas & Texture
+  const todayStreakStats = streakManager.getStats(data.now);
   boardRenderer.render({
     mosqueName: appState.mosqueName,
     subtitle: data.subtitle,
     lang: appState.lang,
     times: data.times,
+    todayLog: todayStreakStats.todayLog,
     nextPrayerKey: data.nextPrayer.key,
     currentPrayerKey: data.currentPrayerKey,
     changedPrayerKeys: data.changedPrayerKeys,
@@ -1165,7 +1212,7 @@ function switchTab(tabName) {
   });
 }
 
-document.getElementById('btn-open-drawer').addEventListener('click', () => openDrawer('schedule'));
+document.getElementById('btn-open-drawer').addEventListener('click', () => openDrawer('journey'));
 // Top-left location pill: Maps directions to the selected mosque — Apple
 // Maps on iOS/iPadOS, Google Maps everywhere else. The mosque is matched
 // by name in the directory (which holds the full address); if the board
@@ -1292,10 +1339,9 @@ function cycleView() {
 mosqueScene.onBoardTapMiss = () => mosqueScene.setViewMode('closeup');
 on('btn-open-settings', 'click', () => openDrawer('settings'));
 // Bottom HUD Mosques button: one tap from the board straight to the
-// nearest-mosques list (previously buried in Settings). Opens the
-// drawer on the Settings tab, expands the Mosques section and scrolls
-// it into view. Also reachable by deep link (#mosques / ?mosques),
-// e.g. from the contact card.
+// nearest-mosques list. Opens the drawer on the More tab, expands the
+// Mosques section and scrolls it into view. Also reachable by deep
+// link (#mosques / ?mosques), e.g. from the contact card.
 function openMosques() {
   openDrawer('settings');
   const section = document.getElementById('mosques-section');
@@ -2086,6 +2132,7 @@ function openNamazSheet(key) {
   }
   const toggle = document.getElementById('namaz-azan-toggle');
   toggle.checked = !!appState.alarmEnabled[key];
+  syncNamazSheetCheckin(key);
 
   // Zoom into the board (board view + a little extra zoom) and show the sheet.
   // From Room view, go to Board view; from Board or Close-up, stay where
@@ -2415,8 +2462,345 @@ if (elFlatBoardCanvas) {
 // Initial render & 1-second live heartbeat
 
 
+
+// ---- Prayer Journey: Daily & Weekly Streaks, Mosque Ladder & Collectible Medallions ----
+let lastEncourageBucket = 'general';
+
+function openMosqueDirections() {
+  const match = AHMADIYYA_MOSQUES.find((m) => m.name === appState.mosqueName);
+  const dest = match || { address: `${appState.lat},${appState.lng}` };
+  const isIOS =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const url = isIOS ? getAppleMapsUrl(dest) : getGoogleMapsUrl(dest);
+  window.open(url, '_blank', 'noopener');
+}
+
+function syncNamazSheetCheckin(key) {
+  const btnPrayed = document.getElementById('btn-sheet-prayed');
+  const btnMosque = document.getElementById('btn-sheet-mosque');
+  if (!btnPrayed || !btnMosque || !key) return;
+  const stats = streakManager.getStats();
+  const status = stats.todayLog[key];
+  btnPrayed.textContent = status === 'home' ? t('sheet.markedPrayed') : t('sheet.markPrayed');
+  btnMosque.textContent = status === 'mosque' ? t('sheet.markedMosque') : t('sheet.markMosque');
+  btnMosque.classList.toggle('active-mosque', status === 'mosque');
+}
+
+function openBadgeModal(badge, justUnlocked = false) {
+  const modal = document.getElementById('badge-modal');
+  const bd = document.getElementById('badge-modal-backdrop');
+  if (!modal || !bd || !badge) return;
+  const ur = appState.lang === 'ur';
+  document.getElementById('badge-modal-eyebrow').textContent = justUnlocked
+    ? (ur ? '✦ نیا یادگاری تمغہ حاصل ہوا' : '✦ NEW COLLECTIBLE UNLOCKED')
+    : (ur ? 'یادگاری تمغہ' : 'SANCTUARY MEDALLION');
+  const frame = document.getElementById('badge-modal-frame');
+  frame.classList.toggle('locked', !badge.unlocked);
+  const img = document.getElementById('badge-modal-img');
+  img.src = badge.image;
+  img.alt = ur ? badge.titleUr : badge.titleEn;
+  document.getElementById('badge-modal-title').textContent = ur ? badge.titleUr : badge.titleEn;
+  const statusEl = document.getElementById('badge-modal-status');
+  statusEl.classList.toggle('locked', !badge.unlocked);
+  if (badge.unlocked) {
+    statusEl.textContent = badge.unlockedDate
+      ? (ur ? `حاصل شدہ • ${badge.unlockedDate}` : `Collected • ${badge.unlockedDate}`)
+      : (ur ? 'حاصل شدہ' : 'Collected');
+  } else {
+    statusEl.textContent = ur
+      ? `پیش رفت: ${badge.progress} / ${badge.target}`
+      : `Progress: ${badge.progress} / ${badge.target}`;
+  }
+  const loreEl = document.getElementById('badge-modal-lore');
+  loreEl.textContent = ur ? badge.loreUr : badge.loreEn;
+  loreEl.dir = ur ? 'rtl' : 'ltr';
+
+  bd.classList.remove('hidden');
+  modal.classList.remove('hidden');
+}
+
+function closeBadgeModal() {
+  document.getElementById('badge-modal')?.classList.add('hidden');
+  document.getElementById('badge-modal-backdrop')?.classList.add('hidden');
+}
+
+function handlePrayerCheckin(prayerKey, mode) {
+  const res = streakManager.setPrayerStatus(prayerKey, mode);
+  if (!res) return;
+  lastEncourageBucket = res.bucket;
+  const ur = appState.lang === 'ur';
+  const pName = prayerLabel(prayerKey);
+
+  if (res.status === 'mosque') {
+    showToast(
+      ur
+        ? `🕌 ${pName} مسجد میں باجماعت درج ہو گئی (۲۷ گنا ثواب)`
+        : `🕌 ${pName} logged at the Mosque (27× congregational reward)!`,
+      3600
+    );
+  } else if (res.status === 'home') {
+    if (res.stats.todayCount === 5) {
+      showToast(
+        ur
+          ? `✦ الحمدللہ! آج کی پانچوں نمازیں مکمل ہو گئیں!`
+          : `✦ Alhamdulillah! All 5 prayers complete today!`,
+        4200
+      );
+    } else {
+      showToast(
+        ur
+          ? `✓ ${pName} ادا ہو گئی (${res.stats.todayCount}/5 آج)`
+          : `✓ ${pName} marked prayed (${res.stats.todayCount}/5 today)`,
+        2800
+      );
+    }
+  } else {
+    showToast(ur ? `${pName} ہٹا دی گئی` : `${pName} unchecked`, 2200);
+  }
+
+  renderJourneyUI();
+  if (namazSheetKey === prayerKey) syncNamazSheetCheckin(prayerKey);
+  tick();
+
+  if (res.newlyUnlocked && res.newlyUnlocked.length > 0) {
+    setTimeout(() => openBadgeModal(res.newlyUnlocked[0], true), 380);
+  }
+}
+
+function renderJourneyUI() {
+  const stats = streakManager.getStats();
+  const ur = appState.lang === 'ur';
+
+  // Top Bar Streak Pill
+  const elPillCount = document.getElementById('pill-today-count');
+  const elPillDays = document.getElementById('pill-streak-days');
+  const elPillDots = document.getElementById('pill-mini-dots');
+  if (elPillCount) elPillCount.textContent = `${stats.todayCount}/5`;
+  if (elPillDays) elPillDays.textContent = `${stats.dailyStreak}d`;
+  if (elPillDots) {
+    elPillDots.innerHTML = PRAYER_KEYS.map((k) => {
+      const m = stats.todayLog[k];
+      return `<span class="streak-mini-dot ${m || ''}"></span>`;
+    }).join('');
+  }
+
+  // Today's 5 Prayers List
+  const elTodayPill = document.getElementById('journey-today-pill');
+  if (elTodayPill) elTodayPill.textContent = `${stats.todayCount} / 5`;
+
+  const elTodayList = document.getElementById('journey-today-list');
+  if (elTodayList) {
+    const times = latestData?.times || {};
+    elTodayList.innerHTML = PRAYER_KEYS.map((k) => {
+      const st = stats.todayLog[k];
+      const rowCls = st === 'mosque' ? 'is-mosque' : st === 'home' ? 'is-prayed' : '';
+      const timeVal = times[k] || '';
+      return `
+        <div class="journey-prayer-row ${rowCls}">
+          <div class="journey-prayer-info">
+            <span class="journey-prayer-name">${prayerLabel(k)}</span>
+            <span class="journey-prayer-time">${timeVal}</span>
+          </div>
+          <div class="journey-prayer-btns">
+            <button class="j-btn ${st === 'home' ? 'active-home' : ''}" data-j-check="${k}" type="button" title="Mark prayed">✓</button>
+            <button class="j-btn ${st === 'mosque' ? 'active-mosque' : ''}" data-j-mosque="${k}" type="button" title="Prayed at Mosque">🕌</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // KPIs & Mercy Shield
+  const elKpiDaily = document.getElementById('kpi-daily-streak');
+  const elKpiWeekly = document.getElementById('kpi-weekly-streak');
+  const elKpiTotal = document.getElementById('kpi-week-total');
+  const elMercyPill = document.getElementById('journey-mercy-pill');
+  const elMercyToggle = document.getElementById('toggle-mercy-shield');
+  if (elKpiDaily) elKpiDaily.textContent = `${stats.dailyStreak}d`;
+  if (elKpiWeekly) elKpiWeekly.textContent = `${stats.weeklyStreak}w`;
+  if (elKpiTotal) elKpiTotal.textContent = `${stats.weekTotalPrayers}/35`;
+  if (elMercyPill) {
+    elMercyPill.textContent = stats.mercyShield
+      ? (ur ? '🛡 ہفتہ وار رعایت' : '🛡 Mercy Shield')
+      : (ur ? 'سخت سلسلہ' : 'Strict Mode');
+  }
+  if (elMercyToggle) elMercyToggle.checked = !!stats.mercyShield;
+
+  // 7-Day Heatmap
+  const elWeekGrid = document.getElementById('journey-week-grid');
+  if (elWeekGrid) {
+    elWeekGrid.innerHTML = stats.weekDays.map((d) => {
+      const bars = PRAYER_KEYS.map((k) => `<span class="week-bar ${d.log[k] || ''}"></span>`).join('');
+      return `
+        <div class="week-day-col ${d.isToday ? 'is-today' : ''} ${d.complete ? 'is-complete' : ''}">
+          <span class="week-day-name">${ur ? d.dayUr : d.dayEn}</span>
+          <div class="week-day-bars">${bars}</div>
+          <span class="week-day-count">${d.complete ? '★' : `${d.count}/5`}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Encouragement Quote
+  const enc = streakManager.getEncouragement(appState.lang, lastEncourageBucket);
+  const elQuote = document.getElementById('journey-encourage-quote');
+  const elRef = document.getElementById('journey-encourage-ref');
+  if (elQuote) {
+    elQuote.textContent = enc.quote;
+    elQuote.dir = ur ? 'rtl' : 'ltr';
+  }
+  if (elRef) elRef.textContent = `— ${enc.ref}`;
+
+  // Mosque Ladder
+  const elMosquePill = document.getElementById('journey-mosque-pill');
+  const elMosqueFill = document.getElementById('journey-mosque-fill');
+  const elMosqueTip = document.getElementById('journey-mosque-tip');
+  const elLadder = document.getElementById('journey-ladder-steps');
+  if (elMosquePill) elMosquePill.textContent = `${stats.weekMosqueCount} / ${stats.mosqueGoal}`;
+  if (elMosqueFill) {
+    const pct = Math.min(100, Math.round((stats.weekMosqueCount / Math.max(1, stats.mosqueGoal)) * 100));
+    elMosqueFill.style.width = `${pct}%`;
+  }
+  if (elLadder) {
+    const steps = [
+      { target: 1, title: ur ? 'قدم ۱' : 'Step 1', sub: ur ? '۱/ہفتہ' : '1 / wk' },
+      { target: 3, title: ur ? 'قدم ۲' : 'Step 2', sub: ur ? '۳/ہفتہ' : '3 / wk' },
+      { target: 7, title: ur ? 'قدم ۳' : 'Step 3', sub: ur ? 'روزانہ' : 'Daily' }
+    ];
+    elLadder.innerHTML = steps.map((s) => {
+      const reached = stats.weekMosqueCount >= s.target;
+      const active = !reached && stats.mosqueGoal === s.target;
+      return `
+        <div class="mosque-ladder-step ${reached ? 'reached' : active ? 'active' : ''}">
+          <strong>${reached ? '✓ ' : ''}${s.title}</strong>
+          <span>${s.sub}</span>
+        </div>
+      `;
+    }).join('');
+  }
+  if (elMosqueTip) {
+    const rem = Math.max(0, stats.mosqueGoal - stats.weekMosqueCount);
+    elMosqueTip.textContent = rem === 0
+      ? (ur ? 'ماشاءاللہ! آپ نے اس ہفتے کا مسجد کا ہدف پورا کر لیا۔' : 'MashaAllah! Weekly mosque goal reached — keep the rhythm going.')
+      : (ur ? `اس ہفتے کے ہدف کے لیے مزید ${rem} باجماعت نمازیں۔` : `${rem} more mosque prayer${rem > 1 ? 's' : ''} to reach this week's goal.`);
+  }
+  document.querySelectorAll('.mosque-goal-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.mosqueGoal) === stats.mosqueGoal);
+  });
+
+  // Collectible Medallions Grid
+  const elBadgesPill = document.getElementById('journey-badges-pill');
+  const elBadgesGrid = document.getElementById('journey-badges-grid');
+  const unlockedCount = stats.badges.filter((b) => b.unlocked).length;
+  if (elBadgesPill) elBadgesPill.textContent = `${unlockedCount} / ${stats.badges.length}`;
+  if (elBadgesGrid) {
+    elBadgesGrid.innerHTML = stats.badges.map((b) => `
+      <button class="medallion-card ${b.unlocked ? 'unlocked' : 'locked'}" data-badge-id="${b.id}" type="button">
+        <div class="medallion-art-wrap">
+          <img src="${b.image}" alt="${ur ? b.titleUr : b.titleEn}" loading="lazy" />
+        </div>
+        <div class="medallion-title">${ur ? b.titleUr : b.titleEn}</div>
+        <div class="medallion-desc">${ur ? b.descUr : b.descEn}</div>
+        <div class="medallion-prog-bar"><div class="medallion-prog-fill" style="width:${b.progressPct}%"></div></div>
+        <div class="medallion-tag">${b.unlocked ? (ur ? '✦ حاصل شدہ' : '✦ Collected') : `${b.progress}/${b.target}`}</div>
+      </button>
+    `).join('');
+  }
+}
+
+// Event bindings for Journey, Medallions, View Popover & Quick Check-in
+on('btn-streak-pill', 'click', () => {
+  closeViewPopover();
+  openDrawer('journey');
+});
+on('btn-hud-checkin', 'click', () => {
+  closeViewPopover();
+  const stats = streakManager.getStats();
+  const key = (latestData?.currentPrayerKey && !stats.todayLog[latestData.currentPrayerKey])
+    ? latestData.currentPrayerKey
+    : PRAYER_KEYS.find((k) => !stats.todayLog[k]) || latestData?.currentPrayerKey || 'fajr';
+  openNamazSheet(key);
+});
+on('btn-sheet-prayed', 'click', () => {
+  if (namazSheetKey) handlePrayerCheckin(namazSheetKey, 'home');
+});
+on('btn-sheet-mosque', 'click', () => {
+  if (namazSheetKey) handlePrayerCheckin(namazSheetKey, 'mosque');
+});
+on('btn-alarm-directions', 'click', openMosqueDirections);
+on('btn-journey-mosque-dir', 'click', openMosqueDirections);
+
+const elTodayListWrap = document.getElementById('journey-today-list');
+if (elTodayListWrap) {
+  elTodayListWrap.addEventListener('click', (e) => {
+    const checkBtn = e.target.closest('[data-j-check]');
+    if (checkBtn) {
+      handlePrayerCheckin(checkBtn.dataset.jCheck, 'home');
+      return;
+    }
+    const mosqueBtn = e.target.closest('[data-j-mosque]');
+    if (mosqueBtn) {
+      handlePrayerCheckin(mosqueBtn.dataset.jMosque, 'mosque');
+    }
+  });
+}
+
+const elBadgesGridWrap = document.getElementById('journey-badges-grid');
+if (elBadgesGridWrap) {
+  elBadgesGridWrap.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-badge-id]');
+    if (!card) return;
+    const stats = streakManager.getStats();
+    const badge = stats.badges.find((b) => b.id === card.dataset.badgeId);
+    if (badge) openBadgeModal(badge, false);
+  });
+}
+
+on('btn-close-badge-modal', 'click', closeBadgeModal);
+on('badge-modal-backdrop', 'click', closeBadgeModal);
+
+on('toggle-mercy-shield', 'change', (e) => {
+  streakManager.setMercyShield(e.target.checked);
+  renderJourneyUI();
+});
+
+document.querySelectorAll('.mosque-goal-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    streakManager.setMosqueGoal(btn.dataset.mosqueGoal);
+    renderJourneyUI();
+  });
+});
+
+// Compact View Popover (3D/Flat, Room/Board/Close-up, Sky Scrubber)
+const elViewPopover = document.getElementById('view-popover');
+const elViewMenuBtn = document.getElementById('btn-toggle-view-menu');
+function closeViewPopover() {
+  if (!elViewPopover) return;
+  elViewPopover.classList.add('hidden');
+  if (elViewMenuBtn) {
+    elViewMenuBtn.classList.remove('active');
+    elViewMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+}
+if (elViewMenuBtn && elViewPopover) {
+  elViewMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const nowHidden = elViewPopover.classList.toggle('hidden');
+    elViewMenuBtn.classList.toggle('active', !nowHidden);
+    elViewMenuBtn.setAttribute('aria-expanded', String(!nowHidden));
+  });
+  document.addEventListener('click', (e) => {
+    if (elViewPopover.classList.contains('hidden')) return;
+    if (!elViewPopover.contains(e.target) && !elViewMenuBtn.contains(e.target)) {
+      closeViewPopover();
+    }
+  });
+}
+
 syncModeButtons();
 renderOverrideRows();
+renderJourneyUI();
 renderScheduleTableList();
 renderNearestMosques();
 renderPrayerAlarmToggles();

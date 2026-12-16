@@ -95,7 +95,7 @@
         </div>
       </div>
 
-      <!-- Minimal Top Bar -->
+      <!-- Clean Minimal Top Bar (3 balanced clusters — leaves 3D room open) -->
       <header class="top-bar">
         <button id="btn-location-pill" class="glass-pill location-pill" title="Get directions to Baitul Ghaffār in Maps">
           <span class="dot-gold"></span>
@@ -104,33 +104,31 @@
         </button>
 
         <div class="top-actions">
-          <div id="sky-phase-pill" class="glass-pill sky-pill" title="Current sky lighting phase">
-            <span id="sky-phase-icon">☾</span>
-            <span id="sky-phase-text">Night</span>
+          <button id="btn-streak-pill" class="glass-pill streak-pill" type="button" title="Open Daily & Weekly Prayer Journey">
+            <span class="streak-pill-star">✦</span>
+            <span id="pill-today-count">0/5</span>
+            <span class="streak-mini-dots" id="pill-mini-dots" aria-hidden="true"></span>
             <span class="sep">•</span>
-            <span id="live-clock-text">--:--</span>
-            <span id="sky-weather-text" class="sky-weather hidden"></span>
-          </div>
-
-          <div class="view-mode-toggle" role="group" aria-label="View style">
-            <button id="btn-top-immersive" class="view-toggle-btn active" type="button" data-i18n="top.immersive">Immersive</button>
-            <button id="btn-top-flat" class="view-toggle-btn" type="button" data-i18n="top.flat">Flat</button>
-          </div>
+            <span id="pill-streak-days">0d</span>
+          </button>
 
           <button id="btn-lang-toggle" class="glass-icon-btn lang-btn" title="Switch language / زبان بدلیں" aria-label="Switch language">اردو</button>
-          <button id="btn-open-drawer" class="glass-icon-btn" title="Times & Settings" aria-label="Open Controls">
+          <button id="btn-open-drawer" class="glass-icon-btn" title="Menu — Journey, Times & More" aria-label="Open Menu">
             ☰
           </button>
         </div>
       </header>
 
-      <!-- Active Azan / 20-Min Reminder Toast Banner -->
+      <!-- Active Azan / 20-Min Reminder + Mosque Nudge Banner -->
       <div id="alarm-banner" class="alarm-banner hidden" role="alert">
         <div class="alarm-banner-content">
           <div class="alarm-title" id="alarm-banner-title" data-i18n="alarm.title">🕌 Prayer Reminder</div>
           <div class="alarm-sub" id="alarm-banner-sub" data-i18n="alarm.sub">Next prayer starts in 20 minutes</div>
         </div>
-        <button id="btn-dismiss-alarm" class="btn-gold-sm" data-i18n="alarm.stop">Stop Azan</button>
+        <div class="alarm-banner-actions">
+          <button id="btn-alarm-directions" class="btn-outline-sm" type="button" data-i18n="alarm.mosqueDir">Mosque ↗</button>
+          <button id="btn-dismiss-alarm" class="btn-gold-sm" data-i18n="alarm.stop">Stop Azan</button>
+        </div>
       </div>
 
       <!-- Short in-app toast (e.g. GPS feedback) — plain message, auto-hides -->
@@ -152,7 +150,33 @@
         <input id="sky-slider" type="range" min="0" max="1439" step="1" value="1080" aria-label="Preview time of day" />
       </div>
 
-      <!-- Compact Bottom HUD -->
+      <!-- Compact View Popover (groups 3D/Flat, Room Zoom & Sky Preview cleanly) -->
+      <div id="view-popover" class="view-popover hidden" role="region" aria-label="Room and display options">
+        <div class="view-pop-row">
+          <span class="view-pop-label" data-i18n="display.title">Display Style</span>
+          <div class="view-mode-toggle" role="group" aria-label="View style">
+            <button id="btn-top-immersive" class="view-toggle-btn active" type="button" data-i18n="top.immersive">Immersive</button>
+            <button id="btn-top-flat" class="view-toggle-btn" type="button" data-i18n="top.flat">Flat</button>
+          </div>
+        </div>
+        <div class="view-pop-actions">
+          <button id="btn-toggle-room" class="hud-btn" type="button" title="Cycle Room, Board & Close-up" aria-pressed="false">
+            🪟 Room
+          </button>
+          <button id="btn-toggle-sky" class="hud-btn" type="button" title="Preview the sky at any time of day" aria-pressed="false">
+            ☀ <span data-i18n="hud.sky">Sky</span>
+          </button>
+        </div>
+        <div class="view-pop-meta">
+          <span id="sky-phase-icon">☾</span>
+          <span id="sky-phase-text">Night</span>
+          <span class="sep">•</span>
+          <span id="live-clock-text">--:--</span>
+          <span id="sky-weather-text" class="sky-weather hidden"></span>
+        </div>
+      </div>
+
+      <!-- Streamlined Bottom HUD (focused & non-redundant) -->
       <footer class="bottom-hud">
         <div class="hud-countdown">
           <div class="hud-now-label" id="hud-now-label">Now: Fajr</div>
@@ -162,27 +186,24 @@
         </div>
 
         <div class="hud-quick-actions">
-          <button id="btn-toggle-calm" class="hud-btn hud-btn-calm" title="Enter Calm Sanctuary Mode with Darood Sharif" aria-pressed="false">
+          <button id="btn-hud-checkin" class="hud-btn hud-btn-primary" type="button" title="Log today's prayers">
+            ✓ <span data-i18n="hud.checkin">Check-in</span>
+          </button>
+          <button id="btn-toggle-calm" class="hud-btn hud-btn-calm" type="button" title="Enter Calm Sanctuary Mode with Darood Sharif" aria-pressed="false">
             ✦ <span data-i18n="hud.calm">Calm</span>
           </button>
-          <button id="btn-toggle-sky" class="hud-btn" title="Preview the sky at any time of day" aria-pressed="false">
-            ☀ <span data-i18n="hud.sky">Sky</span>
+          <button id="btn-toggle-view-menu" class="hud-btn" type="button" title="Room, 3D/Flat & Sky options" aria-expanded="false">
+            🪟 <span data-i18n="hud.view">View</span>
           </button>
-          <button id="btn-toggle-room" class="hud-btn" title="See the whole mosque room, both windows" aria-pressed="false">
-            🪟 Room
-          </button>
-          <button id="btn-open-mosques" class="hud-btn hud-btn-mosques" title="Nearest Ahmadiyya mosques & Namaz centres">
+          <button id="btn-open-mosques" class="hud-btn hud-btn-mosques" type="button" title="Nearest Ahmadiyya mosques & Namaz centres">
             📍 <span data-i18n="hud.mosques">Mosques</span>
-          </button>
-          <button id="btn-open-settings" class="hud-btn" title="Mosques, Azan & 3D View settings">
-            ⚙ <span data-i18n="hud.settings">Settings</span>
           </button>
         </div>
       </footer>
 
-      <!-- Slide-Over Control Drawer -->
+      <!-- Slide-Over Control Drawer (Organized 3-Tab Layout: Journey | Times | More) -->
       <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
-      <aside id="control-drawer" class="control-drawer hidden" aria-label="Settings and Schedule">
+      <aside id="control-drawer" class="control-drawer hidden" aria-label="Journey, Times and Settings">
         <div class="drawer-header">
           <div>
             <h1 class="drawer-title" data-i18n="drawer.title">Mosque Prayer Board</h1>
@@ -191,14 +212,88 @@
           <button id="btn-close-drawer" class="close-btn" aria-label="Close panel">✕</button>
         </div>
 
-        <nav class="drawer-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="schedule" role="tab" data-i18n="tabs.times">Times</button>
-          <button class="tab-btn" data-tab="settings" role="tab" data-i18n="tabs.settings">Settings</button>
+        <nav class="drawer-tabs drawer-tabs-3" role="tablist">
+          <button class="tab-btn active" data-tab="journey" role="tab" data-i18n="tabs.journey">Journey</button>
+          <button class="tab-btn" data-tab="schedule" role="tab" data-i18n="tabs.times">Times</button>
+          <button class="tab-btn" data-tab="settings" role="tab" data-i18n="tabs.more">More</button>
         </nav>
 
         <div class="drawer-body">
-          <!-- TAB 1: SCHEDULE & MANUAL OVERRIDES -->
-          <section id="tab-schedule" class="tab-panel active">
+          <!-- TAB 1: DAILY/WEEKLY STREAK, MOSQUE LADDER & COLLECTIBLE MEDALLIONS -->
+          <section id="tab-journey" class="tab-panel active">
+            <div class="panel-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="journey.todayTitle">Today's 5 Prayers</div>
+                <span class="journey-pill" id="journey-today-pill">0 / 5</span>
+              </div>
+              <p class="helper-text" data-i18n="journey.todayHelp">Tap ✓ when prayed, or 🕌 if prayed in congregation at the mosque.</p>
+              <div id="journey-today-list" class="journey-today-list"></div>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="journey.streakTitle">Daily &amp; Weekly Streak</div>
+                <span class="journey-pill journey-pill-green" id="journey-mercy-pill">🛡 Mercy Shield</span>
+              </div>
+              <div class="streak-kpi-grid">
+                <div class="streak-kpi-box">
+                  <div class="streak-kpi-val" id="kpi-daily-streak">0d</div>
+                  <div class="streak-kpi-sub" data-i18n="journey.kpiDaily">5/5 Streak</div>
+                </div>
+                <div class="streak-kpi-box">
+                  <div class="streak-kpi-val" id="kpi-weekly-streak">0w</div>
+                  <div class="streak-kpi-sub" data-i18n="journey.kpiWeekly">Weekly</div>
+                </div>
+                <div class="streak-kpi-box">
+                  <div class="streak-kpi-val green" id="kpi-week-total">0/35</div>
+                  <div class="streak-kpi-sub" data-i18n="journey.kpiWeekTotal">This Week</div>
+                </div>
+              </div>
+              <div id="journey-week-grid" class="week-heatmap-grid" aria-label="7-day prayer tracker"></div>
+              <div class="journey-encourage-box">
+                <p class="journey-encourage-quote" id="journey-encourage-quote"></p>
+                <div class="journey-encourage-ref" id="journey-encourage-ref"></div>
+              </div>
+              <div class="toggle-row" style="margin-top:10px;">
+                <span class="mercy-label" data-i18n="journey.mercyToggle">Mercy Shield (1 grace day/week)</span>
+                <label class="switch">
+                  <input id="toggle-mercy-shield" type="checkbox" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="journey.mosqueTitle">Path to the Mosque</div>
+                <span class="journey-pill" id="journey-mosque-pill">0 / 3</span>
+              </div>
+              <div id="journey-ladder-steps" class="mosque-ladder-steps"></div>
+              <div class="mosque-progress-track"><div id="journey-mosque-fill" class="mosque-progress-fill" style="width:0%"></div></div>
+              <p class="helper-text" id="journey-mosque-tip" style="margin-bottom:10px;"></p>
+              <div class="mosque-goal-row">
+                <span class="mosque-goal-label" data-i18n="journey.mosqueGoalLabel">Weekly goal:</span>
+                <div class="mosque-goal-btns">
+                  <button class="chip-btn mosque-goal-btn" data-mosque-goal="1" type="button">1/wk</button>
+                  <button class="chip-btn mosque-goal-btn" data-mosque-goal="3" type="button">3/wk</button>
+                  <button class="chip-btn mosque-goal-btn" data-mosque-goal="7" type="button">7/wk</button>
+                </div>
+              </div>
+              <button id="btn-journey-mosque-dir" class="btn-outline-full" type="button" style="margin-top:10px;" data-i18n="journey.mosqueDirBtn">📍 Directions to Mosque ↗</button>
+            </div>
+
+            <div class="panel-card">
+              <div class="card-header-row">
+                <div class="card-label" data-i18n="journey.badgesTitle">Collectible Medallions</div>
+                <span class="journey-pill" id="journey-badges-pill">0 / 6</span>
+              </div>
+              <p class="helper-text" data-i18n="journey.badgesHelp">Tap any medallion to inspect your collectible up close.</p>
+              <div id="journey-badges-grid" class="collectible-badges-grid"></div>
+            </div>
+          </section>
+
+          <!-- TAB 2: SCHEDULE & MANUAL OVERRIDES -->
+          <section id="tab-schedule" class="tab-panel">
             <div class="panel-card">
               <div class="card-label" data-i18n="times.source">Timing Source</div>
               <div class="segmented-control">
@@ -419,6 +514,10 @@
           <button id="btn-close-namaz" class="close-btn" aria-label="Close prayer details">✕</button>
         </div>
         <div class="namaz-sheet-body">
+          <div class="namaz-checkin-row">
+            <button id="btn-sheet-prayed" class="btn-gold" type="button" data-i18n="sheet.markPrayed">✓ Mark Prayed</button>
+            <button id="btn-sheet-mosque" class="btn-outline-full" type="button" data-i18n="sheet.markMosque">🕌 At Mosque</button>
+          </div>
           <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.window">Time window</span><span class="namaz-value" id="namaz-window"></span></div>
           <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.rakats">Rakats</span><span class="namaz-value" id="namaz-rakats"></span></div>
           <div class="namaz-row"><span class="namaz-label" data-i18n="sheet.countdown">Countdown</span><span class="namaz-value" id="namaz-countdown"></span></div>
@@ -491,6 +590,19 @@
           <button id="btn-exit-calm" class="calm-ctrl-btn calm-ctrl-exit" type="button" data-i18n="calm.exit">Exit</button>
         </div>
       </div>
+
+      <!-- Collectible Medallion Showcase Modal -->
+      <div id="badge-modal-backdrop" class="drawer-backdrop hidden"></div>
+      <section id="badge-modal" class="badge-modal hidden" role="dialog" aria-label="Collectible Medallion" aria-modal="true">
+        <button id="btn-close-badge-modal" class="close-btn badge-modal-close" type="button" aria-label="Close medallion">✕</button>
+        <div class="badge-modal-eyebrow" id="badge-modal-eyebrow">SANCTUARY MEDALLION</div>
+        <div class="badge-modal-frame" id="badge-modal-frame">
+          <img id="badge-modal-img" src="" alt="Collectible medallion" />
+        </div>
+        <h2 class="badge-modal-title" id="badge-modal-title">Steadfast Day</h2>
+        <p class="badge-modal-status" id="badge-modal-status"></p>
+        <p class="badge-modal-lore" id="badge-modal-lore"></p>
+      </section>
     </div>
 
     <script type="module" src="./src/main.js"></script>

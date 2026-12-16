@@ -315,12 +315,14 @@ export class BoardCanvasRenderer {
    */
   _renderKey(state) {
     const t = state.times || {};
+    const log = state.todayLog || {};
     return JSON.stringify([
       state.lang,
       !!state.isFriday,
       state.mosqueName || '',
       state.subtitle || '',
       t.fajr, t.zuhr, t.asr, t.maghrib, t.ishaa,
+      log.fajr || '', log.zuhr || '', log.asr || '', log.maghrib || '', log.ishaa || '',
       state.currentPrayerKey || '',
       state.nextPrayerKey || '',
       (state.changedPrayerKeys || []).slice().sort().join(','),
@@ -577,6 +579,30 @@ export class BoardCanvasRenderer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(ur ? 'ابھی' : 'NOW', pillX + pillW / 2, pillY + pillH / 2 + 1);
+        ctx.restore();
+      }
+
+      // Subtle completion checkmark on the outer corner when prayed today
+      const prayedMode = state.todayLog && state.todayLog[row.key];
+      if (prayedMode) {
+        const badgeR = 15;
+        const badgeX = ur ? boxLeft + boxWidth - 6 : boxLeft + 6;
+        const badgeY = y - boxHeight / 2 + 6;
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 6;
+        ctx.beginPath();
+        ctx.arc(badgeX, badgeY, badgeR, 0, Math.PI * 2);
+        ctx.fillStyle = prayedMode === 'mosque' ? '#6fd48e' : '#e8c05c';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#06252a';
+        ctx.stroke();
+        ctx.fillStyle = '#06252a';
+        ctx.font = '800 18px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(prayedMode === 'mosque' ? '★' : '✓', badgeX, badgeY + 1);
         ctx.restore();
       }
 

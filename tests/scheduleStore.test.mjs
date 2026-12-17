@@ -6,8 +6,10 @@ import {
   getNextScheduleChange,
   isRamadanNoticePeriod,
   getRamadanNotice,
-  toISODate
+  toISODate,
+  resolvePerPrayerRollover
 } from '../src/engine/scheduleStore.js';
+import { parseTimeToMinutes } from '../src/engine/prayerMath.js';
 import { TARBIYAT_2026_SCHEDULE } from '../src/data/schedule2026.js';
 import {
   TARBIYAT_2027_SCHEDULE,
@@ -97,6 +99,78 @@ check('active entry 2027-03-10 is Mar 10 (regular table resumes)', getActiveSche
 // --- Legacy single-table input still works ---
 check('single-table legacy input', getActiveScheduleEntry(D('2027-01-02'), TARBIYAT_2027_SCHEDULE).date, '2027-01-01');
 check('toISODate string passthrough', toISODate('2027-01-02T00:00:00'), '2027-01-02');
+
+// --- Per-prayer rollover on the day before an effective date ---
+const clockMins = (row) => ({
+  fajr: parseTimeToMinutes(row.fajr),
+  zuhr: parseTimeToMinutes(row.zuhr),
+  asr: parseTimeToMinutes(row.asr),
+  maghrib: parseTimeToMinutes(row.maghrib),
+  ishaa: parseTimeToMinutes(row.ishaa)
+});
+
+// 1. Mid-week day (Dec 16 -> Dec 17): same entry, nothing rolls over
+{
+  const t = getActiveScheduleEntry(D('2026-12-16'), TABLES);
+  const tm = getActiveScheduleEntry(D('2026-12-17'), TABLES);
+  const r = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 23 * 60, todayClockMinutes: clockMins(t) });
+  check('mid-week no rollover', r.rolledKeys, []);
+}
+
+// 2. Dec 17 -> Dec 18: Sunrise/Sunset change, Namaz times identical -> no rollover
+{
+  const t = getActiveScheduleEntry(D('2026-12-17'), TABLES);
+  const tm = getActiveScheduleEntry(D('2026-12-18'), TABLES);
+  const r = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 23 * 60, todayClockMinutes: clockMins(t) });
+  check('Dec 17->18 identical namaz times -> no rollover', r.rolledKeys, []);
+}
+
+// 3. Dec 24 -> Dec 25: Maghrib changes 4:55 PM -> 5:00 PM right after 4:55:00 PM
+{
+  const t = getActiveScheduleEntry(D('2026-12-24'), TABLES);
+  const tm = getActiveScheduleEntry(D('2026-12-25'), TABLES);
+  const atExact = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 16 * 60 + 55, todayClockMinutes: clockMins(t) });
+  check('Dec 24 at 4:55:00 PM Maghrib still 4:55 PM', atExact.displayTimes.maghrib, '4:55 PM');
+  check('Dec 24 at 4:55:00 PM rolledKeys empty', atExact.rolledKeys, []);
+  const oneSecAfter = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 16 * 60 + 55 + 1 / 60, todayClockMinutes: clockMins(t) });
+  check('Dec 24 at 4:55:01 PM Maghrib flips to 5:00 PM', oneSecAfter.displayTimes.maghrib, '5:00 PM');
+  check('Dec 24 at 4:55:01 PM rolledKeys = [maghrib]', oneSecAfter.rolledKeys, ['maghrib']);
+  check('Dec 24 at 4:55:01 PM Ishaa stays 7:30 PM', oneSecAfter.displayTimes.ishaa, '7:30 PM');
+}
+
+// 4. Jan 7 -> Jan 8 2027: combined Asr -> 4:00 PM flips right after Zuhr (2:00:01 PM)
+{
+  const t = getActiveScheduleEntry(D('2027-01-07'), TABLES);
+  const tm = getActiveScheduleEntry(D('2027-01-08'), TABLES);
+  const atZuhr = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 14 * 60, todayClockMinutes: clockMins(t) });
+  check('Jan 7 at 2:00:00 PM Asr still Combined with Zuhr', atZuhr.displayTimes.asr, 'Combined with Zuhr');
+  const afterZuhr = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 14 * 60 + 1 / 60, todayClockMinutes: clockMins(t) });
+  check('Jan 7 at 2:00:01 PM Asr flips to 4:00 PM', afterZuhr.displayTimes.asr, '4:00 PM');
+  check('Jan 7 at 2:00:01 PM Maghrib still 5:10 PM', afterZuhr.displayTimes.maghrib, '5:10 PM');
+  check('Jan 7 at 2:00:01 PM rolledKeys = [asr]', afterZuhr.rolledKeys, ['asr']);
+  const afterMaghrib = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 17 * 60 + 10 + 1 / 60, todayClockMinutes: clockMins(t) });
+  check('Jan 7 at 5:10:01 PM Maghrib flips to 5:15 PM', afterMaghrib.displayTimes.maghrib, '5:15 PM');
+  check('Jan 7 at 5:10:01 PM rolledKeys = [asr, maghrib]', afterMaghrib.rolledKeys, ['asr', 'maghrib']);
+}
+
+// 5. Jan 21 -> Jan 22 2027: Fajr moves earlier (6:45 -> 6:30 AM) right after 6:45:00 AM
+{
+  const t = getActiveScheduleEntry(D('2027-01-21'), TABLES);
+  const tm = getActiveScheduleEntry(D('2027-01-22'), TABLES);
+  const afterFajr = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 6 * 60 + 45 + 1 / 60, todayClockMinutes: clockMins(t) });
+  check('Jan 21 at 6:45:01 AM Fajr flips to 6:30 AM', afterFajr.displayTimes.fajr, '6:30 AM');
+  check('Jan 21 at 6:45:01 AM Maghrib still 5:25 PM', afterFajr.displayTimes.maghrib, '5:25 PM');
+  check('Jan 21 at 6:45:01 AM rolledKeys = [fajr]', afterFajr.rolledKeys, ['fajr']);
+}
+
+// 6. Cross-year Dec 31 2026 -> Jan 1 2027: Maghrib 5:00 -> 5:10 PM right after 5:00:00 PM
+{
+  const t = getActiveScheduleEntry(D('2026-12-31'), TABLES);
+  const tm = getActiveScheduleEntry(D('2027-01-01'), TABLES);
+  const afterMaghrib = resolvePerPrayerRollover({ todayEntry: t, tomorrowEntry: tm, currentMinutes: 17 * 60 + 1 / 60, todayClockMinutes: clockMins(t) });
+  check('Dec 31 at 5:00:01 PM Maghrib flips to Jan 1 5:10 PM', afterMaghrib.displayTimes.maghrib, '5:10 PM');
+  check('Dec 31 at 5:00:01 PM rolledKeys = [maghrib]', afterMaghrib.rolledKeys, ['maghrib']);
+}
 
 console.log(`\nscheduleStore self-checks: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

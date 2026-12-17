@@ -8,7 +8,8 @@ import {
   getActiveScheduleEntry,
   getNextScheduleChange,
   isRamadanNoticePeriod,
-  getRamadanNotice
+  getRamadanNotice,
+  resolvePerPrayerRollover
 } from './engine/scheduleStore.js';
 import {
   getActiveTimetable,
@@ -655,6 +656,16 @@ function computeCurrentBoardData() {
   const lookupArg = activeTimetable.source === 'custom' ? table : SCHEDULES_BY_YEAR;
   const tableEntry = getActiveScheduleEntry(activeDate, lookupArg);
   const nextChange = getNextScheduleChange(activeDate, lookupArg);
+  const tomorrowDate = new Date(activeDate.getFullYear(), activeDate.getMonth(), activeDate.getDate() + 1);
+  const tomorrowEntry = getActiveScheduleEntry(tomorrowDate, lookupArg);
+
+  // Current time in minutes (with seconds precision for countdown & per-prayer rollover)
+  let currentMinutesFloat;
+  if (appState.manualTimeMin !== null) {
+    currentMinutesFloat = appState.manualTimeMin;
+  } else {
+    currentMinutesFloat = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+  }
 
   // Ramadan 2027: the 2027 flyer provides NO Ramadan times — only the notice
   // "Separate prayer timings will be provided for Ramadan from February 8 to
@@ -671,8 +682,8 @@ function computeCurrentBoardData() {
       ? getRamadanNotice(activeDate)
       : null;
 
-  // Base times from either Tarbiyat 2026 table or Location Astronomical calculation
-  const baseTimes =
+  // Today's base times (before per-prayer rollover to tomorrow's schedule)
+  const todayBaseTimes =
     appState.mode === 'tarbiyat' && tableEntry
       ? {
           fajr: tableEntry.fajr,
@@ -695,12 +706,46 @@ function computeCurrentBoardData() {
   const isFriday = activeDate.getDay() === 5;
   fridayActive = isFriday;
   const jumuahTime = appState.overrides.jumuah || formatMinutes12h(JUMUAH_DEFAULT_MIN);
+  const todayAsrBase = appState.overrides.asr || todayBaseTimes.asr;
+  const todayFinalTimes = {
+    fajr: appState.overrides.fajr || todayBaseTimes.fajr,
+    zuhr: isFriday ? jumuahTime : appState.overrides.zuhr || todayBaseTimes.zuhr,
+    asr:
+      isFriday && String(todayAsrBase).toLowerCase().includes('combined')
+        ? String(todayAsrBase).replace(/Zuhr/i, "Jumu'ah")
+        : todayAsrBase,
+    maghrib: appState.overrides.maghrib || todayBaseTimes.maghrib,
+    ishaa: appState.overrides.ishaa || todayBaseTimes.ishaa
+  };
+
+  // Per-prayer rollover: on the day before an effective schedule change,
+  // each prayer whose time changes tomorrow flips to tomorrow's new time
+  // the very second after today's prayer starts (currentMinutesFloat > todayMin).
+  let rolledKeys = [];
+  let baseTimes = todayBaseTimes;
+  if (appState.mode === 'tarbiyat' && tableEntry) {
+    const rollover = resolvePerPrayerRollover({
+      todayEntry: tableEntry,
+      tomorrowEntry,
+      currentMinutes: currentMinutesFloat,
+      todayClockMinutes: {
+        fajr: parseTimeToMinutes(todayFinalTimes.fajr),
+        zuhr: parseTimeToMinutes(todayFinalTimes.zuhr),
+        asr: parseTimeToMinutes(todayFinalTimes.asr),
+        maghrib: parseTimeToMinutes(todayFinalTimes.maghrib),
+        ishaa: parseTimeToMinutes(todayFinalTimes.ishaa)
+      }
+    });
+    baseTimes = rollover.displayTimes || todayBaseTimes;
+    rolledKeys = rollover.rolledKeys;
+  }
+  const rolledSet = new Set(rolledKeys);
   const asrBase = appState.overrides.asr || baseTimes.asr;
   const finalTimes = {
     fajr: appState.overrides.fajr || baseTimes.fajr,
-    zuhr: isFriday ? jumuahTime : appState.overrides.zuhr || baseTimes.zuhr,
+    zuhr: isFriday && !rolledSet.has('zuhr') ? jumuahTime : appState.overrides.zuhr || baseTimes.zuhr,
     asr:
-      isFriday && String(asrBase).toLowerCase().includes('combined')
+      isFriday && !rolledSet.has('asr') && String(asrBase).toLowerCase().includes('combined')
         ? String(asrBase).replace(/Zuhr/i, "Jumu'ah")
         : asrBase,
     maghrib: appState.overrides.maghrib || baseTimes.maghrib,
@@ -720,14 +765,6 @@ function computeCurrentBoardData() {
   const fajrAstroMin = astro.minutes.fajr;
   const tahajjudMin = computeTahajjudFromMin(sunsetMin, fajrAstroMin);
   const tahajjudStr = formatMinutes12h(tahajjudMin);
-
-  // Current time in minutes (with seconds precision for countdown)
-  let currentMinutesFloat;
-  if (appState.manualTimeMin !== null) {
-    currentMinutesFloat = appState.manualTimeMin;
-  } else {
-    currentMinutesFloat = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
-  }
 
   // Prohibited (makruh) prayer times — Sahih Muslim 831: the sun rising
   // until it is fully up, midday until the sun has passed the zenith,
@@ -761,7 +798,11 @@ function computeCurrentBoardData() {
     && currentMinutesFloat >= asrMin
     && currentMinutesFloat < sunsetMin;
 
-  // Build ordered prayer list for countdown & alarms
+  // Build ordered prayer lists:
+  // - prayersList: board display times (with per-prayer rollover applied)
+  // - todaySchedulePrayers: today's actual schedule times (for currentPrayer,
+  //   remaining nextPrayer today, and alarms so a rolled-over prayer never
+  //   re-triggers today's countdown or fires a duplicate alarm)
   const prayersList = [
     { key: 'fajr', label: prayerLabel('fajr'), displayTime: finalTimes.fajr, minutes: parseTimeToMinutes(finalTimes.fajr) },
     { key: 'zuhr', label: prayerLabel('zuhr'), displayTime: finalTimes.zuhr, minutes: parseTimeToMinutes(finalTimes.zuhr) },
@@ -769,14 +810,21 @@ function computeCurrentBoardData() {
     { key: 'maghrib', label: prayerLabel('maghrib'), displayTime: finalTimes.maghrib, minutes: parseTimeToMinutes(finalTimes.maghrib) },
     { key: 'ishaa', label: prayerLabel('ishaa'), displayTime: finalTimes.ishaa, minutes: parseTimeToMinutes(finalTimes.ishaa) }
   ];
+  const todaySchedulePrayers = [
+    { key: 'fajr', label: prayerLabel('fajr'), displayTime: todayFinalTimes.fajr, minutes: parseTimeToMinutes(todayFinalTimes.fajr) },
+    { key: 'zuhr', label: prayerLabel('zuhr'), displayTime: todayFinalTimes.zuhr, minutes: parseTimeToMinutes(todayFinalTimes.zuhr) },
+    { key: 'asr', label: prayerLabel('asr'), displayTime: todayFinalTimes.asr, minutes: parseTimeToMinutes(todayFinalTimes.asr) },
+    { key: 'maghrib', label: prayerLabel('maghrib'), displayTime: todayFinalTimes.maghrib, minutes: parseTimeToMinutes(todayFinalTimes.maghrib) },
+    { key: 'ishaa', label: prayerLabel('ishaa'), displayTime: todayFinalTimes.ishaa, minutes: parseTimeToMinutes(todayFinalTimes.ishaa) }
+  ];
 
   // Prayer windows: a prayer's window opens at dawn / zenith / sunset /
   // twilight end — NOT at the listed jamaat time. Fajr is already current
   // at 6:12 AM because dawn was 6:08, even though the board lists Fajr at
   // 6:30 AM. Asr combined with Zuhr (and Isha combined with Maghrib)
   // shares its partner's window start; the partner wins the current slot.
-  const isAsrCombined = String(finalTimes.asr).toLowerCase().includes('combined');
-  const isIshaaCombined = String(finalTimes.ishaa).toLowerCase().includes('combined');
+  const isAsrCombined = String(todayFinalTimes.asr).toLowerCase().includes('combined');
+  const isIshaaCombined = String(todayFinalTimes.ishaa).toLowerCase().includes('combined');
   const windowStarts = {
     fajr: fajrAstroMin,
     zuhr: zenithMin,
@@ -792,16 +840,17 @@ function computeCurrentBoardData() {
     ishaa: 1440
   };
 
-  // Next prayer & Current prayer are based on each prayer's allocated board
-  // time (p.minutes), not the astronomical period start. Combined prayers
-  // (p.minutes === null, e.g. 'Asr combined with Zuhr) share their partner's
-  // allocated time and are skipped as standalone countdown targets.
-  const timedPrayers = prayersList.filter((p) => p.minutes !== null);
+  // Next prayer & Current prayer are based on each prayer's allocated time
+  // today (todaySchedulePrayers), not the astronomical period start. Combined
+  // prayers (p.minutes === null, e.g. 'Asr combined with Zuhr) share their
+  // partner's allocated time and are skipped as standalone countdown targets.
+  const todayTimedPrayers = todaySchedulePrayers.filter((p) => p.minutes !== null);
+  const displayTimedPrayers = prayersList.filter((p) => p.minutes !== null);
   let nextPrayer = null;
   let nextTime = Infinity;
   let currentPrayer = null;
   let currentTime = -Infinity;
-  for (const p of timedPrayers) {
+  for (const p of todayTimedPrayers) {
     if (p.minutes > currentMinutesFloat && p.minutes < nextTime) {
       nextTime = p.minutes;
       nextPrayer = p;
@@ -812,12 +861,13 @@ function computeCurrentBoardData() {
     }
   }
   if (!nextPrayer) {
-    // All allocated prayers for today have passed: next is tomorrow's first prayer (Fajr).
-    nextPrayer = timedPrayers[0] || prayersList[0];
+    // All allocated prayers for today have passed: next is tomorrow's first
+    // prayer (Fajr), using the rolled-over display time if Fajr changes tomorrow.
+    nextPrayer = displayTimedPrayers[0] || prayersList[0];
   }
   if (!currentPrayer) {
     // Before today's first allocated prayer: yesterday's last allocated prayer stays current.
-    currentPrayer = timedPrayers[timedPrayers.length - 1] || prayersList[prayersList.length - 1];
+    currentPrayer = todayTimedPrayers[todayTimedPrayers.length - 1] || todaySchedulePrayers[todaySchedulePrayers.length - 1];
   }
 
   // Countdown counts to the NEXT prayer's listed (jamaat) time.
@@ -838,17 +888,17 @@ function computeCurrentBoardData() {
   }
 
   // Prayers whose time CHANGED in this week's update (current effective
-  // entry vs the previous one) — they get the full-bar gold fill on the
-  // board. E.g. the Nov 27 entry changed Fajr (6:15→6:30 AM) and Maghrib
-  // (5:00→4:55 PM) vs Nov 20. If none changed, no gold row.
+  // entry vs the previous one) — plus any prayer that just rolled over to
+  // tomorrow's new time — get the full-bar gold fill on the board.
   let changedPrayerKeys = [];
   if (appState.mode === 'tarbiyat' && tableEntry) {
     const changeRows = getNamazChangeEntries(table);
     const activeChange = changeRows.find((r) => r.date === tableEntry.date);
     const KEY_BY_NAME = { fajr: 'fajr', zuhr: 'zuhr', asr: 'asr', maghrib: 'maghrib', ishaa: 'ishaa' };
-    changedPrayerKeys = (activeChange?.changed || [])
+    const fromActive = (activeChange?.changed || [])
       .map((n) => KEY_BY_NAME[n.replace(/['’]/g, '').toLowerCase()])
       .filter(Boolean);
+    changedPrayerKeys = Array.from(new Set([...fromActive, ...rolledKeys]));
   }
 
   const totalSec = Math.max(0, Math.round(minDiff * 60));
@@ -898,6 +948,11 @@ function computeCurrentBoardData() {
       ...prayersList,
       { key: 'tahajjud', label: prayerLabel('tahajjud'), displayTime: tahajjudStr, minutes: tahajjudMin }
     ],
+    alarmPrayersList: [
+      ...todaySchedulePrayers,
+      { key: 'tahajjud', label: prayerLabel('tahajjud'), displayTime: tahajjudStr, minutes: tahajjudMin }
+    ],
+    rolledKeys,
     nextPrayer,
     currentPrayer,
     currentPrayerKey: currentPrayer ? currentPrayer.key : null,
@@ -1121,7 +1176,7 @@ function tick() {
     alarmManager.checkAlarms({
       nowDate: data.now,
       currentMinutes: data.currentMinutesFloat,
-      prayersList: data.prayersList,
+      prayersList: data.alarmPrayersList || data.prayersList,
       enabledMap: appState.alarmEnabled,
       leadMinutes: appState.leadMinutes,
       masterEnabled: appState.masterAlarm

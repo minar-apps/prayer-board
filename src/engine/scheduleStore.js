@@ -137,3 +137,53 @@ export function getRamadanNotice(date) {
 export function getActive2027Entry(date = new Date()) {
   return getActiveScheduleEntry(date, { 2027: TARBIYAT_2027_SCHEDULE });
 }
+
+const ROLLOVER_PRAYER_KEYS = ['fajr', 'zuhr', 'asr', 'maghrib', 'ishaa'];
+
+/**
+ * Per-prayer rollover on the day before an effective schedule change.
+ *
+ * When tomorrow's active schedule entry differs from today's, each prayer
+ * whose time changes tomorrow flips to tomorrow's time the very second
+ * after today's prayer time starts (`currentMinutes > todayTriggerMin`).
+ * Prayers whose time has not yet passed stay on today's time.
+ *
+ * For combined prayers (e.g. 'Asr "Combined with Zuhr" or 'Ishaa'
+ * "Combined with Maghrib"), the trigger time is their partner prayer's
+ * clock time today (Zuhr for 'Asr; Maghrib for 'Ishaa').
+ */
+export function resolvePerPrayerRollover({
+  todayEntry,
+  tomorrowEntry,
+  currentMinutes,
+  todayClockMinutes = {}
+}) {
+  if (!todayEntry) {
+    return { displayTimes: null, rolledKeys: [] };
+  }
+  const displayTimes = {
+    fajr: todayEntry.fajr,
+    zuhr: todayEntry.zuhr,
+    asr: todayEntry.asr,
+    maghrib: todayEntry.maghrib,
+    ishaa: todayEntry.ishaa
+  };
+  const rolledKeys = [];
+
+  if (!tomorrowEntry || tomorrowEntry.date === todayEntry.date) {
+    return { displayTimes, rolledKeys };
+  }
+
+  for (const key of ROLLOVER_PRAYER_KEYS) {
+    if (tomorrowEntry[key] === todayEntry[key]) continue;
+    let triggerMin = todayClockMinutes[key] ?? null;
+    if (triggerMin === null && key === 'asr') triggerMin = todayClockMinutes.zuhr ?? null;
+    if (triggerMin === null && key === 'ishaa') triggerMin = todayClockMinutes.maghrib ?? null;
+    if (triggerMin !== null && currentMinutes > triggerMin) {
+      displayTimes[key] = tomorrowEntry[key];
+      rolledKeys.push(key);
+    }
+  }
+
+  return { displayTimes, rolledKeys };
+}

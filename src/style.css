@@ -233,8 +233,9 @@ body,
 .sky-scrubber {
   position: fixed;
   bottom: calc(92px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   width: min(94vw, 560px);
   padding: 12px 16px;
   border-radius: 18px;
@@ -302,8 +303,9 @@ body,
 .bottom-hud {
   position: fixed;
   bottom: max(14px, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
   width: min(94vw, 660px);
   padding: 10px 16px;
   border-radius: 22px;
@@ -1525,24 +1527,17 @@ body.closeup-view .closeup-close {
   --ease-sanctuary: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Gentle opening reveal — preserve translateX(-50%) on centered .bottom-hud */
-.top-bar {
-  opacity: 0;
-  transform: translateY(-6px);
-  transition: opacity 0.65s var(--ease-sanctuary), transform 0.65s var(--ease-sanctuary), visibility 0.4s ease;
-}
+/* Gentle opening reveal */
+.top-bar,
 .bottom-hud {
   opacity: 0;
-  transform: translateX(-50%) translateY(6px);
+  transform: translateY(6px);
   transition: opacity 0.65s var(--ease-sanctuary), transform 0.65s var(--ease-sanctuary), visibility 0.4s ease;
 }
-body.app-ready .top-bar {
-  opacity: 1;
-  transform: translateY(0);
-}
+body.app-ready .top-bar,
 body.app-ready .bottom-hud {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateY(0);
 }
 
 /* Live weather text inside sky pill */
@@ -1637,7 +1632,7 @@ body.app-ready .bottom-hud {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateX(-50%) translateY(16px);
+  transform: translateY(16px);
 }
 .alarm-banner,
 .app-toast {
@@ -1754,9 +1749,6 @@ body.calm-mode .sky-scrubber {
   visibility: hidden;
   pointer-events: none;
   transform: translateY(10px);
-}
-body.calm-mode .bottom-hud {
-  transform: translateX(-50%) translateY(10px);
 }
 body.calm-mode .top-bar {
   transform: translateY(-10px);
@@ -2699,14 +2691,68 @@ body.calm-mode .view-popover {
 }
 
 @media (max-width: 600px) {
+  .top-bar {
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+  .top-actions {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .location-pill {
+    min-width: 0;
+    padding: 7px 10px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .location-pill #location-text,
+  .location-pill span:not(.dot-gold):not(.pill-arrow) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .streak-pill {
+    padding: 7px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
   .streak-mini-dots { display: none; }
+  .bottom-hud {
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: min(94vw, 520px);
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .hud-quick-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .hud-btn {
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
   .view-popover {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    bottom: calc(148px + env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    transform: translateY(0);
+    bottom: calc(136px + env(safe-area-inset-bottom));
   }
   .view-popover.hidden {
-    transform: translateX(-50%) translateY(12px);
+    transform: translateY(12px);
   }
 }

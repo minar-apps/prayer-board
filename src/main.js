@@ -792,34 +792,32 @@ function computeCurrentBoardData() {
     ishaa: 1440
   };
 
-  // Next prayer: the next prayer whose WINDOW has not started yet.
-  // Current prayer: the prayer whose window most recently started. Ties
-  // (Asr with Zuhr, Isha with Maghrib) go to the first named prayer.
-  // Wrapping past midnight: before dawn, yesterday's Isha window is
-  // still open, so Isha stays current.
-  const ORDER = ['fajr', 'zuhr', 'asr', 'maghrib', 'ishaa'];
+  // Next prayer & Current prayer are based on each prayer's allocated board
+  // time (p.minutes), not the astronomical period start. Combined prayers
+  // (p.minutes === null, e.g. 'Asr combined with Zuhr) share their partner's
+  // allocated time and are skipped as standalone countdown targets.
+  const timedPrayers = prayersList.filter((p) => p.minutes !== null);
   let nextPrayer = null;
-  let nextStart = Infinity;
+  let nextTime = Infinity;
   let currentPrayer = null;
-  let currentStart = -Infinity;
-  for (const key of ORDER) {
-    const start = windowStarts[key];
-    const p = prayersList.find((x) => x.key === key);
-    if (start > currentMinutesFloat && start < nextStart) {
-      nextStart = start;
+  let currentTime = -Infinity;
+  for (const p of timedPrayers) {
+    if (p.minutes > currentMinutesFloat && p.minutes < nextTime) {
+      nextTime = p.minutes;
       nextPrayer = p;
     }
-    if (start <= currentMinutesFloat && start > currentStart) {
-      currentStart = start;
+    if (p.minutes <= currentMinutesFloat && p.minutes > currentTime) {
+      currentTime = p.minutes;
       currentPrayer = p;
     }
   }
   if (!nextPrayer) {
-    // Every window has started today: next is tomorrow's Fajr.
-    nextPrayer = prayersList[0];
+    // All allocated prayers for today have passed: next is tomorrow's first prayer (Fajr).
+    nextPrayer = timedPrayers[0] || prayersList[0];
   }
   if (!currentPrayer) {
-    currentPrayer = prayersList[prayersList.length - 1];
+    // Before today's first allocated prayer: yesterday's last allocated prayer stays current.
+    currentPrayer = timedPrayers[timedPrayers.length - 1] || prayersList[prayersList.length - 1];
   }
 
   // Countdown counts to the NEXT prayer's listed (jamaat) time.

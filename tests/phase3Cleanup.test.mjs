@@ -88,10 +88,22 @@ describe('P2-1: Upload caps & in-memory custom timetable cache', () => {
   });
 });
 
-describe('P2-2: Android backup flag', () => {
+describe('P2-2: Android backup flag & CI test step', () => {
   it('sets android:allowBackup="false" in AndroidManifest.xml', () => {
     const manifest = read('android/app/src/main/AndroidManifest.xml');
     assert.match(manifest, /android:allowBackup="false"/);
+  });
+
+  it('runs node --test tests/*.test.mjs after npm run build in deploy.yml', () => {
+    const workflow = read('.github/workflows/deploy.yml');
+    const buildIndex = workflow.indexOf('- run: npm run build');
+    const testIndex = workflow.indexOf('- run: node --test tests/*.test.mjs');
+    const uploadIndex = workflow.indexOf('- uses: actions/upload-pages-artifact@v3');
+    assert.notEqual(buildIndex, -1, 'deploy.yml should run npm run build');
+    assert.notEqual(testIndex, -1, 'deploy.yml should run node --test tests/*.test.mjs');
+    assert.notEqual(uploadIndex, -1, 'deploy.yml should upload the Pages artifact');
+    assert.ok(buildIndex < testIndex, 'CI tests should run after npm run build');
+    assert.ok(testIndex < uploadIndex, 'CI tests should run before uploading the Pages artifact');
   });
 });
 

@@ -138,11 +138,13 @@ export class AmbientAtmosphere {
   async fetchLiveWeather(lat, lng) {
     if (typeof fetch !== 'function' || lat == null || lng == null) return;
     const key = `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}`;
-    if (key === this._lastCoordsKey) return;
-    this._lastCoordsKey = key;
+    if (key === this._lastCoordsKey || key === this._inFlightCoordsKey) return;
+    this._inFlightCoordsKey = key;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&current=temperature_2m,weather_code&timezone=auto`;
-      const res = await fetch(url);
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
       if (!res.ok) return;
       const data = await res.json();
       if (!data?.current) return;
@@ -160,12 +162,16 @@ export class AmbientAtmosphere {
         mode = 'cloudy';
         label = code >= 45 ? 'Fog' : 'Cloudy';
       }
+      this._lastCoordsKey = key;
       this.weatherMode = mode;
       this.weatherInfo = { tempC, code, mode, label };
       if (this.root) this.root.dataset.weather = mode;
       this.onWeatherUpdate?.(this.weatherInfo);
     } catch {
-      // Offline or blocked — stay silently clear
+      // Offline, timed out, or blocked — leave _lastCoordsKey unset so later calls retry
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (this._inFlightCoordsKey === key) this._inFlightCoordsKey = null;
     }
   }
 }

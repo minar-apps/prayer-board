@@ -43,33 +43,61 @@ function midDay(jd, time) {
   return fixHour(12 - eqt);
 }
 
+const MAX_SAFE_LAT = 89.9;
+function clampLatitude(lat) {
+  const n = Number(lat);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(-MAX_SAFE_LAT, Math.min(MAX_SAFE_LAT, n));
+}
+
 function sunAngleTime(jd, angle, time, lat, ccw = false) {
+  const safeLat = clampLatitude(lat);
   const { decl } = sunPosition(jd + time);
   const noon = midDay(jd, time);
-  const num = -Math.sin(angle * D2R) - Math.sin(decl * D2R) * Math.sin(lat * D2R);
-  const den = Math.cos(decl * D2R) * Math.cos(lat * D2R);
+  const num = -Math.sin(angle * D2R) - Math.sin(decl * D2R) * Math.sin(safeLat * D2R);
+  const den = Math.cos(decl * D2R) * Math.cos(safeLat * D2R);
   const ratio = Math.max(-1, Math.min(1, num / den));
   const t = (Math.acos(ratio) * R2D) / 15;
   return noon + (ccw ? -t : t);
 }
 
 function asrTime(jd, factor, time, lat) {
+  const safeLat = clampLatitude(lat);
   const { decl } = sunPosition(jd + time);
-  const angle = -Math.atan(1 / (factor + Math.tan(Math.abs(lat - decl) * D2R))) * R2D;
-  return sunAngleTime(jd, angle, time, lat, false);
+  const angle = -Math.atan(1 / (factor + Math.tan(Math.abs(safeLat - decl) * D2R))) * R2D;
+  return sunAngleTime(jd, angle, time, safeLat, false);
 }
 
 /**
  * Get timezone offset in hours for a given Date in an IANA timezone (or local browser tz).
+ * Uses Intl.DateTimeFormat().formatToParts() instead of fragile toLocaleString() re-parsing.
  */
 export function getTzOffsetHours(date, timeZone) {
   if (!timeZone) {
     return -date.getTimezoneOffset() / 60;
   }
   try {
-    const utcDate = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
-    const tzDate = new Date(date.toLocaleString('en-US', { timeZone }));
-    return (tzDate - utcDate) / 3600000;
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23'
+    });
+    const parts = Object.fromEntries(fmt.formatToParts(date).map((p) => [p.type, p.value]));
+    const asUtcMs = Date.UTC(
+      Number(parts.year),
+      Number(parts.month) - 1,
+      Number(parts.day),
+      Number(parts.hour) % 24,
+      Number(parts.minute),
+      Number(parts.second)
+    );
+    const roundedDateMs = Math.floor(date.getTime() / 1000) * 1000;
+    return (asUtcMs - roundedDateMs) / 3600000;
   } catch {
     return -date.getTimezoneOffset() / 60;
   }
@@ -81,15 +109,16 @@ export function getTzOffsetHours(date, timeZone) {
  * Returns times as minutes since midnight (0..1440) and formatted 12-hour strings.
  */
 export function computeAstronomicalTimes(date, lat, lng, timeZone = null) {
+  const safeLat = clampLatitude(lat);
   const tz = getTzOffsetHours(date, timeZone);
   const jd = julianDate(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / (15 * 24);
 
-  let fajrH = sunAngleTime(jd, 15, 5 / 24, lat, true);
-  let sunriseH = sunAngleTime(jd, 0.833, 6 / 24, lat, true);
+  let fajrH = sunAngleTime(jd, 15, 5 / 24, safeLat, true);
+  let sunriseH = sunAngleTime(jd, 0.833, 6 / 24, safeLat, true);
   let zuhrH = midDay(jd, 12 / 24);
-  let asrH = asrTime(jd, 1, 13 / 24, lat);
-  let sunsetH = sunAngleTime(jd, 0.833, 18 / 24, lat, false);
-  let ishaaH = sunAngleTime(jd, 15, 18 / 24, lat, false);
+  let asrH = asrTime(jd, 1, 13 / 24, safeLat);
+  let sunsetH = sunAngleTime(jd, 0.833, 18 / 24, safeLat, false);
+  let ishaaH = sunAngleTime(jd, 15, 18 / 24, safeLat, false);
 
   // Apply timezone and longitude offset
   const shift = tz - lng / 15;

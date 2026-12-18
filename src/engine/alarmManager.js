@@ -3,6 +3,102 @@
  * PWA Notifications, Screen Wake Lock, and .ics Calendar Export.
  */
 
+/**
+ * Escape text for RFC 5545 iCalendar fields (SUMMARY, DESCRIPTION, etc.).
+ * Prevents CRLF/property injection and escapes \\, ;, , and newlines.
+ */
+export function escapeIcsText(value) {
+  return String(value ?? '')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+function sanitizeTzid(tz) {
+  if (typeof tz !== 'string') return null;
+  const trimmed = tz.trim();
+  return /^[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)*$/.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Pure builder for multi-day .ics calendar reminders.
+ * Accepts either a static `prayersList` or a per-day `getPrayersForDate(date)`
+ * callback so schedule transitions and Jumu'ah are accurate across all days.
+ */
+export function buildIcsContent({
+  mosqueName,
+  prayersList = [],
+  getPrayersForDate = null,
+  timeZone = null,
+  leadMinutes = 20,
+  days = 7,
+  startDate = new Date()
+}) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const formatLocalIcs = (d) =>
+    `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+  const formatUtcIcs = (d) =>
+    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+
+  const resolvedTz =
+    sanitizeTzid(timeZone) ||
+    sanitizeTzid(typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : null);
+
+  const safeMosque = escapeIcsText(mosqueName || 'Prayer Board');
+  const dtStamp = formatUtcIcs(startDate);
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Baitul Ghaffar 3D Prayer Board//EN',
+    'CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:Prayer Times Reminders'
+  ];
+  if (resolvedTz) lines.push(`X-WR-TIMEZONE:${resolvedTz}`);
+
+  for (let dayOffset = 0; dayOffset < days; dayOffset++) {
+    const base = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + dayOffset, 12, 0, 0);
+    const dayPrayers = typeof getPrayersForDate === 'function' ? getPrayersForDate(base) : prayersList;
+    for (const p of dayPrayers || []) {
+      if (!p || p.minutes === null || p.minutes === undefined) continue;
+      const h = Math.floor(p.minutes / 60);
+      const m = p.minutes % 60;
+      const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m, 0);
+      const end = new Date(start.getTime() + 15 * 60000);
+      const uid = `prayer-${String(p.key).replace(/[^a-z0-9_-]/gi, '')}-${formatLocalIcs(start)}@prayerboard`;
+      const safeLabel = escapeIcsText(p.label);
+      const safeTime = escapeIcsText(p.displayTime);
+      const dtStartLine = resolvedTz
+        ? `DTSTART;TZID=${resolvedTz}:${formatLocalIcs(start)}`
+        : `DTSTART:${formatUtcIcs(start)}`;
+      const dtEndLine = resolvedTz
+        ? `DTEND;TZID=${resolvedTz}:${formatLocalIcs(end)}`
+        : `DTEND:${formatUtcIcs(end)}`;
+
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        `DTSTAMP:${dtStamp}`,
+        dtStartLine,
+        dtEndLine,
+        `SUMMARY:${safeLabel} Prayer (${safeMosque})`,
+        `DESCRIPTION:${safeLabel} at ${safeTime} — ${safeMosque}`,
+        'BEGIN:VALARM',
+        `TRIGGER:-PT${leadMinutes}M`,
+        'ACTION:DISPLAY',
+        `DESCRIPTION:${safeLabel} Prayer starts in ${leadMinutes} minutes`,
+        'END:VALARM',
+        'END:VEVENT'
+      );
+    }
+  }
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
+
 export class AlarmManager {
   constructor() {
     // Lazy Azan: the 2.5 MB MP3 used to preload on every page load
@@ -138,7 +234,11 @@ export class AlarmManager {
     } catch {
       // Fallback to standard Notification
     }
-    new Notification(title, { body, icon: './icon-192.svg' });
+    try {
+      new Notification(title, { body, icon: './icon-192.svg' });
+    } catch {
+      // Android Chrome / WebView forbids direct `new Notification()` outside a SW
+    }
   }
 
   async toggleWakeLock(enable) {
@@ -194,50 +294,16 @@ export class AlarmManager {
    * Generate & download a 7-day .ics calendar file with native phone alerts
    * `leadMinutes` (default 20 min) before every prayer.
    */
-  downloadIcsReminders({ mosqueName, prayersList, leadMinutes = 20, days = 7 }) {
-    const pad = (n) => String(n).padStart(2, '0');
-    const formatLocalIcs = (d) =>
-      `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-
-    const lines = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//Baitul Ghaffar 3D Prayer Board//EN',
-      'CALSCALE:GREGORIAN',
-      'X-WR-CALNAME:Prayer Times Reminders'
-    ];
-
-    const today = new Date();
-    for (let dayOffset = 0; dayOffset < days; dayOffset++) {
-      const base = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset);
-      for (const p of prayersList) {
-        if (p.minutes === null) continue;
-        const h = Math.floor(p.minutes / 60);
-        const m = p.minutes % 60;
-        const start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m, 0);
-        const end = new Date(start.getTime() + 15 * 60000);
-        const uid = `prayer-${p.key}-${formatLocalIcs(start)}@prayerboard`;
-
-        lines.push(
-          'BEGIN:VEVENT',
-          `UID:${uid}`,
-          `DTSTAMP:${formatLocalIcs(new Date())}`,
-          `DTSTART:${formatLocalIcs(start)}`,
-          `DTEND:${formatLocalIcs(end)}`,
-          `SUMMARY:${p.label} Prayer (${mosqueName})`,
-          `DESCRIPTION:${p.label} at ${p.displayTime} — ${mosqueName}`,
-          'BEGIN:VALARM',
-          `TRIGGER:-PT${leadMinutes}M`,
-          'ACTION:DISPLAY',
-          `DESCRIPTION:${p.label} Prayer starts in ${leadMinutes} minutes`,
-          'END:VALARM',
-          'END:VEVENT'
-        );
-      }
-    }
-
-    lines.push('END:VCALENDAR');
-    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  downloadIcsReminders({ mosqueName, prayersList, getPrayersForDate = null, timeZone = null, leadMinutes = 20, days = 7 }) {
+    const ics = buildIcsContent({
+      mosqueName,
+      prayersList,
+      getPrayersForDate,
+      timeZone,
+      leadMinutes,
+      days
+    });
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

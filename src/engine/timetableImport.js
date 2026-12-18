@@ -203,10 +203,10 @@ async function createOcrWorker() {
   try {
     return await createWorker('eng', undefined, localOptions);
   } catch (err) {
-    // Local vendor files missing/unreachable (e.g. an older deploy):
-    // fall back to tesseract.js's CDN core + language data.
-    console.warn('Local OCR files unavailable, falling back to CDN.', err);
-    return await createWorker('eng');
+    console.error('Local OCR assets unavailable (remote CDN fallback disabled).', err);
+    throw new Error(
+      'Offline OCR assets are unavailable in this build (public/vendor/tesseract/eng.traineddata.gz is missing or unreachable). Please use a text-based PDF or JSON import instead.'
+    );
   }
 }
 

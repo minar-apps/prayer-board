@@ -20,6 +20,7 @@ import {
 import { validateScheduleJson } from './engine/scheduleValidator.js';
 import {
   AHMADIYYA_MOSQUES,
+  POPULAR_CITIES,
   findNearestMosques,
   getGoogleMapsUrl,
   getAppleMapsUrl
@@ -639,12 +640,14 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-// Compute active daily prayer data combining Tarbiyat 2026 table + Astronomical + Custom Overrides
-function computeCurrentBoardData() {
+// Compute active daily prayer data combining Tarbiyat 2026/2027 table + Astronomical + Custom Overrides
+function computeCurrentBoardData(forDateOverride = null) {
   const now = new Date();
-  const activeDate = appState.previewDateStr
-    ? new Date(`${appState.previewDateStr}T12:00:00`)
-    : now;
+  const activeDate = forDateOverride
+    ? new Date(forDateOverride)
+    : appState.previewDateStr
+      ? new Date(`${appState.previewDateStr}T12:00:00`)
+      : now;
 
   // Year-aware official table for this date; the user's uploaded
   // timetable wins when activated and its year matches the date.
@@ -705,7 +708,8 @@ function computeCurrentBoardData() {
   // persists until "Reset to Official" clears it). Non-Friday Zuhr is
   // unchanged. A combined 'Asr reads "Combined with Jumu'ah" on Fridays.
   const isFriday = activeDate.getDay() === 5;
-  fridayActive = isFriday;
+  if (!forDateOverride) fridayActive = isFriday;
+  const labelFor = (key) => (key === 'zuhr' && isFriday ? t('prayer.jumuah') : t(`prayer.${key}`));
   const jumuahTime = appState.overrides.jumuah || formatMinutes12h(JUMUAH_DEFAULT_MIN);
   const todayAsrBase = appState.overrides.asr || todayBaseTimes.asr;
   const todayFinalTimes = {
@@ -805,18 +809,18 @@ function computeCurrentBoardData() {
   //   remaining nextPrayer today, and alarms so a rolled-over prayer never
   //   re-triggers today's countdown or fires a duplicate alarm)
   const prayersList = [
-    { key: 'fajr', label: prayerLabel('fajr'), displayTime: finalTimes.fajr, minutes: parseTimeToMinutes(finalTimes.fajr) },
-    { key: 'zuhr', label: prayerLabel('zuhr'), displayTime: finalTimes.zuhr, minutes: parseTimeToMinutes(finalTimes.zuhr) },
-    { key: 'asr', label: prayerLabel('asr'), displayTime: finalTimes.asr, minutes: parseTimeToMinutes(finalTimes.asr) },
-    { key: 'maghrib', label: prayerLabel('maghrib'), displayTime: finalTimes.maghrib, minutes: parseTimeToMinutes(finalTimes.maghrib) },
-    { key: 'ishaa', label: prayerLabel('ishaa'), displayTime: finalTimes.ishaa, minutes: parseTimeToMinutes(finalTimes.ishaa) }
+    { key: 'fajr', label: labelFor('fajr'), displayTime: finalTimes.fajr, minutes: parseTimeToMinutes(finalTimes.fajr) },
+    { key: 'zuhr', label: labelFor('zuhr'), displayTime: finalTimes.zuhr, minutes: parseTimeToMinutes(finalTimes.zuhr) },
+    { key: 'asr', label: labelFor('asr'), displayTime: finalTimes.asr, minutes: parseTimeToMinutes(finalTimes.asr) },
+    { key: 'maghrib', label: labelFor('maghrib'), displayTime: finalTimes.maghrib, minutes: parseTimeToMinutes(finalTimes.maghrib) },
+    { key: 'ishaa', label: labelFor('ishaa'), displayTime: finalTimes.ishaa, minutes: parseTimeToMinutes(finalTimes.ishaa) }
   ];
   const todaySchedulePrayers = [
-    { key: 'fajr', label: prayerLabel('fajr'), displayTime: todayFinalTimes.fajr, minutes: parseTimeToMinutes(todayFinalTimes.fajr) },
-    { key: 'zuhr', label: prayerLabel('zuhr'), displayTime: todayFinalTimes.zuhr, minutes: parseTimeToMinutes(todayFinalTimes.zuhr) },
-    { key: 'asr', label: prayerLabel('asr'), displayTime: todayFinalTimes.asr, minutes: parseTimeToMinutes(todayFinalTimes.asr) },
-    { key: 'maghrib', label: prayerLabel('maghrib'), displayTime: todayFinalTimes.maghrib, minutes: parseTimeToMinutes(todayFinalTimes.maghrib) },
-    { key: 'ishaa', label: prayerLabel('ishaa'), displayTime: todayFinalTimes.ishaa, minutes: parseTimeToMinutes(todayFinalTimes.ishaa) }
+    { key: 'fajr', label: labelFor('fajr'), displayTime: todayFinalTimes.fajr, minutes: parseTimeToMinutes(todayFinalTimes.fajr) },
+    { key: 'zuhr', label: labelFor('zuhr'), displayTime: todayFinalTimes.zuhr, minutes: parseTimeToMinutes(todayFinalTimes.zuhr) },
+    { key: 'asr', label: labelFor('asr'), displayTime: todayFinalTimes.asr, minutes: parseTimeToMinutes(todayFinalTimes.asr) },
+    { key: 'maghrib', label: labelFor('maghrib'), displayTime: todayFinalTimes.maghrib, minutes: parseTimeToMinutes(todayFinalTimes.maghrib) },
+    { key: 'ishaa', label: labelFor('ishaa'), displayTime: todayFinalTimes.ishaa, minutes: parseTimeToMinutes(todayFinalTimes.ishaa) }
   ];
 
   // Prayer windows: a prayer's window opens at dawn / zenith / sunset /
@@ -1729,53 +1733,126 @@ function renderNearestMosques() {
   }
 }
 
+async function fetchWithTimeout(url, timeoutMs = 8000) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function resolveTimezoneForCoords(lat, lng, fallbackTz = null) {
+  if (fallbackTz) return fallbackTz;
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&current=temperature_2m&timezone=auto`;
+    const res = await fetchWithTimeout(url, 6000);
+    const data = await res.json();
+    if (typeof data?.timezone === 'string' && data.timezone.includes('/')) {
+      return data.timezone;
+    }
+  } catch {
+    // Offline or timed out — fall back to browser timezone
+  }
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
+
+function applySelectedLocation({ cityName, lat, lng, tz = null, nearbyKm = 30 }) {
+  appState.cityName = cityName;
+  appState.lat = lat;
+  appState.lng = lng;
+  const nearest = findNearestMosques(lat, lng, 1)[0];
+  if (nearest && nearest.distanceKm < nearbyKm) {
+    appState.mosqueName = nearest.name;
+    appState.shortAddress = nearest.shortAddress;
+    appState.tz = tz || nearest.tz;
+  } else {
+    appState.mosqueName = cityName;
+    appState.shortAddress = cityName;
+    appState.tz = tz || Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+    appState.mode = 'astro';
+    syncModeButtons();
+  }
+  saveState();
+  mosqueScene.atmosphere?.fetchLiveWeather(appState.lat, appState.lng);
+  tick();
+  renderNearestMosques();
+  renderOverrideRows();
+}
+
+function renderOfflineCityPresets(resultsEl) {
+  resultsEl.replaceChildren();
+  const msg = document.createElement('div');
+  msg.className = 'helper-text';
+  msg.textContent = 'Search offline — pick a city preset below.';
+  resultsEl.appendChild(msg);
+  for (const city of POPULAR_CITIES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-result-item';
+    btn.textContent = city.name;
+    btn.addEventListener('click', () => {
+      applySelectedLocation({
+        cityName: city.name,
+        lat: city.lat,
+        lng: city.lng,
+        tz: city.tz
+      });
+      resultsEl.classList.add('hidden');
+    });
+    resultsEl.appendChild(btn);
+  }
+}
+
 document.getElementById('btn-city-search').addEventListener('click', async () => {
   const q = document.getElementById('city-search-input').value.trim();
   if (!q) return;
   const resultsEl = document.getElementById('city-search-results');
   resultsEl.classList.remove('hidden');
-  resultsEl.innerHTML = '<div class="helper-text">Searching...</div>';
+  resultsEl.replaceChildren();
+  const loading = document.createElement('div');
+  loading.className = 'helper-text';
+  loading.textContent = 'Searching...';
+  resultsEl.appendChild(loading);
   try {
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=4&q=${encodeURIComponent(q)}`
+    const res = await fetchWithTimeout(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=4&q=${encodeURIComponent(q)}`,
+      8000
     );
     const items = await res.json();
-    resultsEl.innerHTML = '';
-    if (!items.length) {
-      resultsEl.innerHTML = '<div class="helper-text">No cities found. Try another name.</div>';
+    resultsEl.replaceChildren();
+    if (!Array.isArray(items) || !items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'helper-text';
+      empty.textContent = 'No cities found. Try another name.';
+      resultsEl.appendChild(empty);
       return;
     }
     for (const item of items) {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'search-result-item';
       btn.textContent = item.display_name;
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const shortName = item.display_name.split(',').slice(0, 2).join(',').trim();
-        appState.cityName = shortName;
-        appState.lat = parseFloat(item.lat);
-        appState.lng = parseFloat(item.lon);
-        appState.tz = null; // Use browser local / longitude approximation
-        const nearest = findNearestMosques(appState.lat, appState.lng, 1)[0];
-        if (nearest && nearest.distanceKm < 30) {
-          appState.mosqueName = nearest.name;
-          appState.shortAddress = nearest.shortAddress;
-        } else {
-          appState.mosqueName = shortName;
-          appState.shortAddress = shortName;
-          appState.mode = 'astro';
-          syncModeButtons();
-        }
+        const lat = parseFloat(item.lat);
+        const lng = parseFloat(item.lon);
+        const nearest = findNearestMosques(lat, lng, 1)[0];
+        const tz = await resolveTimezoneForCoords(lat, lng, nearest && nearest.distanceKm < 30 ? nearest.tz : null);
+        applySelectedLocation({ cityName: shortName, lat, lng, tz, nearbyKm: 30 });
         resultsEl.classList.add('hidden');
-        saveState();
-        mosqueScene.atmosphere?.fetchLiveWeather(appState.lat, appState.lng);
-        tick();
-        renderNearestMosques();
-        renderOverrideRows();
       });
       resultsEl.appendChild(btn);
     }
   } catch {
-    resultsEl.innerHTML = '<div class="helper-text">Search offline — pick a city preset below.</div>';
+    renderOfflineCityPresets(resultsEl);
   }
 });
 
@@ -1788,32 +1865,34 @@ document.getElementById('btn-detect-gps').addEventListener('click', () => {
   // the permission prompt (or a slow fix) is pending.
   showToast(t('gps.locating'), 10000);
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
+    async (pos) => {
       if (appToastTimer) {
         clearTimeout(appToastTimer);
         appToastTimer = null;
       }
       elAppToast.classList.add('hidden');
-      appState.lat = pos.coords.latitude;
-      appState.lng = pos.coords.longitude;
-      appState.tz = null;
-      const nearest = findNearestMosques(appState.lat, appState.lng, 1)[0];
+      const lat = pos.coords.latitude;
+      const lng = pos.coords.longitude;
+      const nearest = findNearestMosques(lat, lng, 1)[0];
+      const tz = await resolveTimezoneForCoords(lat, lng, nearest && nearest.distanceKm < 35 ? nearest.tz : null);
       if (nearest && nearest.distanceKm < 35) {
-        appState.mosqueName = nearest.name;
-        appState.shortAddress = nearest.shortAddress;
-        appState.cityName = nearest.city;
+        applySelectedLocation({ cityName: nearest.city, lat, lng, tz, nearbyKm: 35 });
       } else {
+        const coordLabel = `${lat.toFixed(2)}°, ${lng.toFixed(2)}°`;
         appState.mosqueName = 'My Location';
-        appState.cityName = `${appState.lat.toFixed(2)}°, ${appState.lng.toFixed(2)}°`;
-        appState.shortAddress = appState.cityName;
+        appState.cityName = coordLabel;
+        appState.shortAddress = coordLabel;
+        appState.lat = lat;
+        appState.lng = lng;
+        appState.tz = tz;
         appState.mode = 'astro';
         syncModeButtons();
+        saveState();
+        mosqueScene.atmosphere?.fetchLiveWeather(appState.lat, appState.lng);
+        tick();
+        renderNearestMosques();
+        renderOverrideRows();
       }
-      saveState();
-      mosqueScene.atmosphere?.fetchLiveWeather(appState.lat, appState.lng);
-      tick();
-      renderNearestMosques();
-      renderOverrideRows();
     },
     (err) => {
       if (appToastTimer) {
@@ -1895,10 +1974,11 @@ btnEnableNotifs.addEventListener('click', async () => {
 });
 
 document.getElementById('btn-export-ics').addEventListener('click', () => {
-  const data = computeCurrentBoardData();
   alarmManager.downloadIcsReminders({
     mosqueName: appState.mosqueName,
-    prayersList: data.prayersList.filter((p) => appState.alarmEnabled[p.key]),
+    getPrayersForDate: (date) =>
+      computeCurrentBoardData(date).alarmPrayersList.filter((p) => appState.alarmEnabled[p.key]),
+    timeZone: appState.tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
     leadMinutes: appState.leadMinutes,
     days: 7
   });

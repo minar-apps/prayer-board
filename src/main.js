@@ -17,6 +17,7 @@ import {
   saveCustomTimetable,
   setActiveTimetableSource
 } from './engine/timetableImport.js';
+import { validateScheduleJson } from './engine/scheduleValidator.js';
 import {
   AHMADIYYA_MOSQUES,
   findNearestMosques,
@@ -1579,20 +1580,27 @@ function renderScheduleTableList() {
       : `${activeTimetable.table[0]?.date?.slice(0, 4) || ''} Effective Date Table`;
   }
   const activeEntry = computeCurrentBoardData().tableEntry;
-  container.innerHTML = '';
+  container.replaceChildren();
 
   for (const row of table) {
     const el = document.createElement('div');
     el.className = `sched-item ${activeEntry && activeEntry.date === row.date ? 'active' : ''}`;
     el.title = `Changed: ${row.changed.join(', ')}`;
-    el.innerHTML = `
-      <strong>${row.label}</strong>
-      <span>${row.fajr.replace(' AM', 'a')}</span>
-      <span>${row.zuhr.replace(' PM', 'p')}</span>
-      <span>${row.asr.includes('Combined') ? 'Comb.' : row.asr.replace(' PM', 'p')}</span>
-      <span>${row.maghrib.replace(' PM', 'p')}</span>
-      <span>${row.ishaa.includes('Combined') ? 'Comb.' : row.ishaa.replace(' PM', 'p')}</span>
-    `;
+    const labelEl = document.createElement('strong');
+    labelEl.textContent = String(row.label ?? '');
+    const cells = [
+      String(row.fajr ?? '').replace(' AM', 'a'),
+      String(row.zuhr ?? '').replace(' PM', 'p'),
+      String(row.asr ?? '').includes('Combined') ? 'Comb.' : String(row.asr ?? '').replace(' PM', 'p'),
+      String(row.maghrib ?? '').replace(' PM', 'p'),
+      String(row.ishaa ?? '').includes('Combined') ? 'Comb.' : String(row.ishaa ?? '').replace(' PM', 'p')
+    ];
+    el.appendChild(labelEl);
+    for (const cellText of cells) {
+      const span = document.createElement('span');
+      span.textContent = cellText;
+      el.appendChild(span);
+    }
     el.addEventListener('click', () => {
       appState.previewDateStr = row.date;
       document.getElementById('preview-date-input').value = row.date;
@@ -1643,22 +1651,25 @@ document.getElementById('input-import-json').addEventListener('change', async (e
   if (!file) return;
   try {
     const parsed = JSON.parse(await file.text());
-    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].date && parsed[0].fajr) {
-      const year = Number(String(parsed[0].date).slice(0, 4)) || new Date().getFullYear();
-      saveCustomTimetable({ name: `Imported JSON ${year}`, year, rows: parsed, sourceFile: file.name });
-      setActiveTimetableSource('custom');
-      appState.customTable = null;
-      saveState();
-      tick();
-      renderScheduleTableList();
-      renderOverrideRows();
-      window.dispatchEvent(new CustomEvent('pb:timetable-changed'));
-      alert(`Imported ${parsed.length} effective schedule dates successfully!`);
-    } else {
-      alert('Invalid schedule JSON format. Expected an array of { date, label, fajr, sunrise, zuhr, asr, sunset, maghrib, ishaa }.');
+    const validation = validateScheduleJson(parsed);
+    if (!validation.ok) {
+      alert(validation.error);
+      return;
     }
+    const year = Number(String(validation.rows[0].date).slice(0, 4)) || new Date().getFullYear();
+    saveCustomTimetable({ name: `Imported JSON ${year}`, year, rows: validation.rows, sourceFile: file.name });
+    setActiveTimetableSource('custom');
+    appState.customTable = null;
+    saveState();
+    tick();
+    renderScheduleTableList();
+    renderOverrideRows();
+    window.dispatchEvent(new CustomEvent('pb:timetable-changed'));
+    alert(`Imported ${validation.rows.length} effective schedule dates successfully!`);
   } catch {
     alert('Could not parse JSON file.');
+  } finally {
+    e.target.value = '';
   }
 });
 
@@ -1805,15 +1816,15 @@ document.getElementById('btn-detect-gps').addEventListener('click', () => {
       renderOverrideRows();
     },
     (err) => {
+      if (appToastTimer) {
+        clearTimeout(appToastTimer);
+        appToastTimer = null;
+      }
       // 1 = permission denied, 3 = timed out, anything else = unavailable.
-      // The old code passed no timeout, so in a browser that never answers
-      // the permission prompt neither callback ever fired and the tap
-      // showed nothing at all.
-      showToast(
-        err && err.code === 1 ? t('gps.denied') : t('gps.unavailable')
-      );
+      const denied = err && (err.code === 1 || err.code === err.PERMISSION_DENIED);
+      showToast(denied ? t('gps.denied') : t('gps.unavailable'));
     },
-    { timeout: 10000, maximumAge: 0 }
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
   );
 });
 

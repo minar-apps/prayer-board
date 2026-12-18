@@ -4,20 +4,16 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
-import ca.ahmadiyya.baitulghaffar.prayerboard.alarms.AlarmScheduler;
-
 /**
- * Refreshes the widget on a 30-minute cadence and re-arms everything after
- * a reboot (widget refresh + native prayer alarms).
+ * Internal (non-exported) receiver that refreshes the home-screen widget on a
+ * 30-minute cadence via AlarmManager PendingIntent.
  */
 public class WidgetUpdateReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String action = intent != null ? intent.getAction() : null;
-        if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
-            PrayerBoardWidget.armRefreshAlarm(context);
-            AlarmScheduler.rescheduleAll(context);
+        if (intent == null || !PrayerBoardWidget.ACTION_UPDATE_WIDGET.equals(intent.getAction())) {
+            return;
         }
         PrayerBoardWidget.updateAllWidgets(context);
     }

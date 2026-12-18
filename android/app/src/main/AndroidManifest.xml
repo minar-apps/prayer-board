@@ -47,12 +47,20 @@
                 android:resource="@xml/prayer_board_widget_info" />
         </receiver>
 
-        <!-- Widget refresh + re-arm alarms after reboot -->
+        <!-- Re-arm widget refresh + prayer alarms after reboot (system broadcast only) -->
         <receiver
-            android:name=".widget.WidgetUpdateReceiver"
+            android:name=".widget.BootCompletedReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Internal widget refresh receiver (AlarmManager PendingIntent only) -->
+        <receiver
+            android:name=".widget.WidgetUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
                 <action android:name="ca.ahmadiyya.baitulghaffar.prayerboard.action.UPDATE_WIDGET" />
             </intent-filter>
         </receiver>
@@ -76,6 +84,10 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional location for "Detect My Current Location (GPS)" -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <!-- Re-arm widget refresh + prayer alarms after a reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Reminder notifications (runtime permission on Android 13+; requested in-app) -->

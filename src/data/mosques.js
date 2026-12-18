@@ -3,6 +3,8 @@
  * with coordinates for nearest-mosque lookup and one-tap Maps directions.
  */
 
+import { GOOGLE_MAPS_DIR_URL, APPLE_MAPS_DIR_URL } from '../config.js';
+
 export const AHMADIYYA_MOSQUES = [
   // Greater Toronto Area & Ontario
   {
@@ -354,9 +356,9 @@ export function findNearestMosques(lat, lng, limit = 6) {
 }
 
 export function getGoogleMapsUrl(mosque) {
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mosque.address)}`;
+  return `${GOOGLE_MAPS_DIR_URL}${encodeURIComponent(mosque.address)}`;
 }
 
 export function getAppleMapsUrl(mosque) {
-  return `https://maps.apple.com/?daddr=${encodeURIComponent(mosque.address)}&dirflg=d`;
+  return `${APPLE_MAPS_DIR_URL}${encodeURIComponent(mosque.address)}&dirflg=d`;
 }

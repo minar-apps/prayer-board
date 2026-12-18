@@ -18,6 +18,7 @@ import {
   setActiveTimetableSource
 } from './engine/timetableImport.js';
 import { validateScheduleJson } from './engine/scheduleValidator.js';
+import { OPEN_METEO_FORECAST_URL, NOMINATIM_SEARCH_URL } from './config.js';
 import {
   AHMADIYYA_MOSQUES,
   POPULAR_CITIES,
@@ -1748,7 +1749,7 @@ async function fetchWithTimeout(url, timeoutMs = 8000) {
 async function resolveTimezoneForCoords(lat, lng, fallbackTz = null) {
   if (fallbackTz) return fallbackTz;
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&current=temperature_2m&timezone=auto`;
+    const url = `${OPEN_METEO_FORECAST_URL}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&current=temperature_2m&timezone=auto`;
     const res = await fetchWithTimeout(url, 6000);
     const data = await res.json();
     if (typeof data?.timezone === 'string' && data.timezone.includes('/')) {
@@ -1823,7 +1824,7 @@ document.getElementById('btn-city-search').addEventListener('click', async () =>
   resultsEl.appendChild(loading);
   try {
     const res = await fetchWithTimeout(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=4&q=${encodeURIComponent(q)}`,
+      `${NOMINATIM_SEARCH_URL}?format=json&limit=4&q=${encodeURIComponent(q)}`,
       8000
     );
     const items = await res.json();

@@ -12,6 +12,8 @@
  * respect prefers-reduced-motion.
  */
 
+import { OPEN_METEO_FORECAST_URL } from '../config.js';
+
 export class AmbientAtmosphere {
   constructor(stageEl) {
     this.stageEl = stageEl;
@@ -143,7 +145,7 @@ export class AmbientAtmosphere {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&current=temperature_2m,weather_code&timezone=auto`;
+      const url = `${OPEN_METEO_FORECAST_URL}?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lng)}&current=temperature_2m,weather_code&timezone=auto`;
       const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
       if (!res.ok) return;
       const data = await res.json();

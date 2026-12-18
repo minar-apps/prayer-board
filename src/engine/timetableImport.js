@@ -32,32 +32,67 @@ import {
 
 export const CUSTOM_TIMETABLE_KEY = 'pb_custom_timetable_v1';
 export const ACTIVE_SOURCE_KEY = 'pb_active_timetable_source';
+export const MAX_IMPORT_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+export const MAX_IMPORT_PDF_PAGES = 20;
+
+let _customTimetableCacheLoaded = false;
+let _customTimetableCacheValue = null;
+
+export function invalidateCustomTimetableCache() {
+  _customTimetableCacheLoaded = false;
+  _customTimetableCacheValue = null;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (!e || e.key === null || e.key === CUSTOM_TIMETABLE_KEY) {
+      invalidateCustomTimetableCache();
+    }
+  });
+}
 
 /* ------------------------------------------------------------------ */
 /* Storage + activation                                                */
 /* ------------------------------------------------------------------ */
 
-/** The uploaded custom timetable, or null. Validates shape on read. */
+/** The uploaded custom timetable, or null. Cached in memory to avoid per-second JSON.parse. */
 export function loadCustomTimetable() {
+  if (_customTimetableCacheLoaded) return _customTimetableCacheValue;
   try {
     const raw = localStorage.getItem(CUSTOM_TIMETABLE_KEY);
-    if (!raw) return null;
+    if (!raw) {
+      _customTimetableCacheLoaded = true;
+      _customTimetableCacheValue = null;
+      return null;
+    }
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object') return null;
-    if (!Array.isArray(parsed.rows) || parsed.rows.length === 0) return null;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.rows) || parsed.rows.length === 0) {
+      _customTimetableCacheLoaded = true;
+      _customTimetableCacheValue = null;
+      return null;
+    }
     const rows = parsed.rows
       .filter((r) => r && typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && typeof r.fajr === 'string')
       .sort((a, b) => a.date.localeCompare(b.date));
-    if (rows.length === 0) return null;
+    if (rows.length === 0) {
+      _customTimetableCacheLoaded = true;
+      _customTimetableCacheValue = null;
+      return null;
+    }
     const year = Number(parsed.year) || Number(rows[0].date.slice(0, 4));
-    return {
+    const value = {
       name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : `Custom timetable ${year}`,
       year,
       importedAt: parsed.importedAt || null,
       sourceFile: parsed.sourceFile || null,
       rows
     };
+    _customTimetableCacheLoaded = true;
+    _customTimetableCacheValue = value;
+    return value;
   } catch {
+    _customTimetableCacheLoaded = true;
+    _customTimetableCacheValue = null;
     return null;
   }
 }
@@ -81,11 +116,13 @@ export function saveCustomTimetable({ name, year, rows, sourceFile = null }) {
     rows: clean
   };
   localStorage.setItem(CUSTOM_TIMETABLE_KEY, JSON.stringify(data));
+  invalidateCustomTimetableCache();
   return data;
 }
 
 export function deleteCustomTimetable() {
   localStorage.removeItem(CUSTOM_TIMETABLE_KEY);
+  invalidateCustomTimetableCache();
   if (getActiveTimetableSource() === 'custom') {
     localStorage.setItem(ACTIVE_SOURCE_KEY, 'official');
   }
@@ -158,11 +195,26 @@ async function loadPdfJs() {
   return pdfjsLib;
 }
 
+export function assertImportFileSize(file) {
+  if (file && typeof file.size === 'number' && file.size > MAX_IMPORT_FILE_BYTES) {
+    const mb = (file.size / (1024 * 1024)).toFixed(1);
+    throw new Error(`File is too large (${mb} MB). Maximum supported size is ${MAX_IMPORT_FILE_BYTES / (1024 * 1024)} MB.`);
+  }
+}
+
+export function assertPdfPageCount(numPages) {
+  if (typeof numPages === 'number' && numPages > MAX_IMPORT_PDF_PAGES) {
+    throw new Error(`PDF has too many pages (${numPages}). Maximum supported is ${MAX_IMPORT_PDF_PAGES} pages.`);
+  }
+}
+
 /** Extract pdf.js text items per page. Returns { pages, pageCount }. */
 export async function extractTextFromPdf(file, onProgress = () => {}) {
+  assertImportFileSize(file);
   const pdfjsLib = await loadPdfJs();
   const buf = await file.arrayBuffer();
   const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  assertPdfPageCount(doc.numPages);
   const pages = [];
   for (let p = 1; p <= doc.numPages; p++) {
     onProgress(`Reading PDF page ${p} of ${doc.numPages}…`);
@@ -224,6 +276,7 @@ export async function ocrImageToItems(image, onProgress = () => {}) {
 
 /** OCR an image file. Returns { pages: [items], source: 'image-ocr' }. */
 export async function extractTextFromImage(file, onProgress = () => {}) {
+  assertImportFileSize(file);
   const { items, meanConfidence } = await ocrImageToItems(file, onProgress);
   return { pages: [items], pageCount: 1, source: 'image-ocr', meanConfidence };
 }
@@ -234,6 +287,7 @@ export async function extractTextFromImage(file, onProgress = () => {}) {
  * Returns { pages, source: 'pdf' | 'image-ocr' | 'mixed', meanConfidence? }
  */
 export async function extractFromFile(file, onProgress = () => {}) {
+  assertImportFileSize(file);
   const name = (file.name || '').toLowerCase();
   const isPdf = file.type === 'application/pdf' || name.endsWith('.pdf');
   if (!isPdf) {
@@ -242,6 +296,7 @@ export async function extractFromFile(file, onProgress = () => {}) {
   const pdfjsLib = await loadPdfJs();
   const buf = await file.arrayBuffer();
   const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  assertPdfPageCount(doc.numPages);
   const pages = [];
   let usedOcr = false;
   for (let p = 1; p <= doc.numPages; p++) {

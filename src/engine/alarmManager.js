@@ -175,7 +175,18 @@ export class AlarmManager {
         v.setUint32(40, dataSize, true);
         const bytes = new Uint8Array(buf);
         bytes.fill(128, 44); // 128 = silence for unsigned 8-bit PCM
-        this._unlockAudio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' })));
+        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+        this._unlockAudio = new Audio(blobUrl);
+        let revoked = false;
+        const revoke = () => {
+          if (revoked) return;
+          revoked = true;
+          URL.revokeObjectURL(blobUrl);
+        };
+        this._unlockAudio.addEventListener('loadeddata', revoke, { once: true });
+        this._unlockAudio.addEventListener('ended', revoke, { once: true });
+        this._unlockAudio.addEventListener('error', revoke, { once: true });
+        setTimeout(revoke, 5000);
       }
       const p = this._unlockAudio.play();
       if (p) p.catch(() => {});
@@ -266,8 +277,19 @@ export class AlarmManager {
    * and `played` is false, so the banner can offer a tap-to-play
    * button instead of claiming "Stop Azan" while nothing sounds.
    */
+  pruneFiredKeys(nowDate = new Date(), maxAgeDays = 2) {
+    const cutoff = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() - maxAgeDays).getTime();
+    for (const key of this.firedKeys) {
+      const m = String(key).match(/^(\d{4})-(\d{2})-(\d{2})-/);
+      if (!m) continue;
+      const keyDate = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+      if (keyDate < cutoff) this.firedKeys.delete(key);
+    }
+  }
+
   async checkAlarms({ nowDate, currentMinutes, prayersList, enabledMap, leadMinutes = 20, masterEnabled = true }) {
     if (!masterEnabled) return;
+    this.pruneFiredKeys(nowDate, 2);
     // Local YYYY-MM-DD (not UTC toISOString, which rolls over to tomorrow at 7-8 PM EST)
     const dayKey = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
 

@@ -4,10 +4,10 @@
 // cache-first (cached || networkFetch, background revalidation only),
 // so a returning iPhone kept rendering the OLD build and Musty saw
 // "same as before" even after a new preview was pushed. Now:
-//  - Navigations + same-origin JS/CSS: NETWORK-FIRST. The fresh
-//    build is served on every load; the cache is only a fallback
+//  - Navigations + same-origin JS/CSS/HTML/JSON/manifest: NETWORK-FIRST.
+//    The fresh build is served on every load; the cache is only a fallback
 //    when offline / the network fails.
-//  - Images / audio / fonts / manifest: stale-while-revalidate
+//  - Images / audio / fonts: stale-while-revalidate
 //    (cached first, network refreshes in the background) — those
 //    are versioned by filename or change rarely.
 //  - CACHE_NAME is bumped on every deploy (v4 for the Dec 2026 lag
@@ -40,7 +40,7 @@ self.addEventListener('message', (event) => {
 });
 
 function isNetworkFirst(request) {
-  // Navigations (HTML) and same-origin JS/CSS must always be fresh.
+  // Navigations (HTML) and same-origin JS/CSS/JSON/manifest must always be fresh.
   if (request.mode === 'navigate') return true;
   if (request.destination === 'script' || request.destination === 'style') return true;
   const url = new URL(request.url);
@@ -65,7 +65,7 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  // Stale-while-revalidate for images, audio, fonts and the manifest.
+  // Stale-while-revalidate for images, audio, and fonts.
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const networkFetch = fetch(event.request)

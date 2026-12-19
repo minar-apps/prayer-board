@@ -481,7 +481,7 @@
   <div class="container">
     <div class="topbar">
       <a class="back-link" href="../">← Back to Prayer Board</a>
-      <span class="badge">v5 · Matte 3D Liquid Emerald · 2026–2027</span>
+      <span class="badge">v6 · Silky 3D Liquid Emerald · 2026–2027</span>
     </div>
 
     <h1>Prayer Board Widgets</h1>
@@ -514,15 +514,15 @@
     <section class="setup-grid" aria-label="Installation instructions">
       <article class="card">
         <span class="badge">iPhone · iPad · Mac</span>
-        <h2>Apple Widget (Scriptable · v5)</h2>
+        <h2>Apple Widget (Scriptable · v6)</h2>
         <ol class="steps">
-          <li>Tap <strong>Copy Script</strong> below (look for <strong>✓ Copied (v5)!</strong>).</li>
+          <li>Tap <strong>Copy Script</strong> below (look for <strong>✓ Copied (v6)!</strong>).</li>
           <li>Open <strong>Scriptable</strong> → <strong>PrayerBoardWidget</strong> (or <strong>+</strong>) → <strong>Select All → Paste → Done</strong>.</li>
           <li>Tap <strong>Play (▶)</strong> once to preview and allow notifications for automatic daily prayer alerts (note: iOS allows standard notification chimes in Scriptable, not full Azan audio).</li>
         </ol>
         <div class="btn-row">
           <button id="btn-copy-script" class="btn btn-primary" type="button">Copy Script</button>
-          <a class="btn" href="./PrayerBoardWidget.js?v=5" download="PrayerBoardWidget.js">Download .js</a>
+          <a class="btn" href="./PrayerBoardWidget.js?v=6" download="PrayerBoardWidget.js">Download .js</a>
         </div>
         <p id="copy-status" class="note">Full 2026–2027 schedule is embedded inside the script — loads instantaneously offline.</p>
       </article>
@@ -826,7 +826,7 @@
       });
 
       let scriptSource = '';
-      fetch('./PrayerBoardWidget.js?v=5', { cache: 'no-store' })
+      fetch('./PrayerBoardWidget.js?v=6', { cache: 'no-store' })
         .then((r) => (r.ok ? r.text() : ''))
         .then((text) => { scriptSource = text; })
         .catch(() => {});
@@ -856,8 +856,8 @@
           return;
         }
         const markCopied = () => {
-          btn.textContent = '✓ Copied (v5)!';
-          status.textContent = 'Copied v5! Open Scriptable → PrayerBoardWidget → Select All → Paste → Done → tap Play (▶).';
+          btn.textContent = '✓ Copied (v6)!';
+          status.textContent = 'Copied v6! Open Scriptable → PrayerBoardWidget → Select All → Paste → Done → tap Play (▶).';
           setTimeout(() => { btn.textContent = 'Copy Script'; }, 3000);
         };
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {

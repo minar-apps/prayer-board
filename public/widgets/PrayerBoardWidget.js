@@ -3,7 +3,7 @@
 // icon-color: deep-green; icon-glyph: moon;
 //
 // Prayer Board Widget for iPhone, iPad & Mac (via Scriptable)
-// Version: 5 (edge-to-edge matte-charcoal 3D liquid emerald + auto notifications)
+// Version: 6 (silky-smooth continuous 3D liquid emerald gradients + auto notifications)
 // Official Baitul Islam / Vaughan 2026–2027 timetable (embedded for instant load)
 //
 // Setup:
@@ -552,18 +552,103 @@ function makeRoundPath(x, y, w, h, r) {
   return p;
 }
 
-function drawEdgeToEdgeBackground(dc, W, H) {
-  // Clean edge-to-edge matte obsidian charcoal (zero outer double frame)
-  dc.setFillColor(new Color(THEME.bgBase));
-  dc.fillRect(new Rect(0, 0, W, H));
+function hexToRgb(hex) {
+  const clean = hex.replace('#', '');
+  const n = parseInt(clean, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
 
-  // Subtle top-left directional ambient light wash (~315°)
-  const steps = 8;
-  for (let i = steps; i >= 1; i--) {
-    const t = i / steps;
-    const rad = Math.max(W, H) * (0.4 + t * 0.72);
-    dc.setFillColor(new Color(THEME.bgLift, 0.14 * (1 - t * 0.6)));
-    dc.fillEllipse(new Rect(W * 0.12 - rad * 0.42, -rad * 0.34, rad, rad));
+function rgbToHex(r, g, b) {
+  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  return (
+    '#' +
+    ((1 << 24) | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b))
+      .toString(16)
+      .slice(1)
+  );
+}
+
+function sampleGradient(stops, t) {
+  const clamped = Math.max(0, Math.min(1, t));
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (clamped >= a.pos && clamped <= b.pos) {
+      const span = b.pos - a.pos || 1;
+      const local = (clamped - a.pos) / span;
+      const ca = hexToRgb(a.color);
+      const cb = hexToRgb(b.color);
+      const alpha = a.alpha != null && b.alpha != null
+        ? a.alpha + (b.alpha - a.alpha) * local
+        : a.alpha != null ? a.alpha : 1;
+      return new Color(
+        rgbToHex(
+          ca.r + (cb.r - ca.r) * local,
+          ca.g + (cb.g - ca.g) * local,
+          ca.b + (cb.b - ca.b) * local
+        ),
+        alpha
+      );
+    }
+  }
+  const last = stops[stops.length - 1];
+  return new Color(last.color, last.alpha != null ? last.alpha : 1);
+}
+
+/**
+ * Draws a true silky-smooth continuous gradient clipped mathematically to a
+ * rounded pill (0.5pt steps, zero banding, zero hard overlapping circles).
+ */
+function drawSmoothGradientPill(dc, x, y, w, h, r, stops, vertical) {
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+  const step = 0.5;
+  if (vertical) {
+    for (let dy = 0; dy <= h; dy += step) {
+      const t = h > 0 ? dy / h : 0;
+      let inset = 0;
+      if (dy < rad) {
+        const yOff = rad - dy;
+        inset = rad - Math.sqrt(Math.max(0, rad * rad - yOff * yOff));
+      } else if (dy > h - rad) {
+        const yOff = dy - (h - rad);
+        inset = rad - Math.sqrt(Math.max(0, rad * rad - yOff * yOff));
+      }
+      const lineW = w - inset * 2;
+      if (lineW <= 0.1) continue;
+      dc.setFillColor(sampleGradient(stops, t));
+      dc.fillRect(new Rect(x + inset, y + dy, lineW, step + 0.35));
+    }
+  } else {
+    for (let dx = 0; dx <= w; dx += step) {
+      const t = w > 0 ? dx / w : 0;
+      let inset = 0;
+      if (dx < rad) {
+        const xOff = rad - dx;
+        inset = rad - Math.sqrt(Math.max(0, rad * rad - xOff * xOff));
+      } else if (dx > w - rad) {
+        const xOff = dx - (w - rad);
+        inset = rad - Math.sqrt(Math.max(0, rad * rad - xOff * xOff));
+      }
+      const lineH = h - inset * 2;
+      if (lineH <= 0.1) continue;
+      dc.setFillColor(sampleGradient(stops, t));
+      dc.fillRect(new Rect(x + dx, y + inset, step + 0.35, lineH));
+    }
+  }
+}
+
+function drawEdgeToEdgeBackground(dc, W, H) {
+  // Smooth continuous matte obsidian-charcoal wash (zero visible rings/banding)
+  const bgStops = [
+    { pos: 0.0, color: '#242934' },
+    { pos: 0.48, color: '#1B1F28' },
+    { pos: 1.0, color: '#151820' },
+  ];
+  const steps = 48;
+  const bandH = H / steps;
+  for (let i = 0; i < steps; i++) {
+    dc.setFillColor(sampleGradient(bgStops, i / (steps - 1)));
+    dc.fillRect(new Rect(0, i * bandH, W, bandH + 0.6));
   }
 }
 
@@ -596,7 +681,7 @@ function drawRecessedWell(dc, x, y, w, h, r, fillHex) {
 
   // Deep top-left carved-in shadow
   dc.addPath(makeRoundPath(x - 0.8, y - 0.8, w, h, r));
-  dc.setFillColor(new Color(THEME.wellInnerDark, 0.8));
+  dc.setFillColor(new Color(THEME.wellInnerDark, 0.82));
   dc.fillPath();
 
   // Interior floor
@@ -606,56 +691,52 @@ function drawRecessedWell(dc, x, y, w, h, r, fillHex) {
 
   // Soft interior rim shadow
   dc.addPath(makeRoundPath(x + 0.7, y + 0.7, w - 1.4, h - 1.4, Math.max(1, r - 0.7)));
-  dc.setStrokeColor(new Color(THEME.wellInnerDark, 0.58));
-  dc.setLineWidth(1.1);
+  dc.setStrokeColor(new Color(THEME.wellInnerDark, 0.55));
+  dc.setLineWidth(1.0);
   dc.strokePath();
 }
 
 function drawEmeraldPill(dc, x, y, w, h, r) {
-  // Ambient backlit emerald glow
-  const glows = [
-    { pad: 5, a: 0.08 },
-    { pad: 3, a: 0.14 },
-    { pad: 1.5, a: 0.22 },
-  ];
-  for (let i = 0; i < glows.length; i++) {
-    const g = glows[i];
-    dc.addPath(makeRoundPath(x - g.pad, y - g.pad + 1, w + g.pad * 2, h + g.pad * 2, r + g.pad));
-    dc.setFillColor(new Color(THEME.emeraldMain, g.a));
+  // Soft multi-layer quadratic fade ambient emerald glow
+  for (let i = 6; i >= 1; i--) {
+    const t = i / 6;
+    const pad = t * 5.5;
+    dc.addPath(makeRoundPath(x - pad, y - pad + 1.2, w + pad * 2, h + pad * 2, r + pad));
+    dc.setFillColor(new Color(THEME.emeraldMain, 0.075 * (1 - t * 0.72)));
     dc.fillPath();
   }
 
   // Grounding drop shadow
-  dc.addPath(makeRoundPath(x + 1, y + 2.5, w, h, r));
-  dc.setFillColor(new Color(THEME.shadowDeep, 0.45));
+  dc.addPath(makeRoundPath(x + 0.8, y + 2.4, w, h, r));
+  dc.setFillColor(new Color(THEME.shadowDeep, 0.44));
   dc.fillPath();
 
-  // Deep emerald base
-  dc.addPath(makeRoundPath(x, y, w, h, r));
-  dc.setFillColor(new Color(THEME.emeraldDeep));
-  dc.fillPath();
+  // Silky-smooth continuous emerald vertical gradient
+  drawSmoothGradientPill(
+    dc, x, y, w, h, r,
+    [
+      { pos: 0.0, color: '#14C98E' },
+      { pos: 0.45, color: '#0FB27B' },
+      { pos: 1.0, color: '#047857' },
+    ],
+    true
+  );
 
-  // Smooth backlit upper highlight
-  dc.addPath(makeRoundPath(x + 1, y + 1, w - 2, h * 0.62, Math.max(2, r - 1)));
-  dc.setFillColor(new Color(THEME.emeraldMain, 0.72));
-  dc.fillPath();
-
-  // Crisp luminous specular edge
+  // Subtle luminous inner edge highlight
   dc.addPath(makeRoundPath(x + 0.5, y + 0.5, w - 1, h - 1, Math.max(1, r - 0.5)));
-  dc.setStrokeColor(new Color(THEME.emeraldGlow, 0.68));
-  dc.setLineWidth(0.9);
+  dc.setStrokeColor(new Color(THEME.emeraldGlow, 0.5));
+  dc.setLineWidth(0.75);
   dc.strokePath();
 }
 
 function drawVerticalLiquidTube(dc, x, y, w, h, progress) {
-  const p = Math.max(0.1, Math.min(0.95, progress || 0.5));
+  const p = Math.max(0.12, Math.min(0.95, progress || 0.5));
   const r = w / 2;
 
   // Carved-in outer vertical pill trough
   drawRecessedWell(dc, x, y, w, h, r, THEME.wellFill);
 
-  // Inner inset padding so liquid sits snugly inside glass well
-  const pad = 3.2;
+  const pad = 3.0;
   const ix = x + pad;
   const iw = w - pad * 2;
   const ir = iw / 2;
@@ -663,41 +744,36 @@ function drawVerticalLiquidTube(dc, x, y, w, h, progress) {
   const fillH = Math.max(iw, maxLiquidH * p);
   const fillY = y + h - pad - fillH;
 
-  // Soft emerald internal ambient glow radiating upward above meniscus
-  const glowH = Math.min(maxLiquidH, fillH + 14);
-  const glowY = y + h - pad - glowH;
-  dc.addPath(makeRoundPath(ix - 1, glowY, iw + 2, glowH, ir + 1));
-  dc.setFillColor(new Color(THEME.emeraldMain, 0.14));
-  dc.fillPath();
+  // Silky quadratic-fade upward glow above meniscus (zero hard oval boundary)
+  const glowSpan = Math.min(fillY - (y + pad), 28);
+  if (glowSpan > 2) {
+    const gSteps = 28;
+    const gStepH = glowSpan / gSteps;
+    for (let i = 0; i < gSteps; i++) {
+      const t = i / gSteps; // 0 right at meniscus -> 1 faded out above
+      const fade = (1 - t) * (1 - t);
+      const gy = fillY - (i + 1) * gStepH + 1;
+      dc.setFillColor(new Color(THEME.emeraldGlow, 0.19 * fade));
+      dc.fillRect(new Rect(ix + 1, gy, iw - 2, gStepH + 0.4));
+    }
+  }
 
-  // Base liquid column (deepest emerald)
-  dc.addPath(makeRoundPath(ix, fillY, iw, fillH, ir));
-  dc.setFillColor(new Color(THEME.emeraldDarkest));
-  dc.fillPath();
+  // Continuous 0.5pt-stepped backlit emerald liquid column (zero banding!)
+  drawSmoothGradientPill(
+    dc, ix, fillY, iw, fillH, ir,
+    [
+      { pos: 0.0, color: '#6EE7B7' },
+      { pos: 0.09, color: '#34D399' },
+      { pos: 0.28, color: '#10B981' },
+      { pos: 0.65, color: '#059669' },
+      { pos: 1.0, color: '#035C42' },
+    ],
+    true
+  );
 
-  // Smooth multi-band vertical gradient up toward glowing top meniscus
-  const midH = fillH * 0.72;
-  dc.addPath(makeRoundPath(ix, fillY, iw, midH, ir));
-  dc.setFillColor(new Color(THEME.emeraldDeep, 0.92));
-  dc.fillPath();
-
-  const topH = Math.min(fillH, Math.max(iw * 1.1, fillH * 0.42));
-  dc.addPath(makeRoundPath(ix, fillY, iw, topH, ir));
-  dc.setFillColor(new Color(THEME.emeraldMain, 0.88));
-  dc.fillPath();
-
-  // Bright curved liquid meniscus cap at the surface
-  const capH = Math.min(iw, fillH);
-  dc.addPath(makeRoundPath(ix + 1, fillY + 1, iw - 2, capH * 0.72, (iw - 2) / 2));
-  dc.setFillColor(new Color(THEME.emeraldGlow, 0.82));
-  dc.fillPath();
-
-  dc.setFillColor(new Color(THEME.emeraldLight, 0.65));
-  dc.fillEllipse(new Rect(ix + iw * 0.24, fillY + 2.2, iw * 0.52, Math.max(2.5, iw * 0.18)));
-
-  // Subtle glass reflection streak running down left interior wall
-  dc.addPath(makeRoundPath(ix + 2.2, y + pad + 8, 2.2, h - pad * 2 - 16, 1.1));
-  dc.setFillColor(new Color('#FFFFFF', 0.085));
+  // Subtle translucent soft top glass sheen inside cylinder
+  dc.addPath(makeRoundPath(ix + 2.4, y + pad + 8, 1.8, h - pad * 2 - 16, 0.9));
+  dc.setFillColor(new Color('#FFFFFF', 0.09));
   dc.fillPath();
 }
 
@@ -708,7 +784,7 @@ function drawHorizontalLiquidBar(dc, x, y, w, h, progress) {
   // Carved-in horizontal capsule track
   drawRecessedWell(dc, x, y, w, h, r, THEME.wellFill);
 
-  const pad = 1.6;
+  const pad = 1.4;
   const ix = x + pad;
   const iy = y + pad;
   const ih = h - pad * 2;
@@ -716,26 +792,27 @@ function drawHorizontalLiquidBar(dc, x, y, w, h, progress) {
   const maxW = w - pad * 2;
   const fillW = Math.max(ih, maxW * p);
 
-  // Soft outer glow wash along liquid fill
-  dc.addPath(makeRoundPath(ix - 1, iy - 2, fillW + 5, ih + 4, ir + 2));
-  dc.setFillColor(new Color(THEME.emeraldMain, 0.18));
-  dc.fillPath();
+  // Subtle fading outer glow along fill
+  for (let i = 4; i >= 1; i--) {
+    const t = i / 4;
+    const gPad = t * 2.6;
+    dc.addPath(makeRoundPath(ix - gPad * 0.4, iy - gPad, fillW + gPad * 1.1, ih + gPad * 2, ir + gPad));
+    dc.setFillColor(new Color(THEME.emeraldMain, 0.075 * (1 - t * 0.68)));
+    dc.fillPath();
+  }
 
-  // Gradient liquid fill left-to-right
-  dc.addPath(makeRoundPath(ix, iy, fillW, ih, ir));
-  dc.setFillColor(new Color(THEME.emeraldDeep));
-  dc.fillPath();
-
-  const brightW = Math.max(ih, fillW * 0.55);
-  dc.addPath(makeRoundPath(ix + fillW - brightW, iy, brightW, ih, ir));
-  dc.setFillColor(new Color(THEME.emeraldMain));
-  dc.fillPath();
-
-  // Luminous leading edge highlight
-  dc.setFillColor(new Color(THEME.emeraldGlow, 0.92));
-  dc.fillEllipse(new Rect(ix + fillW - ih, iy, ih, ih));
-  dc.setFillColor(new Color(THEME.emeraldLight, 0.85));
-  dc.fillEllipse(new Rect(ix + fillW - ih * 0.72, iy + ih * 0.2, ih * 0.52, ih * 0.52));
+  // Continuous 0.5pt-stepped horizontal emerald liquid gradient
+  drawSmoothGradientPill(
+    dc, ix, iy, fillW, ih, ir,
+    [
+      { pos: 0.0, color: '#046C4E' },
+      { pos: 0.42, color: '#059669' },
+      { pos: 0.78, color: '#10B981' },
+      { pos: 0.94, color: '#34D399' },
+      { pos: 1.0, color: '#6EE7B7' },
+    ],
+    false
+  );
 }
 
 function drawTextBox(dc, text, x, y, w, h, font, colorHex, align, alpha) {
@@ -749,8 +826,12 @@ function drawTextBox(dc, text, x, y, w, h, font, colorHex, align, alpha) {
 
 function drawDot(dc, cx, cy, r, colorHex, glow) {
   if (glow) {
-    dc.setFillColor(new Color(colorHex, 0.34));
-    dc.fillEllipse(new Rect(cx - r * 2.1, cy - r * 2.1, r * 4.2, r * 4.2));
+    for (let i = 5; i >= 1; i--) {
+      const t = i / 5;
+      const gr = r * (1.1 + t * 1.35);
+      dc.setFillColor(new Color(colorHex, 0.1 * (1 - t * 0.72)));
+      dc.fillEllipse(new Rect(cx - gr, cy - gr, gr * 2, gr * 2));
+    }
   }
   dc.setFillColor(new Color(colorHex));
   dc.fillEllipse(new Rect(cx - r, cy - r, r * 2, r * 2));

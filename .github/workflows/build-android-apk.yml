@@ -43,6 +43,8 @@ jobs:
           node scripts/generate-timetable-json.mjs
           npm run build
           npx cap sync android
+          mkdir -p android/app/src/main/res/raw
+          cp public/audio/azan.mp3 android/app/src/main/res/raw/azan.mp3
 
       - name: Build debug APK (self-signed, no keystore needed)
         working-directory: android

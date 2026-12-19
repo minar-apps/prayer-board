@@ -1,6 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="rectangle">
-    <solid android:color="#122f36" />
-    <corners android:radius="11dp" />
-</shape>
+<!-- Carved-in recessed dark charcoal prayer slot -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Bottom-right faint inner catchlight -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#12FFFFFF" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <!-- Dark top-left recessed edge shadow -->
+    <item android:bottom="1dp" android:right="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#CC0B0D12" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+    <!-- Recessed well interior -->
+    <item
+        android:left="1dp"
+        android:top="1dp"
+        android:right="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#15181F" />
+            <corners android:radius="13dp" />
+        </shape>
+    </item>
+</layer-list>

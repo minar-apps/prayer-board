@@ -156,7 +156,15 @@ test('PrayerBoardWidget.js has no blocking network or iCloud calls', () => {
 });
 
 function makeScriptableMocks(configObj) {
-  const calls = { setWidget: 0, complete: 0, presentSmall: 0, presentMedium: 0, presentLarge: 0 };
+  const calls = {
+    setWidget: 0,
+    complete: 0,
+    presentSmall: 0,
+    presentMedium: 0,
+    presentLarge: 0,
+    drawText: 0,
+    getImage: 0,
+  };
   function makeStack() {
     return {
       layoutVertically() {},
@@ -184,6 +192,29 @@ function makeScriptableMocks(configObj) {
     static regularSystemFont(s) { return { r: s }; }
     static systemFont(s) { return { s }; }
   }
+  class MockPath {
+    addRoundedRect(rect, rx, ry) { this.r = { rect, rx, ry }; }
+    move() {}
+    addLine() {}
+  }
+  class MockDrawContext {
+    setFillColor() {}
+    setStrokeColor() {}
+    setLineWidth() {}
+    fillRect() {}
+    fillEllipse() {}
+    strokeEllipse() {}
+    addPath() {}
+    fillPath() {}
+    strokePath() {}
+    setFont() {}
+    setTextColor() {}
+    setTextAlignedLeft() {}
+    setTextAlignedCenter() {}
+    setTextAlignedRight() {}
+    drawTextInRect() { calls.drawText += 1; }
+    getImage() { calls.getImage += 1; return { mockImage: true }; }
+  }
   const sandbox = {
     // Crucially define module.exports just like Scriptable does!
     module: { exports: {} },
@@ -205,6 +236,9 @@ function makeScriptableMocks(configObj) {
     ListWidget: MockListWidget,
     Color: MockColor,
     Font: MockFont,
+    DrawContext: MockDrawContext,
+    Path: MockPath,
+    Rect: class { constructor(x, y, w, h) { this.x = x; this.y = y; this.w = w; this.h = h; } },
     LinearGradient: class {},
     Point: class { constructor(x, y) { this.x = x; this.y = y; } },
     Size: class { constructor(w, h) { this.w = w; this.h = h; } },
@@ -212,20 +246,32 @@ function makeScriptableMocks(configObj) {
   return { sandbox, calls };
 }
 
-test('runs widget mode even when module.exports exists (Scriptable environment)', () => {
+test('computeSnapshot exposes clamped progress in [0, 1]', () => {
+  const w = loadWidgetModule();
+  const tt = JSON.parse(readFileSync(publicTimetablePath, 'utf8'));
+  const snap = w.computeSnapshot(tt, new Date(2026, 11, 18, 16, 0, 0));
+  assert.equal(typeof snap.progress, 'number');
+  assert.ok(snap.progress >= 0 && snap.progress <= 1, `progress out of range: ${snap.progress}`);
+});
+
+test('renders small, medium, and large 3D DrawContext widgets in Scriptable mode', () => {
   const code = readFileSync(widgetScriptPath, 'utf8');
-  const { sandbox, calls } = makeScriptableMocks({ runsInWidget: true, widgetFamily: 'large' });
-  vm.runInNewContext(code, sandbox, { filename: widgetScriptPath });
-  assert.equal(calls.setWidget, 1, 'Script.setWidget must be called synchronously once');
-  assert.equal(calls.complete, 1, 'Script.complete must be called synchronously once');
+  for (const family of ['small', 'medium', 'large']) {
+    const { sandbox, calls } = makeScriptableMocks({ runsInWidget: true, widgetFamily: family });
+    vm.runInNewContext(code, sandbox, { filename: widgetScriptPath });
+    assert.equal(calls.getImage, 1, `${family}: DrawContext.getImage must be called once`);
+    assert.ok(calls.drawText >= 5, `${family}: expected text to be drawn`);
+    assert.equal(calls.setWidget, 1, `${family}: Script.setWidget must be called once`);
+    assert.equal(calls.complete, 1, `${family}: Script.complete must be called once`);
+  }
 });
 
 test('runs Play-preview mode and awaits presentMedium before Script.complete', async () => {
   const code = readFileSync(widgetScriptPath, 'utf8');
   const { sandbox, calls } = makeScriptableMocks({ runsInWidget: false });
   vm.runInNewContext(code, sandbox, { filename: widgetScriptPath });
-  // Allow microtask tick for awaited presentMedium()
   await new Promise((r) => setImmediate(r));
+  assert.equal(calls.getImage, 1, 'preview must render DrawContext image');
   assert.equal(calls.presentMedium, 1, 'presentMedium must be called in app preview');
   assert.equal(calls.complete, 1, 'Script.complete must be called after presentMedium');
 });

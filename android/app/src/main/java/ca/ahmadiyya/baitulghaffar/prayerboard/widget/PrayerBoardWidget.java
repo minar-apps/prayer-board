@@ -44,10 +44,10 @@ public class PrayerBoardWidget extends AppWidgetProvider {
     };
 
     private static final int COLOR_WHITE = Color.parseColor("#FFFFFF");
-    private static final int COLOR_SECONDARY = Color.parseColor("#9CC2C8");
-    private static final int COLOR_MUTED = Color.parseColor("#7CA1A7");
-    private static final int COLOR_GOLD = Color.parseColor("#E3B952");
-    private static final int COLOR_NOW_GREEN = Color.parseColor("#4ADE80");
+    private static final int COLOR_PRIMARY = Color.parseColor("#ECEFF4");
+    private static final int COLOR_SECONDARY = Color.parseColor("#868F9E");
+    private static final int COLOR_MUTED = Color.parseColor("#656E7D");
+    private static final int COLOR_EMERALD_GLOW = Color.parseColor("#34D399");
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -113,7 +113,7 @@ public class PrayerBoardWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_date, snap.dateLabel);
         views.setViewVisibility(R.id.widget_friday_badge, snap.isFriday ? View.VISIBLE : View.GONE);
 
-        String countdownText = "Next: " + snap.nowNext.next.label
+        String countdownText = "● " + snap.nowNext.next.label
                 + " · " + PrayerTimes.formatCountdown(snap.nowNext.nextInMillis);
         views.setTextViewText(R.id.widget_countdown_badge, countdownText);
 
@@ -129,16 +129,16 @@ public class PrayerBoardWidget extends AppWidgetProvider {
 
             if (slot.isNext) {
                 views.setInt(containerId, "setBackgroundResource", R.drawable.widget_slot_next);
-                views.setTextColor(labelId, COLOR_GOLD);
+                views.setTextColor(labelId, COLOR_WHITE);
                 views.setTextColor(timeId, COLOR_WHITE);
             } else if (slot.isNow) {
                 views.setInt(containerId, "setBackgroundResource", R.drawable.widget_slot_now);
-                views.setTextColor(labelId, COLOR_NOW_GREEN);
-                views.setTextColor(timeId, COLOR_WHITE);
+                views.setTextColor(labelId, COLOR_EMERALD_GLOW);
+                views.setTextColor(timeId, COLOR_PRIMARY);
             } else {
                 views.setInt(containerId, "setBackgroundResource", R.drawable.widget_slot_normal);
                 views.setTextColor(labelId, COLOR_SECONDARY);
-                views.setTextColor(timeId, slot.isCombined ? COLOR_MUTED : COLOR_WHITE);
+                views.setTextColor(timeId, slot.isCombined ? COLOR_MUTED : COLOR_PRIMARY);
             }
             views.setTextViewTextSize(
                     timeId, TypedValue.COMPLEX_UNIT_SP, slot.isCombined ? 9.5f : 11.5f);
@@ -147,7 +147,7 @@ public class PrayerBoardWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_sun,
                 "Sunrise " + snap.sunrise + "  ·  Sunset " + snap.sunset);
         String nowName = snap.nowNext.now != null ? snap.nowNext.now.label : "—";
-        views.setTextViewText(R.id.widget_now_footer, "Now: " + nowName);
+        views.setTextViewText(R.id.widget_now_footer, "● Now: " + nowName);
 
         return views;
     }

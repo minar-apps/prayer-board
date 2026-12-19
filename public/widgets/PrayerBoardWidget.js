@@ -3,7 +3,7 @@
 // icon-color: deep-green; icon-glyph: moon;
 //
 // Prayer Board Widget for iPhone, iPad & Mac (via Scriptable)
-// Version: 3 (instant offline 2026-2027 schedule)
+// Version: 4 (matte-charcoal 3D neumorphic + emerald green, instant offline 2026-2027)
 // Official Baitul Islam / Vaughan 2026–2027 timetable (embedded for instant load)
 //
 // Setup:
@@ -135,7 +135,7 @@ const PRAYER_LABELS = {
   ishaa: "'Ishaa'",
 };
 const SHORT_COMBINED = {
-  fajr: 'w/ Fjr',
+  fajr: 'w/ Zuhr',
   zuhr: 'w/ Zuhr',
   jumuah: 'w/ Jum',
   asr: 'w/ Asr',
@@ -185,6 +185,15 @@ function compactTime(displayStr) {
   return String(displayStr).replace(/\s*(AM|PM)$/i, function (_, ap) {
     return ap.toLowerCase() === 'am' ? 'a' : 'p';
   });
+}
+
+function compactCountdown(millis) {
+  if (millis <= 0) return 'now';
+  const totalMinutes = Math.floor(millis / 60000);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h > 0) return h + 'h ' + m + 'm';
+  return m + 'm';
 }
 
 function shortDateLabel(date) {
@@ -271,7 +280,7 @@ function getEventsForDay(timetable, day) {
   for (let i = 0; i < PRAYER_KEYS.length; i++) {
     const key = PRAYER_KEYS[i];
     const p = entry.prayers[key];
-    if (!p || p.minutes == null) continue; // combined prayers are not separate events
+    if (!p || p.minutes == null) continue;
     const useJumuah = isFriday && key === 'zuhr';
     const eventKey = useJumuah ? 'jumuah' : key;
     const minutes = useJumuah ? jumuahMinutes : p.minutes;
@@ -357,6 +366,16 @@ function computeSnapshot(timetable, now) {
     nowEvent = yEvents[yEvents.length - 1];
   }
 
+  let progress = 0.5;
+  if (nowEvent && nextEvent) {
+    const startMs = nowEvent.timestamp.getTime();
+    const endMs = nextEvent.timestamp.getTime();
+    const span = endMs - startMs;
+    if (span > 0) {
+      progress = Math.max(0.03, Math.min(0.99, (nowMs - startMs) / span));
+    }
+  }
+
   const jumuahMinutes =
     timetable && Number.isFinite(timetable.jumuahMinutes)
       ? timetable.jumuahMinutes
@@ -419,6 +438,8 @@ function computeSnapshot(timetable, now) {
     next: nextEvent,
     nextInMillis: nextInMillis,
     countdown: nextEvent ? formatCountdown(nextInMillis) : '—',
+    compactCountdown: nextEvent ? compactCountdown(nextInMillis) : '—',
+    progress: progress,
     slots: slots,
     prohibited: prohibited,
     activeProhibited: activeProhibited,
@@ -426,399 +447,590 @@ function computeSnapshot(timetable, now) {
 }
 
 // ---------------------------------------------------------------------------
-// Scriptable UI Rendering (100% synchronous — never times out)
+// 3D Dark Neumorphic Drawing Primitives (CoreGraphics DrawContext)
+// Palette: Matte obsidian charcoal + backlit emerald / Islamic green
 // ---------------------------------------------------------------------------
 
-function getPalette() {
-  return {
-    bgTop: Color.dynamic(new Color('#f7f4ec'), new Color('#062c33')),
-    bgBottom: Color.dynamic(new Color('#edf2f0'), new Color('#041b20')),
-    textPrimary: Color.dynamic(new Color('#062c33'), new Color('#ffffff')),
-    textSecondary: Color.dynamic(new Color('#4b676b'), new Color('#9cc2c8')),
-    textMuted: Color.dynamic(new Color('#6d8588'), new Color('#6f9aa1')),
-    gold: Color.dynamic(new Color('#9a7218'), new Color('#e3b952')),
-    goldBg: Color.dynamic(new Color('#e3b952', 0.2), new Color('#e3b952', 0.18)),
-    goldBorder: Color.dynamic(new Color('#a67c1e', 0.55), new Color('#e3b952', 0.65)),
-    nowGreen: Color.dynamic(new Color('#15803d'), new Color('#4ade80')),
-    nowBg: Color.dynamic(new Color('#15803d', 0.1), new Color('#4ade80', 0.12)),
-    nowBorder: Color.dynamic(new Color('#15803d', 0.35), new Color('#4ade80', 0.4)),
-    cardBg: Color.dynamic(new Color('#dce6e3', 0.7), new Color('#143d45', 0.78)),
-    amber: Color.dynamic(new Color('#b45309'), new Color('#fbbf24')),
-    amberBg: Color.dynamic(new Color('#f59e0b', 0.18), new Color('#fbbf24', 0.18)),
-    divider: Color.dynamic(new Color('#062c33', 0.12), new Color('#ffffff', 0.12)),
-  };
+const THEME = {
+  bgBase: '#181B22',
+  bgGlow: '#20242E',
+  cardFill: '#22262F',
+  cardRaisedSoft: '#262B35',
+  wellFill: '#15181F',
+  wellInnerDark: '#0B0D12',
+  shadowDeep: '#090B0F',
+  textPrimary: '#ECEFF4',
+  textSecondary: '#868F9E',
+  textMuted: '#656E7D',
+  emeraldDeep: '#059669',
+  emeraldMain: '#10B981',
+  emeraldGlow: '#34D399',
+  emeraldLight: '#6EE7B7',
+  amber: '#F59E0B',
+};
+
+function makeRoundPath(x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  const p = new Path();
+  p.addRoundedRect(new Rect(x, y, w, h), rad, rad);
+  return p;
 }
 
-function makeGradient(p) {
-  const g = new LinearGradient();
-  g.colors = [p.bgTop, p.bgBottom];
-  g.locations = [0, 1];
-  g.startPoint = new Point(0, 0);
-  g.endPoint = new Point(1, 1);
-  return g;
+function drawCanvasBackground(dc, W, H) {
+  // Subtle matte charcoal base with gentle top-left atmospheric lift
+  dc.setFillColor(new Color(THEME.bgBase));
+  dc.fillRect(new Rect(0, 0, W, H));
+
+  // Layered soft radial light from top-left (~315°)
+  const steps = 6;
+  for (let i = steps; i >= 1; i--) {
+    const t = i / steps;
+    const rad = Math.max(W, H) * (0.45 + t * 0.55);
+    dc.setFillColor(new Color(THEME.bgGlow, 0.14 * (1 - t * 0.65)));
+    dc.fillEllipse(new Rect(W * 0.18 - rad * 0.5, -rad * 0.3, rad, rad));
+  }
 }
 
-function addPill(parent, text, textColor, bgColor, fontSize) {
-  const pill = parent.addStack();
-  pill.backgroundColor = bgColor;
-  pill.cornerRadius = 6;
-  pill.setPadding(2, 6, 2, 6);
-  pill.centerAlignContent();
-  const label = pill.addText(text);
-  label.font = Font.semiboldSystemFont(fontSize || 9);
-  label.textColor = textColor;
-  label.lineLimit = 1;
-  return pill;
-}
-
-function buildErrorWidget(title, detail) {
-  const p = getPalette();
-  const w = new ListWidget();
-  w.backgroundGradient = makeGradient(p);
-  w.setPadding(14, 16, 14, 16);
-  w.url = APP_URL;
-
-  const h = w.addText(title);
-  h.font = Font.boldSystemFont(12);
-  h.textColor = p.gold;
-  w.addSpacer(6);
-
-  const msg = w.addText(detail || 'Prayer times unavailable.');
-  msg.font = Font.mediumSystemFont(11);
-  msg.textColor = p.textSecondary;
-  return w;
-}
-
-function buildSmallWidget(snap, title) {
-  const p = getPalette();
-  const w = new ListWidget();
-  w.backgroundGradient = makeGradient(p);
-  w.setPadding(13, 14, 12, 14);
-  w.url = APP_URL;
-
-  const header = w.addStack();
-  header.centerAlignContent();
-  const shortTitle = title.split('·')[0].trim().toUpperCase();
-  const titleEl = header.addText(shortTitle);
-  titleEl.font = Font.boldSystemFont(9);
-  titleEl.textColor = p.textSecondary;
-  titleEl.lineLimit = 1;
-  header.addSpacer();
-  if (snap.activeProhibited) {
-    addPill(header, 'MAKRUH', p.amber, p.amberBg, 7);
-  } else if (snap.isFriday) {
-    addPill(header, 'FRI', p.gold, p.goldBg, 7);
+function drawRaisedCard(dc, x, y, w, h, r, fillHex) {
+  const fill = fillHex || THEME.cardFill;
+  // Soft bottom-right drop shadow layers
+  const shadows = [
+    { dx: 5, dy: 7, a: 0.36, pad: 2 },
+    { dx: 3, dy: 4, a: 0.32, pad: 1 },
+    { dx: 1.5, dy: 2, a: 0.25, pad: 0 },
+  ];
+  for (let i = 0; i < shadows.length; i++) {
+    const s = shadows[i];
+    dc.addPath(makeRoundPath(x + s.dx - s.pad * 0.5, y + s.dy - s.pad * 0.5, w + s.pad, h + s.pad, r + s.pad * 0.5));
+    dc.setFillColor(new Color(THEME.shadowDeep, s.a));
+    dc.fillPath();
   }
 
-  w.addSpacer(6);
+  // Subtle top-left catchlight halo
+  dc.addPath(makeRoundPath(x - 1, y - 1, w, h, r));
+  dc.setFillColor(new Color('#FFFFFF', 0.065));
+  dc.fillPath();
 
-  const nextEyebrow = w.addText('NEXT PRAYER');
-  nextEyebrow.font = Font.boldSystemFont(9);
-  nextEyebrow.textColor = p.gold;
+  // Main extruded matte charcoal body
+  dc.addPath(makeRoundPath(x, y, w, h, r));
+  dc.setFillColor(new Color(fill));
+  dc.fillPath();
 
-  const nextName = w.addText(snap.next ? snap.next.label : '—');
-  nextName.font = Font.boldSystemFont(21);
-  nextName.textColor = p.textPrimary;
-  nextName.minimumScaleFactor = 0.75;
-  nextName.lineLimit = 1;
+  // Soft 1px top-left inner sheen
+  dc.addPath(makeRoundPath(x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5));
+  dc.setStrokeColor(new Color('#FFFFFF', 0.055));
+  dc.setLineWidth(1);
+  dc.strokePath();
+}
 
-  const nextTime = w.addText(snap.next ? snap.next.display : '—');
-  nextTime.font = Font.semiboldSystemFont(16);
-  nextTime.textColor = p.gold;
+function drawRecessedWell(dc, x, y, w, h, r, fillHex) {
+  const fill = fillHex || THEME.wellFill;
+  // Faint bottom-right inner rim catchlight
+  dc.addPath(makeRoundPath(x + 0.6, y + 0.8, w, h, r));
+  dc.setFillColor(new Color('#FFFFFF', 0.055));
+  dc.fillPath();
 
-  const cd = w.addText(snap.countdown);
-  cd.font = Font.mediumSystemFont(11);
-  cd.textColor = p.textSecondary;
+  // Carved-in dark top-left lip
+  dc.addPath(makeRoundPath(x - 0.6, y - 0.6, w, h, r));
+  dc.setFillColor(new Color(THEME.wellInnerDark, 0.72));
+  dc.fillPath();
 
-  w.addSpacer();
+  // Recessed interior floor
+  dc.addPath(makeRoundPath(x, y, w, h, r));
+  dc.setFillColor(new Color(fill));
+  dc.fillPath();
 
-  const sep = w.addStack();
-  sep.backgroundColor = p.divider;
-  sep.size = new Size(0, 1);
-  w.addSpacer(5);
+  // Subtle inner edge shadow ring
+  dc.addPath(makeRoundPath(x + 0.8, y + 0.8, w - 1.6, h - 1.6, Math.max(1, r - 0.8)));
+  dc.setStrokeColor(new Color(THEME.wellInnerDark, 0.55));
+  dc.setLineWidth(1.2);
+  dc.strokePath();
+}
 
-  const nowRow = w.addStack();
-  nowRow.centerAlignContent();
-  const dot = nowRow.addText('● ');
-  dot.font = Font.systemFont(7);
-  dot.textColor = p.nowGreen;
-  const nowTxt = nowRow.addText(
-    'Now: ' + (snap.now ? snap.now.label + ' ' + compactTime(snap.now.display) : '—')
-  );
-  nowTxt.font = Font.mediumSystemFont(9);
-  nowTxt.textColor = p.textSecondary;
-  nowTxt.lineLimit = 1;
+function drawEmeraldPill(dc, x, y, w, h, r) {
+  // Ambient backlit emerald glow layers
+  const glows = [
+    { pad: 5, a: 0.1 },
+    { pad: 3, a: 0.16 },
+    { pad: 1.5, a: 0.24 },
+  ];
+  for (let i = 0; i < glows.length; i++) {
+    const g = glows[i];
+    dc.addPath(makeRoundPath(x - g.pad, y - g.pad + 1, w + g.pad * 2, h + g.pad * 2, r + g.pad));
+    dc.setFillColor(new Color(THEME.emeraldMain, g.a));
+    dc.fillPath();
+  }
 
-  w.addSpacer(2);
+  // Deep drop shadow below glowing pill
+  dc.addPath(makeRoundPath(x + 1, y + 3, w, h, r));
+  dc.setFillColor(new Color(THEME.shadowDeep, 0.45));
+  dc.fillPath();
 
-  const sunTxt = w.addText('↑ ' + compactTime(snap.sunrise) + '   ↓ ' + compactTime(snap.sunset));
-  sunTxt.font = Font.regularSystemFont(9);
-  sunTxt.textColor = p.textMuted;
-  sunTxt.lineLimit = 1;
+  // Base emerald body
+  dc.addPath(makeRoundPath(x, y, w, h, r));
+  dc.setFillColor(new Color(THEME.emeraldDeep));
+  dc.fillPath();
 
+  // Backlit upper-left emerald sheen
+  dc.addPath(makeRoundPath(x + 1, y + 1, w - 2, h * 0.65, Math.max(2, r - 1)));
+  dc.setFillColor(new Color(THEME.emeraldMain, 0.68));
+  dc.fillPath();
+
+  // Crisp luminous rim highlight
+  dc.addPath(makeRoundPath(x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5));
+  dc.setStrokeColor(new Color(THEME.emeraldGlow, 0.65));
+  dc.setLineWidth(1);
+  dc.strokePath();
+}
+
+function drawProgressRing(dc, cx, cy, radius, thickness, progress) {
+  const clamped = Math.max(0.03, Math.min(0.99, progress || 0.5));
+  const outerR = radius + thickness * 0.75;
+
+  // Recessed outer trough halo
+  dc.setFillColor(new Color(THEME.wellInnerDark, 0.65));
+  dc.fillEllipse(new Rect(cx - outerR - 0.8, cy - outerR - 0.8, (outerR + 0.8) * 2, (outerR + 0.8) * 2));
+  dc.setFillColor(new Color('#FFFFFF', 0.045));
+  dc.fillEllipse(new Rect(cx - outerR + 0.8, cy - outerR + 0.8, outerR * 2, outerR * 2));
+
+  // Inner dark groove circle
+  dc.setFillColor(new Color(THEME.wellFill));
+  dc.fillEllipse(new Rect(cx - outerR, cy - outerR, outerR * 2, outerR * 2));
+
+  // Recessed center disc (subtle raised puck inside ring)
+  const innerR = radius - thickness * 0.85;
+  dc.setFillColor(new Color(THEME.shadowDeep, 0.35));
+  dc.fillEllipse(new Rect(cx - innerR + 1, cy - innerR + 2, innerR * 2, innerR * 2));
+  dc.setFillColor(new Color(THEME.cardFill));
+  dc.fillEllipse(new Rect(cx - innerR, cy - innerR, innerR * 2, innerR * 2));
+  dc.setStrokeColor(new Color('#FFFFFF', 0.045));
+  dc.setLineWidth(0.8);
+  dc.strokeEllipse(new Rect(cx - innerR + 0.5, cy - innerR + 0.5, innerR * 2 - 1, innerR * 2 - 1));
+
+  // Inactive recessed groove track
+  dc.setStrokeColor(new Color('#0E1117', 0.9));
+  dc.setLineWidth(thickness);
+  dc.strokeEllipse(new Rect(cx - radius, cy - radius, radius * 2, radius * 2));
+
+  // Emerald arc drawn with smooth overlapping dot-segments from 12 o'clock clockwise
+  const segCount = Math.max(24, Math.round(72 * clamped));
+  const startAngle = -Math.PI / 2;
+  const endAngle = startAngle + Math.PI * 2 * clamped;
+  for (let i = 0; i <= segCount; i++) {
+    const t = i / segCount;
+    const ang = startAngle + (endAngle - startAngle) * t;
+    const px = cx + Math.cos(ang) * radius;
+    const py = cy + Math.sin(ang) * radius;
+    // Soft outer glow
+    dc.setFillColor(new Color(THEME.emeraldMain, 0.16));
+    dc.fillEllipse(new Rect(px - thickness * 0.85, py - thickness * 0.85, thickness * 1.7, thickness * 1.7));
+    // Core emerald fill shifting from deep to luminous mint near tip
+    dc.setFillColor(new Color(t > 0.72 ? THEME.emeraldGlow : t > 0.3 ? THEME.emeraldMain : THEME.emeraldDeep));
+    dc.fillEllipse(new Rect(px - thickness * 0.5, py - thickness * 0.5, thickness, thickness));
+  }
+
+  // Glowing tip dot at current position
+  const tx = cx + Math.cos(endAngle) * radius;
+  const ty = cy + Math.sin(endAngle) * radius;
+  dc.setFillColor(new Color(THEME.emeraldGlow, 0.38));
+  dc.fillEllipse(new Rect(tx - thickness * 1.15, ty - thickness * 1.15, thickness * 2.3, thickness * 2.3));
+  dc.setFillColor(new Color(THEME.emeraldLight));
+  dc.fillEllipse(new Rect(tx - thickness * 0.52, ty - thickness * 0.52, thickness * 1.04, thickness * 1.04));
+}
+
+function drawTextBox(dc, text, x, y, w, h, font, colorHex, align, alpha) {
+  dc.setFont(font);
+  dc.setTextColor(alpha != null ? new Color(colorHex, alpha) : new Color(colorHex));
+  if (align === 'center') dc.setTextAlignedCenter();
+  else if (align === 'right') dc.setTextAlignedRight();
+  else dc.setTextAlignedLeft();
+  dc.drawTextInRect(String(text), new Rect(x, y, w, h));
+}
+
+function drawDot(dc, cx, cy, r, colorHex, glow) {
+  if (glow) {
+    dc.setFillColor(new Color(colorHex, 0.32));
+    dc.fillEllipse(new Rect(cx - r * 2.1, cy - r * 2.1, r * 4.2, r * 4.2));
+  }
+  dc.setFillColor(new Color(colorHex));
+  dc.fillEllipse(new Rect(cx - r, cy - r, r * 2, r * 2));
+}
+
+function makeImageWidget(image) {
+  const w = new ListWidget();
+  w.setPadding(0, 0, 0, 0);
+  w.backgroundImage = image;
+  w.backgroundColor = new Color(THEME.bgBase);
+  w.url = APP_URL;
   return w;
+}
+
+// ---------------------------------------------------------------------------
+// Widget Layouts (Small, Medium, Large)
+// ---------------------------------------------------------------------------
+
+function buildSmallWidget(snap, title) {
+  const W = 170;
+  const H = 170;
+  const dc = new DrawContext();
+  dc.size = new Size(W, H);
+  dc.respectScreenScale = true;
+  dc.opaque = true;
+
+  drawCanvasBackground(dc, W, H);
+  drawRaisedCard(dc, 8, 8, W - 16, H - 16, 22);
+
+  // Header
+  const shortTitle = title.split('·')[0].trim().toUpperCase();
+  drawTextBox(dc, shortTitle, 18, 17, 108, 14, Font.boldSystemFont(9), THEME.textSecondary, 'left');
+
+  if (snap.activeProhibited) {
+    drawDot(dc, 146, 22, 3.2, THEME.amber, true);
+  } else if (snap.isFriday) {
+    drawRecessedWell(dc, 124, 15, 29, 13, 6.5);
+    drawTextBox(dc, 'FRI', 124, 16.5, 29, 11, Font.boldSystemFont(7.5), THEME.emeraldGlow, 'center');
+  }
+
+  // Center 3D circular progress dial
+  const cx = W / 2;
+  const cy = 79;
+  drawProgressRing(dc, cx, cy, 41, 4.8, snap.progress);
+
+  drawTextBox(dc, 'NEXT', cx - 32, cy - 23, 64, 10, Font.boldSystemFont(7), THEME.emeraldGlow, 'center');
+  drawTextBox(
+    dc,
+    snap.next ? snap.next.label : '—',
+    cx - 34,
+    cy - 13,
+    68,
+    18,
+    Font.boldSystemFont(13),
+    THEME.textPrimary,
+    'center'
+  );
+  drawTextBox(
+    dc,
+    snap.next ? compactTime(snap.next.display) : '—',
+    cx - 34,
+    cy + 4,
+    68,
+    14,
+    Font.semiboldSystemFont(11),
+    THEME.emeraldGlow,
+    'center'
+  );
+  drawTextBox(
+    dc,
+    snap.compactCountdown,
+    cx - 30,
+    cy + 18,
+    60,
+    12,
+    Font.mediumSystemFont(8.5),
+    THEME.textSecondary,
+    'center'
+  );
+
+  // Recessed bottom capsule
+  drawRecessedWell(dc, 18, 133, W - 36, 22, 11);
+  drawDot(dc, 29, 144, 2.5, THEME.emeraldMain, true);
+  const nowStr = snap.now ? snap.now.label + ' ' + compactTime(snap.now.display) : '—';
+  drawTextBox(dc, nowStr, 36, 138.5, 68, 12, Font.semiboldSystemFont(8.5), THEME.textPrimary, 'left');
+  drawTextBox(dc, '↓ ' + compactTime(snap.sunset), 102, 138.5, 44, 12, Font.mediumSystemFont(8), THEME.textMuted, 'right');
+
+  return makeImageWidget(dc.getImage());
 }
 
 function buildMediumWidget(snap, title) {
-  const p = getPalette();
-  const w = new ListWidget();
-  w.backgroundGradient = makeGradient(p);
-  w.setPadding(12, 14, 11, 14);
-  w.url = APP_URL;
+  const W = 364;
+  const H = 170;
+  const dc = new DrawContext();
+  dc.size = new Size(W, H);
+  dc.respectScreenScale = true;
+  dc.opaque = true;
 
-  const header = w.addStack();
-  header.centerAlignContent();
+  drawCanvasBackground(dc, W, H);
+  drawRaisedCard(dc, 9, 9, W - 18, H - 18, 22);
 
-  const leftCol = header.addStack();
-  leftCol.layoutVertically();
-  const titleRow = leftCol.addStack();
-  titleRow.centerAlignContent();
-  const titleEl = titleRow.addText(title);
-  titleEl.font = Font.boldSystemFont(12);
-  titleEl.textColor = p.textPrimary;
-  titleEl.lineLimit = 1;
+  // Top Header Row
+  drawTextBox(dc, title, 22, 20, 154, 16, Font.boldSystemFont(12), THEME.textPrimary, 'left');
+  const subText = snap.dateLabel + (snap.isFriday ? "  ·  Jumu'ah" : '');
+  drawTextBox(dc, subText, 22, 36, 154, 13, Font.mediumSystemFont(9.5), THEME.textSecondary, 'left');
 
+  // Backlit emerald active capsule (matching reel's middle status pill)
+  const capW = 122;
+  const capH = 26;
+  const capX = 181;
+  const capY = 22;
   if (snap.activeProhibited) {
-    titleRow.addSpacer(6);
-    addPill(titleRow, 'Prohibited', p.amber, p.amberBg, 8);
-  } else if (snap.isFriday) {
-    titleRow.addSpacer(6);
-    addPill(titleRow, "JUMU'AH", p.gold, p.goldBg, 8);
+    drawRecessedWell(dc, capX, capY, capW, capH, 13);
+    drawDot(dc, capX + 12, capY + capH / 2, 3, THEME.amber, true);
+    drawTextBox(dc, 'Prohibited · ' + snap.activeProhibited.label, capX + 18, capY + 7, capW - 24, 13, Font.boldSystemFont(9), THEME.amber, 'center');
+  } else {
+    drawEmeraldPill(dc, capX, capY, capW, capH, 13);
+    drawDot(dc, capX + 12, capY + capH / 2, 2.6, '#FFFFFF', false);
+    const pillTxt = snap.next ? snap.next.label + ' · ' + snap.countdown : '—';
+    drawTextBox(dc, pillTxt, capX + 17, capY + 7, capW - 23, 13, Font.boldSystemFont(9.2), '#FFFFFF', 'center');
   }
 
-  const dateEl = leftCol.addText(snap.dateLabel);
-  dateEl.font = Font.mediumSystemFont(10);
-  dateEl.textColor = p.textSecondary;
+  // Compact circular progress ring (top-right corner)
+  const rcx = 327;
+  const rcy = 35;
+  drawProgressRing(dc, rcx, rcy, 15, 2.8, snap.progress);
+  const pct = Math.round(snap.progress * 100) + '%';
+  drawTextBox(dc, pct, rcx - 14, rcy - 5, 28, 11, Font.boldSystemFont(7.2), THEME.textPrimary, 'center');
 
-  header.addSpacer();
-
-  const nextBadge = header.addStack();
-  nextBadge.backgroundColor = p.goldBg;
-  nextBadge.borderColor = p.goldBorder;
-  nextBadge.borderWidth = 1;
-  nextBadge.cornerRadius = 8;
-  nextBadge.setPadding(4, 8, 4, 8);
-  nextBadge.centerAlignContent();
-  const nextBadgeText = nextBadge.addText(
-    'Next: ' + (snap.next ? snap.next.label + ' · ' + snap.countdown : '—')
-  );
-  nextBadgeText.font = Font.boldSystemFont(10);
-  nextBadgeText.textColor = p.gold;
-  nextBadgeText.lineLimit = 1;
-
-  w.addSpacer(10);
-
-  const row = w.addStack();
-  row.spacing = 6;
-  row.centerAlignContent();
+  // 5-column 3D prayer strip
+  const stripX = 21;
+  const stripW = W - stripX * 2;
+  const gap = 7;
+  const slotW = (stripW - gap * 4) / 5;
+  const slotY = 63;
+  const slotH = 66;
 
   for (let i = 0; i < snap.slots.length; i++) {
     const s = snap.slots[i];
-    const card = row.addStack();
-    card.layoutVertically();
-    card.setPadding(8, 3, 8, 3);
-    card.cornerRadius = 11;
-    card.centerAlignContent();
-
+    const sx = stripX + i * (slotW + gap);
     if (s.isNext) {
-      card.backgroundColor = p.goldBg;
-      card.borderColor = p.goldBorder;
-      card.borderWidth = 1.25;
+      drawEmeraldPill(dc, sx, slotY, slotW, slotH, 14);
+      drawTextBox(dc, s.label, sx + 2, slotY + 14, slotW - 4, 14, Font.boldSystemFont(9.5), '#FFFFFF', 'center', 0.92);
+      drawTextBox(dc, s.shortTime, sx + 2, slotY + 32, slotW - 4, 18, Font.boldSystemFont(12.5), '#FFFFFF', 'center');
+      drawDot(dc, sx + slotW / 2, slotY + 54, 2, THEME.emeraldLight, false);
     } else if (s.isNow) {
-      card.backgroundColor = p.nowBg;
-      card.borderColor = p.nowBorder;
-      card.borderWidth = 1;
+      drawRaisedCard(dc, sx, slotY, slotW, slotH, 14, THEME.cardRaisedSoft);
+      drawDot(dc, sx + slotW / 2, slotY + 10, 2.3, THEME.emeraldMain, true);
+      drawTextBox(dc, s.label, sx + 2, slotY + 16, slotW - 4, 14, Font.boldSystemFont(9.5), THEME.emeraldGlow, 'center');
+      drawTextBox(dc, s.shortTime, sx + 2, slotY + 34, slotW - 4, 18, Font.boldSystemFont(11.5), THEME.textPrimary, 'center');
     } else {
-      card.backgroundColor = p.cardBg;
+      drawRecessedWell(dc, sx, slotY, slotW, slotH, 14);
+      drawTextBox(dc, s.label, sx + 2, slotY + 15, slotW - 4, 14, Font.semiboldSystemFont(9.5), THEME.textSecondary, 'center');
+      drawTextBox(
+        dc,
+        s.shortTime,
+        sx + 2,
+        slotY + 34,
+        slotW - 4,
+        16,
+        s.isCombined ? Font.mediumSystemFont(9.5) : Font.boldSystemFont(11.5),
+        s.isCombined ? THEME.textMuted : THEME.textPrimary,
+        'center'
+      );
     }
-
-    const nameRow = card.addStack();
-    nameRow.centerAlignContent();
-    nameRow.addSpacer();
-    if (s.isNow) {
-      const dot = nameRow.addText('● ');
-      dot.font = Font.systemFont(6);
-      dot.textColor = p.nowGreen;
-    }
-    const nameEl = nameRow.addText(s.label);
-    nameEl.font = s.isNext ? Font.boldSystemFont(10) : Font.semiboldSystemFont(10);
-    nameEl.textColor = s.isNext ? p.gold : p.textSecondary;
-    nameEl.lineLimit = 1;
-    nameEl.minimumScaleFactor = 0.7;
-    nameRow.addSpacer();
-
-    card.addSpacer(4);
-
-    const timeRow = card.addStack();
-    timeRow.centerAlignContent();
-    timeRow.addSpacer();
-    const timeEl = timeRow.addText(s.shortTime);
-    timeEl.font = s.isCombined ? Font.mediumSystemFont(10) : Font.boldSystemFont(12);
-    timeEl.textColor = s.isNext ? p.textPrimary : s.isCombined ? p.textMuted : p.textPrimary;
-    timeEl.lineLimit = 1;
-    timeEl.minimumScaleFactor = 0.7;
-    timeRow.addSpacer();
   }
 
-  w.addSpacer(9);
+  // Footer
+  drawTextBox(
+    dc,
+    'Sunrise ' + snap.sunrise + '   ·   Sunset ' + snap.sunset,
+    24,
+    139,
+    220,
+    14,
+    Font.mediumSystemFont(9.5),
+    THEME.textMuted,
+    'left'
+  );
+  drawDot(dc, 276, 145.5, 2.4, THEME.emeraldMain, true);
+  drawTextBox(
+    dc,
+    'Now: ' + (snap.now ? snap.now.label : '—'),
+    282,
+    139,
+    60,
+    14,
+    Font.semiboldSystemFont(9.5),
+    THEME.emeraldGlow,
+    'right'
+  );
 
-  const footer = w.addStack();
-  footer.centerAlignContent();
-  const sunEl = footer.addText('Sunrise ' + snap.sunrise + '   ·   Sunset ' + snap.sunset);
-  sunEl.font = Font.mediumSystemFont(10);
-  sunEl.textColor = p.textMuted;
-  sunEl.lineLimit = 1;
-  footer.addSpacer();
-  const nowEl = footer.addText('Now: ' + (snap.now ? snap.now.label : '—'));
-  nowEl.font = Font.mediumSystemFont(10);
-  nowEl.textColor = p.nowGreen;
-  nowEl.lineLimit = 1;
-
-  return w;
+  return makeImageWidget(dc.getImage());
 }
 
 function buildLargeWidget(snap, title) {
-  const p = getPalette();
-  const w = new ListWidget();
-  w.backgroundGradient = makeGradient(p);
-  w.setPadding(16, 16, 14, 16);
-  w.url = APP_URL;
+  const W = 364;
+  const H = 382;
+  const dc = new DrawContext();
+  dc.size = new Size(W, H);
+  dc.respectScreenScale = true;
+  dc.opaque = true;
 
-  const header = w.addStack();
-  header.centerAlignContent();
-  const left = header.addStack();
-  left.layoutVertically();
-  const titleEl = left.addText(title);
-  titleEl.font = Font.boldSystemFont(14);
-  titleEl.textColor = p.textPrimary;
-  const dateEl = left.addText(snap.dateLabel + (snap.isFriday ? " · Jumu'ah Mubarak" : ''));
-  dateEl.font = Font.mediumSystemFont(11);
-  dateEl.textColor = p.textSecondary;
-  header.addSpacer();
+  drawCanvasBackground(dc, W, H);
+
+  // Tier 1: Top Hero Bento Card (mirrors reel top hero card)
+  drawRaisedCard(dc, 12, 12, W - 24, 118, 24);
+  drawTextBox(dc, title, 28, 27, 200, 19, Font.boldSystemFont(14.5), THEME.textPrimary, 'left');
+  drawTextBox(
+    dc,
+    snap.dateLabel + (snap.isFriday ? " · Jumu'ah Mubarak" : ''),
+    28,
+    47,
+    200,
+    15,
+    Font.mediumSystemFont(10.5),
+    THEME.textSecondary,
+    'left'
+  );
+
+  // Glowing emerald active status capsule inside hero card
+  const pillX = 28;
+  const pillY = 74;
+  const pillW = 192;
+  const pillH = 38;
   if (snap.activeProhibited) {
-    addPill(header, 'Prohibited: ' + snap.activeProhibited.label, p.amber, p.amberBg, 9);
-  } else if (snap.isFriday) {
-    addPill(header, "JUMU'AH", p.gold, p.goldBg, 9);
+    drawRecessedWell(dc, pillX, pillY, pillW, pillH, 19);
+    drawDot(dc, pillX + 16, pillY + pillH / 2, 3.5, THEME.amber, true);
+    drawTextBox(
+      dc,
+      'Prohibited · ' + snap.activeProhibited.label,
+      pillX + 26,
+      pillY + 12,
+      pillW - 36,
+      16,
+      Font.boldSystemFont(11.5),
+      THEME.amber,
+      'left'
+    );
+  } else {
+    drawEmeraldPill(dc, pillX, pillY, pillW, pillH, 19);
+    drawDot(dc, pillX + 16, pillY + pillH / 2, 3.2, '#FFFFFF', false);
+    const nextHero = snap.next ? snap.next.label + '  ·  ' + snap.next.display : '—';
+    drawTextBox(dc, nextHero, pillX + 26, pillY + 11.5, pillW - 36, 17, Font.boldSystemFont(12.5), '#FFFFFF', 'left');
   }
 
-  w.addSpacer(10);
+  // Carved-in 3D circular progress dial (right side of hero)
+  const dcx = 290;
+  const dcy = 71;
+  drawProgressRing(dc, dcx, dcy, 38, 5, snap.progress);
+  drawTextBox(dc, 'NEXT IN', dcx - 28, dcy - 16, 56, 10, Font.boldSystemFont(7), THEME.textMuted, 'center');
+  drawTextBox(dc, snap.compactCountdown, dcx - 30, dcy - 5, 60, 16, Font.boldSystemFont(12), THEME.textPrimary, 'center');
+  drawTextBox(dc, Math.round(snap.progress * 100) + '%', dcx - 24, dcy + 12, 48, 11, Font.semiboldSystemFont(8), THEME.emeraldGlow, 'center');
 
-  const hero = w.addStack();
-  hero.backgroundColor = p.goldBg;
-  hero.borderColor = p.goldBorder;
-  hero.borderWidth = 1;
-  hero.cornerRadius = 14;
-  hero.setPadding(11, 14, 11, 14);
-  hero.centerAlignContent();
-
-  const heroLeft = hero.addStack();
-  heroLeft.layoutVertically();
-  const nextLabel = heroLeft.addText('NEXT PRAYER');
-  nextLabel.font = Font.boldSystemFont(9);
-  nextLabel.textColor = p.gold;
-  const nextVal = heroLeft.addText(
-    snap.next ? snap.next.label + ' · ' + snap.next.display : '—'
-  );
-  nextVal.font = Font.boldSystemFont(19);
-  nextVal.textColor = p.textPrimary;
-  nextVal.minimumScaleFactor = 0.8;
-  nextVal.lineLimit = 1;
-
-  hero.addSpacer();
-
-  const heroRight = hero.addStack();
-  heroRight.layoutVertically();
-  const cdEl = heroRight.addText(snap.countdown);
-  cdEl.font = Font.boldSystemFont(14);
-  cdEl.textColor = p.gold;
-  cdEl.rightAlignText();
-  const nowSub = heroRight.addText('Now: ' + (snap.now ? snap.now.label : '—'));
-  nowSub.font = Font.mediumSystemFont(10);
-  nowSub.textColor = p.nowGreen;
-  nowSub.rightAlignText();
-
-  w.addSpacer(10);
+  // Tier 2: Middle Bento Card — 5 Minimalist Recessed Prayer Rows
+  drawRaisedCard(dc, 12, 142, W - 24, 170, 24);
+  const rowX = 24;
+  const rowW = W - 48;
+  const rowH = 27;
+  const rowGap = 4.5;
+  const rowStartY = 152;
 
   for (let i = 0; i < snap.slots.length; i++) {
     const s = snap.slots[i];
-    const row = w.addStack();
-    row.setPadding(7, 12, 7, 12);
-    row.cornerRadius = 10;
-    row.centerAlignContent();
-
+    const ry = rowStartY + i * (rowH + rowGap);
     if (s.isNext) {
-      row.backgroundColor = p.goldBg;
-      row.borderColor = p.goldBorder;
-      row.borderWidth = 1;
+      drawEmeraldPill(dc, rowX, ry, rowW, rowH, 13.5);
+      drawDot(dc, rowX + 14, ry + rowH / 2, 2.8, '#FFFFFF', false);
+      drawTextBox(dc, s.label, rowX + 24, ry + 7, 110, 14, Font.boldSystemFont(11.5), '#FFFFFF', 'left');
+      drawTextBox(dc, 'NEXT', rowX + 135, ry + 8, 55, 12, Font.boldSystemFont(8.5), THEME.emeraldLight, 'center');
+      drawTextBox(dc, s.fullTime, rowX + 188, ry + 7, rowW - 202, 14, Font.boldSystemFont(11.5), '#FFFFFF', 'right');
     } else if (s.isNow) {
-      row.backgroundColor = p.nowBg;
-      row.borderColor = p.nowBorder;
-      row.borderWidth = 1;
+      drawRaisedCard(dc, rowX, ry, rowW, rowH, 13.5, THEME.cardRaisedSoft);
+      drawDot(dc, rowX + 14, ry + rowH / 2, 2.8, THEME.emeraldMain, true);
+      drawTextBox(dc, s.label, rowX + 24, ry + 7, 110, 14, Font.boldSystemFont(11.5), THEME.emeraldGlow, 'left');
+      drawTextBox(dc, 'NOW', rowX + 135, ry + 8, 55, 12, Font.boldSystemFont(8.5), THEME.emeraldMain, 'center');
+      drawTextBox(dc, s.fullTime, rowX + 188, ry + 7, rowW - 202, 14, Font.semiboldSystemFont(11.5), THEME.textPrimary, 'right');
     } else {
-      row.backgroundColor = p.cardBg;
+      drawRecessedWell(dc, rowX, ry, rowW, rowH, 13.5);
+      drawTextBox(dc, s.label, rowX + 16, ry + 7, 118, 14, Font.mediumSystemFont(11.2), THEME.textSecondary, 'left');
+      drawTextBox(
+        dc,
+        s.fullTime,
+        rowX + 140,
+        ry + 7.5,
+        rowW - 154,
+        14,
+        s.isCombined ? Font.mediumSystemFont(10) : Font.semiboldSystemFont(11.2),
+        s.isCombined ? THEME.textMuted : THEME.textPrimary,
+        'right'
+      );
     }
-
-    if (s.isNow) {
-      const dot = row.addText('● ');
-      dot.font = Font.systemFont(8);
-      dot.textColor = p.nowGreen;
-    }
-    const nameEl = row.addText(s.label);
-    nameEl.font = s.isNext || s.isNow ? Font.boldSystemFont(13) : Font.mediumSystemFont(13);
-    nameEl.textColor = s.isNext ? p.gold : p.textPrimary;
-
-    row.addSpacer();
-
-    if (s.isNext) {
-      addPill(row, 'NEXT', p.gold, p.goldBg, 8);
-      row.addSpacer(6);
-    } else if (s.isNow) {
-      addPill(row, 'NOW', p.nowGreen, p.nowBg, 8);
-      row.addSpacer(6);
-    }
-
-    const timeEl = row.addText(s.fullTime);
-    timeEl.font = s.isCombined ? Font.mediumSystemFont(11) : Font.semiboldSystemFont(13);
-    timeEl.textColor = s.isCombined ? p.textMuted : p.textPrimary;
-    timeEl.lineLimit = 1;
-    timeEl.minimumScaleFactor = 0.8;
-
-    if (i < snap.slots.length - 1) w.addSpacer(5);
   }
 
-  w.addSpacer();
+  // Tier 3: Bottom 2-Tile Bento Row
+  const tileY = 324;
+  const tileH = 46;
+  const tileW = (W - 36) / 2;
 
-  const sunRow = w.addStack();
-  sunRow.centerAlignContent();
-  const sunText = sunRow.addText('Sunrise: ' + snap.sunrise + '   ·   Sunset: ' + snap.sunset);
-  sunText.font = Font.mediumSystemFont(11);
-  sunText.textColor = p.textSecondary;
-  sunRow.addSpacer();
-  if (snap.isFriday) {
-    const jNote = sunRow.addText("Jumu'ah 1:30 PM");
-    jNote.font = Font.semiboldSystemFont(10);
-    jNote.textColor = p.gold;
+  // Left Tile: Sunrise & Sunset
+  drawRaisedCard(dc, 12, tileY, tileW, tileH, 18);
+  drawTextBox(dc, 'SUNRISE  /  SUNSET', 24, tileY + 9, tileW - 24, 11, Font.boldSystemFont(7.8), THEME.textMuted, 'left');
+  drawTextBox(
+    dc,
+    snap.sunrise + '  ·  ' + snap.sunset,
+    24,
+    tileY + 23,
+    tileW - 20,
+    15,
+    Font.semiboldSystemFont(10.5),
+    THEME.textPrimary,
+    'left'
+  );
+
+  // Right Tile: Now / Friday Jumu'ah / Makruh
+  const rtX = 12 + tileW + 12;
+  drawRaisedCard(dc, rtX, tileY, tileW, tileH, 18);
+  if (snap.activeProhibited) {
+    drawDot(dc, rtX + 16, tileY + 14.5, 2.6, THEME.amber, true);
+    drawTextBox(dc, 'PROHIBITED TIME', rtX + 24, tileY + 9, tileW - 32, 11, Font.boldSystemFont(7.8), THEME.amber, 'left');
+    drawTextBox(
+      dc,
+      snap.activeProhibited.label + ' until ' + formatMinutes12h(snap.activeProhibited.end),
+      rtX + 12,
+      tileY + 23,
+      tileW - 22,
+      15,
+      Font.semiboldSystemFont(10),
+      THEME.textPrimary,
+      'left'
+    );
+  } else {
+    drawDot(dc, rtX + 15, tileY + 14.5, 2.6, THEME.emeraldMain, true);
+    drawTextBox(
+      dc,
+      snap.isFriday ? "JUMU'AH TODAY" : 'CURRENT PRAYER',
+      rtX + 23,
+      tileY + 9,
+      tileW - 31,
+      11,
+      Font.boldSystemFont(7.8),
+      THEME.emeraldGlow,
+      'left'
+    );
+    drawTextBox(
+      dc,
+      snap.isFriday ? "1:30 PM · Baitul Islam" : (snap.now ? snap.now.label + ' · ' + snap.now.display : '—'),
+      rtX + 12,
+      tileY + 23,
+      tileW - 22,
+      15,
+      Font.semiboldSystemFont(10.5),
+      THEME.textPrimary,
+      'left'
+    );
   }
 
-  if (snap.prohibited && snap.prohibited.length > 0) {
-    w.addSpacer(3);
-    const parts = snap.prohibited.map(function (pw) {
-      return pw.label + ' ' + formatMinutes12h(pw.start) + '–' + formatMinutes12h(pw.end);
-    });
-    const pText = w.addText('Prohibited: ' + parts.join('  ·  '));
-    pText.font = Font.regularSystemFont(9);
-    pText.textColor = p.textMuted;
-    pText.lineLimit = 1;
-    pText.minimumScaleFactor = 0.7;
-  }
+  return makeImageWidget(dc.getImage());
+}
 
+function buildErrorWidget(title, detail) {
+  const w = new ListWidget();
+  w.backgroundColor = new Color(THEME.bgBase);
+  w.setPadding(14, 16, 14, 16);
+  w.url = APP_URL;
+  const h = w.addText(title);
+  h.font = Font.boldSystemFont(12);
+  h.textColor = new Color(THEME.emeraldGlow);
+  w.addSpacer(6);
+  const msg = w.addText(detail || 'Prayer times unavailable.');
+  msg.font = Font.mediumSystemFont(11);
+  msg.textColor = new Color(THEME.textSecondary);
   return w;
 }
 
+// Lock Screen Widgets (native iOS tinted text)
 function buildAccessoryRectangular(snap) {
   const w = new ListWidget();
   w.url = APP_URL;
-  const header = w.addText('NEXT PRAYER · ' + (snap.isFriday ? "JUMU'AH" : 'PRAYER BOARD'));
+  const header = w.addText('NEXT · ' + (snap.isFriday ? "JUMU'AH" : 'PRAYER BOARD'));
   header.font = Font.boldSystemFont(9);
   header.textOpacity = 0.75;
   header.lineLimit = 1;
@@ -851,10 +1063,11 @@ function buildAccessoryCircular(snap) {
 function buildAccessoryInline(snap) {
   const w = new ListWidget();
   w.url = APP_URL;
-  const txt = snap.next
-    ? 'Next: ' + snap.next.label + ' ' + snap.next.display + ' (' + snap.countdown + ')'
-    : 'Prayer Board';
-  w.addText(txt);
+  w.addText(
+    snap.next
+      ? 'Next: ' + snap.next.label + ' ' + snap.next.display + ' (' + snap.countdown + ')'
+      : 'Prayer Board'
+  );
   return w;
 }
 

@@ -39,7 +39,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Baitul Islam · Vaughan"
-                    android:textColor="#ffffff"
+                    android:textColor="#ECEFF4"
                     android:textSize="12sp"
                     android:textStyle="bold" />
 
@@ -50,12 +50,12 @@
                     android:layout_marginStart="6dp"
                     android:background="@drawable/widget_badge_gold"
                     android:maxLines="1"
-                    android:paddingLeft="5dp"
+                    android:paddingLeft="6dp"
                     android:paddingTop="1dp"
-                    android:paddingRight="5dp"
+                    android:paddingRight="6dp"
                     android:paddingBottom="1dp"
                     android:text="JUMU'AH"
-                    android:textColor="#e3b952"
+                    android:textColor="#FFFFFF"
                     android:textSize="8sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -67,7 +67,7 @@
                 android:layout_height="wrap_content"
                 android:maxLines="1"
                 android:text="—"
-                android:textColor="#9cc2c8"
+                android:textColor="#868F9E"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -78,12 +78,12 @@
             android:layout_marginStart="6dp"
             android:background="@drawable/widget_badge_gold"
             android:maxLines="1"
-            android:paddingLeft="8dp"
-            android:paddingTop="4dp"
-            android:paddingRight="8dp"
-            android:paddingBottom="4dp"
-            android:text="Next: —"
-            android:textColor="#e3b952"
+            android:paddingLeft="10dp"
+            android:paddingTop="5dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="5dp"
+            android:text="● Next: —"
+            android:textColor="#FFFFFF"
             android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -302,7 +302,7 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:text="Sunrise —  ·  Sunset —"
-            android:textColor="#7ca1a7"
+            android:textColor="#656E7D"
             android:textSize="10sp" />
 
         <TextView
@@ -310,8 +310,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
-            android:text="Now: —"
-            android:textColor="#4ade80"
+            android:text="● Now: —"
+            android:textColor="#34D399"
             android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>

@@ -3,7 +3,7 @@
 // icon-color: deep-green; icon-glyph: moon;
 //
 // Prayer Board Widget for iPhone, iPad & Mac (via Scriptable)
-// Version: 4 (matte-charcoal 3D neumorphic + emerald green, instant offline 2026-2027)
+// Version: 5 (edge-to-edge matte-charcoal 3D liquid emerald + auto notifications)
 // Official Baitul Islam / Vaughan 2026–2027 timetable (embedded for instant load)
 //
 // Setup:
@@ -17,6 +17,8 @@
 const APP_URL = 'https://minar-apps.github.io/prayer-board/';
 const DEFAULT_TITLE = 'Baitul Islam · Vaughan';
 const DEFAULT_JUMUAH_MIN = 13 * 60 + 30;
+const ENABLE_NOTIFICATIONS = true;
+const NOTIF_PREFIX = 'prayer-board-';
 
 // __EMBEDDED_TIMETABLE_START__
 const EMBEDDED_JUMUAH_MINUTES = 810;
@@ -372,7 +374,7 @@ function computeSnapshot(timetable, now) {
     const endMs = nextEvent.timestamp.getTime();
     const span = endMs - startMs;
     if (span > 0) {
-      progress = Math.max(0.03, Math.min(0.99, (nowMs - startMs) / span));
+      progress = Math.max(0.08, Math.min(0.96, (nowMs - startMs) / span));
     }
   }
 
@@ -447,21 +449,95 @@ function computeSnapshot(timetable, now) {
 }
 
 // ---------------------------------------------------------------------------
-// 3D Dark Neumorphic Drawing Primitives (CoreGraphics DrawContext)
-// Palette: Matte obsidian charcoal + backlit emerald / Islamic green
+// Automatic iPhone Prayer Notifications (Scriptable Notification API)
+// Schedules today's remaining non-combined prayers + tomorrow's Fajr.
+// Always guarded & non-blocking so widget rendering can never time out.
+// ---------------------------------------------------------------------------
+
+async function schedulePrayerNotifications(timetable, now) {
+  if (!ENABLE_NOTIFICATIONS) return 0;
+  if (typeof Notification === 'undefined' || typeof Notification.allPending !== 'function') {
+    return 0;
+  }
+
+  const pending = await Notification.allPending();
+  for (let i = 0; i < pending.length; i++) {
+    const p = pending[i];
+    if (p && typeof p.identifier === 'string' && p.identifier.indexOf(NOTIF_PREFIX) === 0) {
+      await p.remove();
+    }
+  }
+
+  const today = stripTime(now);
+  const tomorrow = addDays(today, 1);
+  const todayEvents = getEventsForDay(timetable, today);
+  const tomorrowEvents = getEventsForDay(timetable, tomorrow);
+  const candidates = todayEvents.concat(tomorrowEvents.slice(0, 1));
+  const nowMs = now.getTime();
+  let scheduled = 0;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const ev = candidates[i];
+    if (ev.timestamp.getTime() <= nowMs + 10000) continue;
+    const iso = toIsoDate(ev.day);
+    const n = new Notification();
+    n.identifier = NOTIF_PREFIX + iso + '-' + ev.key;
+    n.title = ev.label + ' — ' + ev.display;
+    n.body = DEFAULT_TITLE;
+    n.sound = 'default';
+    n.openURL = APP_URL;
+    n.setTriggerDate(ev.timestamp);
+    await n.schedule();
+    scheduled += 1;
+  }
+  return scheduled;
+}
+
+function waitWithTimeout(promise, ms) {
+  return new Promise(function (resolve) {
+    let settled = false;
+    function done() {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    }
+    if (typeof Timer !== 'undefined' && typeof Timer.schedule === 'function') {
+      try {
+        const t = Timer.schedule(ms, false, done);
+        promise.then(
+          function () { try { t.invalidate(); } catch (e) {} done(); },
+          function () { try { t.invalidate(); } catch (e) {} done(); }
+        );
+        return;
+      } catch (e) {}
+    } else if (typeof setTimeout === 'function') {
+      const id = setTimeout(done, ms);
+      promise.then(
+        function () { clearTimeout(id); done(); },
+        function () { clearTimeout(id); done(); }
+      );
+      return;
+    }
+    promise.then(done, done);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 3D Edge-to-Edge Matte-Charcoal Liquid Emerald Drawing Primitives
 // ---------------------------------------------------------------------------
 
 const THEME = {
-  bgBase: '#181B22',
-  bgGlow: '#20242E',
-  cardFill: '#22262F',
-  cardRaisedSoft: '#262B35',
-  wellFill: '#15181F',
-  wellInnerDark: '#0B0D12',
-  shadowDeep: '#090B0F',
-  textPrimary: '#ECEFF4',
-  textSecondary: '#868F9E',
-  textMuted: '#656E7D',
+  bgBase: '#191C24',
+  bgLift: '#232732',
+  cardRaisedSoft: '#252A34',
+  wellFill: '#12151B',
+  wellInnerDark: '#090B0F',
+  shadowDeep: '#080A0E',
+  textPrimary: '#F0F3F7',
+  textSecondary: '#8A93A2',
+  textMuted: '#636C7B',
+  emeraldDarkest: '#047857',
   emeraldDeep: '#059669',
   emeraldMain: '#10B981',
   emeraldGlow: '#34D399',
@@ -470,89 +546,77 @@ const THEME = {
 };
 
 function makeRoundPath(x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
+  const rad = Math.max(0, Math.min(r, w / 2, h / 2));
   const p = new Path();
   p.addRoundedRect(new Rect(x, y, w, h), rad, rad);
   return p;
 }
 
-function drawCanvasBackground(dc, W, H) {
-  // Subtle matte charcoal base with gentle top-left atmospheric lift
+function drawEdgeToEdgeBackground(dc, W, H) {
+  // Clean edge-to-edge matte obsidian charcoal (zero outer double frame)
   dc.setFillColor(new Color(THEME.bgBase));
   dc.fillRect(new Rect(0, 0, W, H));
 
-  // Layered soft radial light from top-left (~315°)
-  const steps = 6;
+  // Subtle top-left directional ambient light wash (~315°)
+  const steps = 8;
   for (let i = steps; i >= 1; i--) {
     const t = i / steps;
-    const rad = Math.max(W, H) * (0.45 + t * 0.55);
-    dc.setFillColor(new Color(THEME.bgGlow, 0.14 * (1 - t * 0.65)));
-    dc.fillEllipse(new Rect(W * 0.18 - rad * 0.5, -rad * 0.3, rad, rad));
+    const rad = Math.max(W, H) * (0.4 + t * 0.72);
+    dc.setFillColor(new Color(THEME.bgLift, 0.14 * (1 - t * 0.6)));
+    dc.fillEllipse(new Rect(W * 0.12 - rad * 0.42, -rad * 0.34, rad, rad));
   }
 }
 
-function drawRaisedCard(dc, x, y, w, h, r, fillHex) {
-  const fill = fillHex || THEME.cardFill;
-  // Soft bottom-right drop shadow layers
-  const shadows = [
-    { dx: 5, dy: 7, a: 0.36, pad: 2 },
-    { dx: 3, dy: 4, a: 0.32, pad: 1 },
-    { dx: 1.5, dy: 2, a: 0.25, pad: 0 },
-  ];
-  for (let i = 0; i < shadows.length; i++) {
-    const s = shadows[i];
-    dc.addPath(makeRoundPath(x + s.dx - s.pad * 0.5, y + s.dy - s.pad * 0.5, w + s.pad, h + s.pad, r + s.pad * 0.5));
-    dc.setFillColor(new Color(THEME.shadowDeep, s.a));
-    dc.fillPath();
-  }
-
-  // Subtle top-left catchlight halo
-  dc.addPath(makeRoundPath(x - 1, y - 1, w, h, r));
-  dc.setFillColor(new Color('#FFFFFF', 0.065));
+function drawRaisedPill(dc, x, y, w, h, r, fillHex) {
+  const fill = fillHex || THEME.cardRaisedSoft;
+  dc.addPath(makeRoundPath(x + 2, y + 3.5, w, h, r));
+  dc.setFillColor(new Color(THEME.shadowDeep, 0.42));
   dc.fillPath();
 
-  // Main extruded matte charcoal body
+  dc.addPath(makeRoundPath(x - 0.8, y - 0.8, w, h, r));
+  dc.setFillColor(new Color('#FFFFFF', 0.06));
+  dc.fillPath();
+
   dc.addPath(makeRoundPath(x, y, w, h, r));
   dc.setFillColor(new Color(fill));
   dc.fillPath();
 
-  // Soft 1px top-left inner sheen
-  dc.addPath(makeRoundPath(x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5));
-  dc.setStrokeColor(new Color('#FFFFFF', 0.055));
-  dc.setLineWidth(1);
+  dc.addPath(makeRoundPath(x + 0.5, y + 0.5, w - 1, h - 1, Math.max(1, r - 0.5)));
+  dc.setStrokeColor(new Color('#FFFFFF', 0.05));
+  dc.setLineWidth(0.8);
   dc.strokePath();
 }
 
 function drawRecessedWell(dc, x, y, w, h, r, fillHex) {
   const fill = fillHex || THEME.wellFill;
-  // Faint bottom-right inner rim catchlight
-  dc.addPath(makeRoundPath(x + 0.6, y + 0.8, w, h, r));
+  // Faint bottom-right inner catchlight lip
+  dc.addPath(makeRoundPath(x + 0.8, y + 0.9, w, h, r));
   dc.setFillColor(new Color('#FFFFFF', 0.055));
   dc.fillPath();
 
-  // Carved-in dark top-left lip
-  dc.addPath(makeRoundPath(x - 0.6, y - 0.6, w, h, r));
-  dc.setFillColor(new Color(THEME.wellInnerDark, 0.72));
+  // Deep top-left carved-in shadow
+  dc.addPath(makeRoundPath(x - 0.8, y - 0.8, w, h, r));
+  dc.setFillColor(new Color(THEME.wellInnerDark, 0.8));
   dc.fillPath();
 
-  // Recessed interior floor
+  // Interior floor
   dc.addPath(makeRoundPath(x, y, w, h, r));
   dc.setFillColor(new Color(fill));
   dc.fillPath();
 
-  // Subtle inner edge shadow ring
-  dc.addPath(makeRoundPath(x + 0.8, y + 0.8, w - 1.6, h - 1.6, Math.max(1, r - 0.8)));
-  dc.setStrokeColor(new Color(THEME.wellInnerDark, 0.55));
-  dc.setLineWidth(1.2);
+  // Soft interior rim shadow
+  dc.addPath(makeRoundPath(x + 0.7, y + 0.7, w - 1.4, h - 1.4, Math.max(1, r - 0.7)));
+  dc.setStrokeColor(new Color(THEME.wellInnerDark, 0.58));
+  dc.setLineWidth(1.1);
   dc.strokePath();
 }
 
 function drawEmeraldPill(dc, x, y, w, h, r) {
-  // Ambient backlit emerald glow layers
+  // Ambient backlit emerald glow
   const glows = [
-    { pad: 5, a: 0.1 },
-    { pad: 3, a: 0.16 },
-    { pad: 1.5, a: 0.24 },
+    { pad: 5, a: 0.08 },
+    { pad: 3, a: 0.14 },
+    { pad: 1.5, a: 0.22 },
   ];
   for (let i = 0; i < glows.length; i++) {
     const g = glows[i];
@@ -561,81 +625,117 @@ function drawEmeraldPill(dc, x, y, w, h, r) {
     dc.fillPath();
   }
 
-  // Deep drop shadow below glowing pill
-  dc.addPath(makeRoundPath(x + 1, y + 3, w, h, r));
+  // Grounding drop shadow
+  dc.addPath(makeRoundPath(x + 1, y + 2.5, w, h, r));
   dc.setFillColor(new Color(THEME.shadowDeep, 0.45));
   dc.fillPath();
 
-  // Base emerald body
+  // Deep emerald base
   dc.addPath(makeRoundPath(x, y, w, h, r));
   dc.setFillColor(new Color(THEME.emeraldDeep));
   dc.fillPath();
 
-  // Backlit upper-left emerald sheen
-  dc.addPath(makeRoundPath(x + 1, y + 1, w - 2, h * 0.65, Math.max(2, r - 1)));
-  dc.setFillColor(new Color(THEME.emeraldMain, 0.68));
+  // Smooth backlit upper highlight
+  dc.addPath(makeRoundPath(x + 1, y + 1, w - 2, h * 0.62, Math.max(2, r - 1)));
+  dc.setFillColor(new Color(THEME.emeraldMain, 0.72));
   dc.fillPath();
 
-  // Crisp luminous rim highlight
-  dc.addPath(makeRoundPath(x + 0.5, y + 0.5, w - 1, h - 1, r - 0.5));
-  dc.setStrokeColor(new Color(THEME.emeraldGlow, 0.65));
-  dc.setLineWidth(1);
+  // Crisp luminous specular edge
+  dc.addPath(makeRoundPath(x + 0.5, y + 0.5, w - 1, h - 1, Math.max(1, r - 0.5)));
+  dc.setStrokeColor(new Color(THEME.emeraldGlow, 0.68));
+  dc.setLineWidth(0.9);
   dc.strokePath();
 }
 
-function drawProgressRing(dc, cx, cy, radius, thickness, progress) {
-  const clamped = Math.max(0.03, Math.min(0.99, progress || 0.5));
-  const outerR = radius + thickness * 0.75;
+function drawVerticalLiquidTube(dc, x, y, w, h, progress) {
+  const p = Math.max(0.1, Math.min(0.95, progress || 0.5));
+  const r = w / 2;
 
-  // Recessed outer trough halo
-  dc.setFillColor(new Color(THEME.wellInnerDark, 0.65));
-  dc.fillEllipse(new Rect(cx - outerR - 0.8, cy - outerR - 0.8, (outerR + 0.8) * 2, (outerR + 0.8) * 2));
-  dc.setFillColor(new Color('#FFFFFF', 0.045));
-  dc.fillEllipse(new Rect(cx - outerR + 0.8, cy - outerR + 0.8, outerR * 2, outerR * 2));
+  // Carved-in outer vertical pill trough
+  drawRecessedWell(dc, x, y, w, h, r, THEME.wellFill);
 
-  // Inner dark groove circle
-  dc.setFillColor(new Color(THEME.wellFill));
-  dc.fillEllipse(new Rect(cx - outerR, cy - outerR, outerR * 2, outerR * 2));
+  // Inner inset padding so liquid sits snugly inside glass well
+  const pad = 3.2;
+  const ix = x + pad;
+  const iw = w - pad * 2;
+  const ir = iw / 2;
+  const maxLiquidH = h - pad * 2;
+  const fillH = Math.max(iw, maxLiquidH * p);
+  const fillY = y + h - pad - fillH;
 
-  // Recessed center disc (subtle raised puck inside ring)
-  const innerR = radius - thickness * 0.85;
-  dc.setFillColor(new Color(THEME.shadowDeep, 0.35));
-  dc.fillEllipse(new Rect(cx - innerR + 1, cy - innerR + 2, innerR * 2, innerR * 2));
-  dc.setFillColor(new Color(THEME.cardFill));
-  dc.fillEllipse(new Rect(cx - innerR, cy - innerR, innerR * 2, innerR * 2));
-  dc.setStrokeColor(new Color('#FFFFFF', 0.045));
-  dc.setLineWidth(0.8);
-  dc.strokeEllipse(new Rect(cx - innerR + 0.5, cy - innerR + 0.5, innerR * 2 - 1, innerR * 2 - 1));
+  // Soft emerald internal ambient glow radiating upward above meniscus
+  const glowH = Math.min(maxLiquidH, fillH + 14);
+  const glowY = y + h - pad - glowH;
+  dc.addPath(makeRoundPath(ix - 1, glowY, iw + 2, glowH, ir + 1));
+  dc.setFillColor(new Color(THEME.emeraldMain, 0.14));
+  dc.fillPath();
 
-  // Inactive recessed groove track
-  dc.setStrokeColor(new Color('#0E1117', 0.9));
-  dc.setLineWidth(thickness);
-  dc.strokeEllipse(new Rect(cx - radius, cy - radius, radius * 2, radius * 2));
+  // Base liquid column (deepest emerald)
+  dc.addPath(makeRoundPath(ix, fillY, iw, fillH, ir));
+  dc.setFillColor(new Color(THEME.emeraldDarkest));
+  dc.fillPath();
 
-  // Emerald arc drawn with smooth overlapping dot-segments from 12 o'clock clockwise
-  const segCount = Math.max(24, Math.round(72 * clamped));
-  const startAngle = -Math.PI / 2;
-  const endAngle = startAngle + Math.PI * 2 * clamped;
-  for (let i = 0; i <= segCount; i++) {
-    const t = i / segCount;
-    const ang = startAngle + (endAngle - startAngle) * t;
-    const px = cx + Math.cos(ang) * radius;
-    const py = cy + Math.sin(ang) * radius;
-    // Soft outer glow
-    dc.setFillColor(new Color(THEME.emeraldMain, 0.16));
-    dc.fillEllipse(new Rect(px - thickness * 0.85, py - thickness * 0.85, thickness * 1.7, thickness * 1.7));
-    // Core emerald fill shifting from deep to luminous mint near tip
-    dc.setFillColor(new Color(t > 0.72 ? THEME.emeraldGlow : t > 0.3 ? THEME.emeraldMain : THEME.emeraldDeep));
-    dc.fillEllipse(new Rect(px - thickness * 0.5, py - thickness * 0.5, thickness, thickness));
-  }
+  // Smooth multi-band vertical gradient up toward glowing top meniscus
+  const midH = fillH * 0.72;
+  dc.addPath(makeRoundPath(ix, fillY, iw, midH, ir));
+  dc.setFillColor(new Color(THEME.emeraldDeep, 0.92));
+  dc.fillPath();
 
-  // Glowing tip dot at current position
-  const tx = cx + Math.cos(endAngle) * radius;
-  const ty = cy + Math.sin(endAngle) * radius;
-  dc.setFillColor(new Color(THEME.emeraldGlow, 0.38));
-  dc.fillEllipse(new Rect(tx - thickness * 1.15, ty - thickness * 1.15, thickness * 2.3, thickness * 2.3));
-  dc.setFillColor(new Color(THEME.emeraldLight));
-  dc.fillEllipse(new Rect(tx - thickness * 0.52, ty - thickness * 0.52, thickness * 1.04, thickness * 1.04));
+  const topH = Math.min(fillH, Math.max(iw * 1.1, fillH * 0.42));
+  dc.addPath(makeRoundPath(ix, fillY, iw, topH, ir));
+  dc.setFillColor(new Color(THEME.emeraldMain, 0.88));
+  dc.fillPath();
+
+  // Bright curved liquid meniscus cap at the surface
+  const capH = Math.min(iw, fillH);
+  dc.addPath(makeRoundPath(ix + 1, fillY + 1, iw - 2, capH * 0.72, (iw - 2) / 2));
+  dc.setFillColor(new Color(THEME.emeraldGlow, 0.82));
+  dc.fillPath();
+
+  dc.setFillColor(new Color(THEME.emeraldLight, 0.65));
+  dc.fillEllipse(new Rect(ix + iw * 0.24, fillY + 2.2, iw * 0.52, Math.max(2.5, iw * 0.18)));
+
+  // Subtle glass reflection streak running down left interior wall
+  dc.addPath(makeRoundPath(ix + 2.2, y + pad + 8, 2.2, h - pad * 2 - 16, 1.1));
+  dc.setFillColor(new Color('#FFFFFF', 0.085));
+  dc.fillPath();
+}
+
+function drawHorizontalLiquidBar(dc, x, y, w, h, progress) {
+  const p = Math.max(0.08, Math.min(0.96, progress || 0.5));
+  const r = h / 2;
+
+  // Carved-in horizontal capsule track
+  drawRecessedWell(dc, x, y, w, h, r, THEME.wellFill);
+
+  const pad = 1.6;
+  const ix = x + pad;
+  const iy = y + pad;
+  const ih = h - pad * 2;
+  const ir = ih / 2;
+  const maxW = w - pad * 2;
+  const fillW = Math.max(ih, maxW * p);
+
+  // Soft outer glow wash along liquid fill
+  dc.addPath(makeRoundPath(ix - 1, iy - 2, fillW + 5, ih + 4, ir + 2));
+  dc.setFillColor(new Color(THEME.emeraldMain, 0.18));
+  dc.fillPath();
+
+  // Gradient liquid fill left-to-right
+  dc.addPath(makeRoundPath(ix, iy, fillW, ih, ir));
+  dc.setFillColor(new Color(THEME.emeraldDeep));
+  dc.fillPath();
+
+  const brightW = Math.max(ih, fillW * 0.55);
+  dc.addPath(makeRoundPath(ix + fillW - brightW, iy, brightW, ih, ir));
+  dc.setFillColor(new Color(THEME.emeraldMain));
+  dc.fillPath();
+
+  // Luminous leading edge highlight
+  dc.setFillColor(new Color(THEME.emeraldGlow, 0.92));
+  dc.fillEllipse(new Rect(ix + fillW - ih, iy, ih, ih));
+  dc.setFillColor(new Color(THEME.emeraldLight, 0.85));
+  dc.fillEllipse(new Rect(ix + fillW - ih * 0.72, iy + ih * 0.2, ih * 0.52, ih * 0.52));
 }
 
 function drawTextBox(dc, text, x, y, w, h, font, colorHex, align, alpha) {
@@ -649,7 +749,7 @@ function drawTextBox(dc, text, x, y, w, h, font, colorHex, align, alpha) {
 
 function drawDot(dc, cx, cy, r, colorHex, glow) {
   if (glow) {
-    dc.setFillColor(new Color(colorHex, 0.32));
+    dc.setFillColor(new Color(colorHex, 0.34));
     dc.fillEllipse(new Rect(cx - r * 2.1, cy - r * 2.1, r * 4.2, r * 4.2));
   }
   dc.setFillColor(new Color(colorHex));
@@ -666,7 +766,7 @@ function makeImageWidget(image) {
 }
 
 // ---------------------------------------------------------------------------
-// Widget Layouts (Small, Medium, Large)
+// Ultra-Clean v5 Widget Layouts (Small, Medium, Large)
 // ---------------------------------------------------------------------------
 
 function buildSmallWidget(snap, title) {
@@ -677,66 +777,70 @@ function buildSmallWidget(snap, title) {
   dc.respectScreenScale = true;
   dc.opaque = true;
 
-  drawCanvasBackground(dc, W, H);
-  drawRaisedCard(dc, 8, 8, W - 16, H - 16, 22);
+  drawEdgeToEdgeBackground(dc, W, H);
 
-  // Header
+  // Left spacious typographic column
   const shortTitle = title.split('·')[0].trim().toUpperCase();
-  drawTextBox(dc, shortTitle, 18, 17, 108, 14, Font.boldSystemFont(9), THEME.textSecondary, 'left');
+  drawTextBox(dc, shortTitle, 18, 22, 98, 12, Font.boldSystemFont(8.5), THEME.textMuted, 'left');
 
   if (snap.activeProhibited) {
-    drawDot(dc, 146, 22, 3.2, THEME.amber, true);
+    drawDot(dc, 108, 26.5, 3, THEME.amber, true);
   } else if (snap.isFriday) {
-    drawRecessedWell(dc, 124, 15, 29, 13, 6.5);
-    drawTextBox(dc, 'FRI', 124, 16.5, 29, 11, Font.boldSystemFont(7.5), THEME.emeraldGlow, 'center');
+    drawTextBox(dc, 'FRI', 88, 22, 24, 12, Font.boldSystemFont(8), THEME.emeraldGlow, 'right');
   }
 
-  // Center 3D circular progress dial
-  const cx = W / 2;
-  const cy = 79;
-  drawProgressRing(dc, cx, cy, 41, 4.8, snap.progress);
-
-  drawTextBox(dc, 'NEXT', cx - 32, cy - 23, 64, 10, Font.boldSystemFont(7), THEME.emeraldGlow, 'center');
+  // Hero Next Prayer (clean, airy, zero clutter)
+  drawTextBox(dc, 'NEXT', 18, 52, 96, 12, Font.boldSystemFont(8), THEME.emeraldGlow, 'left');
   drawTextBox(
     dc,
     snap.next ? snap.next.label : '—',
-    cx - 34,
-    cy - 13,
-    68,
     18,
-    Font.boldSystemFont(13),
+    63,
+    102,
+    29,
+    Font.boldSystemFont(24),
     THEME.textPrimary,
-    'center'
+    'left'
   );
   drawTextBox(
     dc,
-    snap.next ? compactTime(snap.next.display) : '—',
-    cx - 34,
-    cy + 4,
-    68,
-    14,
-    Font.semiboldSystemFont(11),
+    snap.next ? snap.next.display : '—',
+    18,
+    92,
+    102,
+    20,
+    Font.semiboldSystemFont(15.5),
     THEME.emeraldGlow,
-    'center'
+    'left'
   );
   drawTextBox(
     dc,
-    snap.compactCountdown,
-    cx - 30,
-    cy + 18,
-    60,
-    12,
-    Font.mediumSystemFont(8.5),
+    snap.countdown,
+    18,
+    112,
+    102,
+    14,
+    Font.mediumSystemFont(11),
     THEME.textSecondary,
-    'center'
+    'left'
   );
 
-  // Recessed bottom capsule
-  drawRecessedWell(dc, 18, 133, W - 36, 22, 11);
-  drawDot(dc, 29, 144, 2.5, THEME.emeraldMain, true);
-  const nowStr = snap.now ? snap.now.label + ' ' + compactTime(snap.now.display) : '—';
-  drawTextBox(dc, nowStr, 36, 138.5, 68, 12, Font.semiboldSystemFont(8.5), THEME.textPrimary, 'left');
-  drawTextBox(dc, '↓ ' + compactTime(snap.sunset), 102, 138.5, 44, 12, Font.mediumSystemFont(8), THEME.textMuted, 'right');
+  // Minimal bottom anchor
+  drawDot(dc, 21.5, 144.5, 2.5, THEME.emeraldMain, true);
+  drawTextBox(
+    dc,
+    'Now · ' + (snap.now ? snap.now.label : '—'),
+    28,
+    138.5,
+    88,
+    13,
+    Font.mediumSystemFont(9.5),
+    THEME.textSecondary,
+    'left'
+  );
+
+  // Right tall carved-in vertical emerald liquid tube
+  drawVerticalLiquidTube(dc, 124, 18, 28, 134, snap.progress);
 
   return makeImageWidget(dc.getImage());
 }
@@ -749,66 +853,71 @@ function buildMediumWidget(snap, title) {
   dc.respectScreenScale = true;
   dc.opaque = true;
 
-  drawCanvasBackground(dc, W, H);
-  drawRaisedCard(dc, 9, 9, W - 18, H - 18, 22);
+  drawEdgeToEdgeBackground(dc, W, H);
 
   // Top Header Row
-  drawTextBox(dc, title, 22, 20, 154, 16, Font.boldSystemFont(12), THEME.textPrimary, 'left');
+  drawTextBox(dc, title, 20, 18, 185, 17, Font.boldSystemFont(13), THEME.textPrimary, 'left');
   const subText = snap.dateLabel + (snap.isFriday ? "  ·  Jumu'ah" : '');
-  drawTextBox(dc, subText, 22, 36, 154, 13, Font.mediumSystemFont(9.5), THEME.textSecondary, 'left');
+  drawTextBox(dc, subText, 20, 34, 185, 13, Font.mediumSystemFont(10), THEME.textSecondary, 'left');
 
-  // Backlit emerald active capsule (matching reel's middle status pill)
-  const capW = 122;
+  // Backlit emerald active status capsule
+  const capW = 138;
   const capH = 26;
-  const capX = 181;
-  const capY = 22;
+  const capX = W - 20 - capW;
+  const capY = 20;
   if (snap.activeProhibited) {
     drawRecessedWell(dc, capX, capY, capW, capH, 13);
-    drawDot(dc, capX + 12, capY + capH / 2, 3, THEME.amber, true);
-    drawTextBox(dc, 'Prohibited · ' + snap.activeProhibited.label, capX + 18, capY + 7, capW - 24, 13, Font.boldSystemFont(9), THEME.amber, 'center');
+    drawDot(dc, capX + 13, capY + capH / 2, 3, THEME.amber, true);
+    drawTextBox(
+      dc,
+      'Prohibited · ' + snap.activeProhibited.label,
+      capX + 19,
+      capY + 7,
+      capW - 25,
+      13,
+      Font.boldSystemFont(9.2),
+      THEME.amber,
+      'center'
+    );
   } else {
     drawEmeraldPill(dc, capX, capY, capW, capH, 13);
-    drawDot(dc, capX + 12, capY + capH / 2, 2.6, '#FFFFFF', false);
+    drawDot(dc, capX + 13, capY + capH / 2, 2.6, '#FFFFFF', false);
     const pillTxt = snap.next ? snap.next.label + ' · ' + snap.countdown : '—';
-    drawTextBox(dc, pillTxt, capX + 17, capY + 7, capW - 23, 13, Font.boldSystemFont(9.2), '#FFFFFF', 'center');
+    drawTextBox(dc, pillTxt, capX + 18, capY + 7, capW - 24, 13, Font.boldSystemFont(9.5), '#FFFFFF', 'center');
   }
 
-  // Compact circular progress ring (top-right corner)
-  const rcx = 327;
-  const rcy = 35;
-  drawProgressRing(dc, rcx, rcy, 15, 2.8, snap.progress);
-  const pct = Math.round(snap.progress * 100) + '%';
-  drawTextBox(dc, pct, rcx - 14, rcy - 5, 28, 11, Font.boldSystemFont(7.2), THEME.textPrimary, 'center');
+  // Smooth horizontal backlit emerald liquid progress bar (no lumpy dots, no %)
+  drawHorizontalLiquidBar(dc, 20, 56, W - 40, 7.5, snap.progress);
 
-  // 5-column 3D prayer strip
-  const stripX = 21;
+  // 5-column 3D prayer pills
+  const stripX = 20;
   const stripW = W - stripX * 2;
-  const gap = 7;
+  const gap = 8;
   const slotW = (stripW - gap * 4) / 5;
-  const slotY = 63;
-  const slotH = 66;
+  const slotY = 74;
+  const slotH = 62;
 
   for (let i = 0; i < snap.slots.length; i++) {
     const s = snap.slots[i];
     const sx = stripX + i * (slotW + gap);
     if (s.isNext) {
       drawEmeraldPill(dc, sx, slotY, slotW, slotH, 14);
-      drawTextBox(dc, s.label, sx + 2, slotY + 14, slotW - 4, 14, Font.boldSystemFont(9.5), '#FFFFFF', 'center', 0.92);
-      drawTextBox(dc, s.shortTime, sx + 2, slotY + 32, slotW - 4, 18, Font.boldSystemFont(12.5), '#FFFFFF', 'center');
-      drawDot(dc, sx + slotW / 2, slotY + 54, 2, THEME.emeraldLight, false);
+      drawTextBox(dc, s.label, sx + 2, slotY + 13, slotW - 4, 13, Font.boldSystemFont(9.5), '#FFFFFF', 'center', 0.92);
+      drawTextBox(dc, s.shortTime, sx + 2, slotY + 30, slotW - 4, 18, Font.boldSystemFont(12.5), '#FFFFFF', 'center');
+      drawDot(dc, sx + slotW / 2, slotY + 51, 2, THEME.emeraldLight, false);
     } else if (s.isNow) {
-      drawRaisedCard(dc, sx, slotY, slotW, slotH, 14, THEME.cardRaisedSoft);
+      drawRaisedPill(dc, sx, slotY, slotW, slotH, 14, THEME.cardRaisedSoft);
       drawDot(dc, sx + slotW / 2, slotY + 10, 2.3, THEME.emeraldMain, true);
-      drawTextBox(dc, s.label, sx + 2, slotY + 16, slotW - 4, 14, Font.boldSystemFont(9.5), THEME.emeraldGlow, 'center');
-      drawTextBox(dc, s.shortTime, sx + 2, slotY + 34, slotW - 4, 18, Font.boldSystemFont(11.5), THEME.textPrimary, 'center');
+      drawTextBox(dc, s.label, sx + 2, slotY + 16, slotW - 4, 13, Font.boldSystemFont(9.5), THEME.emeraldGlow, 'center');
+      drawTextBox(dc, s.shortTime, sx + 2, slotY + 33, slotW - 4, 17, Font.boldSystemFont(11.5), THEME.textPrimary, 'center');
     } else {
       drawRecessedWell(dc, sx, slotY, slotW, slotH, 14);
-      drawTextBox(dc, s.label, sx + 2, slotY + 15, slotW - 4, 14, Font.semiboldSystemFont(9.5), THEME.textSecondary, 'center');
+      drawTextBox(dc, s.label, sx + 2, slotY + 14, slotW - 4, 13, Font.semiboldSystemFont(9.5), THEME.textSecondary, 'center');
       drawTextBox(
         dc,
         s.shortTime,
         sx + 2,
-        slotY + 34,
+        slotY + 32,
         slotW - 4,
         16,
         s.isCombined ? Font.mediumSystemFont(9.5) : Font.boldSystemFont(11.5),
@@ -818,26 +927,26 @@ function buildMediumWidget(snap, title) {
     }
   }
 
-  // Footer
+  // Clean micro-footer
   drawTextBox(
     dc,
     'Sunrise ' + snap.sunrise + '   ·   Sunset ' + snap.sunset,
-    24,
-    139,
+    22,
+    146,
     220,
-    14,
+    13,
     Font.mediumSystemFont(9.5),
     THEME.textMuted,
     'left'
   );
-  drawDot(dc, 276, 145.5, 2.4, THEME.emeraldMain, true);
+  drawDot(dc, 274, 152, 2.3, THEME.emeraldMain, true);
   drawTextBox(
     dc,
     'Now: ' + (snap.now ? snap.now.label : '—'),
-    282,
-    139,
-    60,
-    14,
+    280,
+    146,
+    64,
+    13,
     Font.semiboldSystemFont(9.5),
     THEME.emeraldGlow,
     'right'
@@ -854,156 +963,138 @@ function buildLargeWidget(snap, title) {
   dc.respectScreenScale = true;
   dc.opaque = true;
 
-  drawCanvasBackground(dc, W, H);
+  drawEdgeToEdgeBackground(dc, W, H);
 
-  // Tier 1: Top Hero Bento Card (mirrors reel top hero card)
-  drawRaisedCard(dc, 12, 12, W - 24, 118, 24);
-  drawTextBox(dc, title, 28, 27, 200, 19, Font.boldSystemFont(14.5), THEME.textPrimary, 'left');
+  // Tier 1: Spacious Edge-to-Edge Hero (Left typography + Right vertical liquid tube)
+  drawTextBox(dc, title, 22, 22, 250, 19, Font.boldSystemFont(14.5), THEME.textPrimary, 'left');
   drawTextBox(
     dc,
-    snap.dateLabel + (snap.isFriday ? " · Jumu'ah Mubarak" : ''),
-    28,
-    47,
-    200,
+    snap.dateLabel + (snap.isFriday ? "  ·  Jumu'ah Mubarak" : ''),
+    22,
+    42,
+    250,
     15,
     Font.mediumSystemFont(10.5),
     THEME.textSecondary,
     'left'
   );
 
-  // Glowing emerald active status capsule inside hero card
-  const pillX = 28;
-  const pillY = 74;
-  const pillW = 192;
-  const pillH = 38;
+  drawTextBox(dc, 'NEXT PRAYER', 22, 70, 200, 12, Font.boldSystemFont(8.5), THEME.emeraldGlow, 'left');
+  drawTextBox(
+    dc,
+    snap.next ? snap.next.label + ' · ' + snap.next.display : '—',
+    22,
+    82,
+    265,
+    30,
+    Font.boldSystemFont(24),
+    THEME.textPrimary,
+    'left'
+  );
+
+  const capW = 132;
+  const capH = 27;
   if (snap.activeProhibited) {
-    drawRecessedWell(dc, pillX, pillY, pillW, pillH, 19);
-    drawDot(dc, pillX + 16, pillY + pillH / 2, 3.5, THEME.amber, true);
-    drawTextBox(
-      dc,
-      'Prohibited · ' + snap.activeProhibited.label,
-      pillX + 26,
-      pillY + 12,
-      pillW - 36,
-      16,
-      Font.boldSystemFont(11.5),
-      THEME.amber,
-      'left'
-    );
+    drawRecessedWell(dc, 22, 118, 178, capH, 13.5);
+    drawDot(dc, 35, 118 + capH / 2, 3, THEME.amber, true);
+    drawTextBox(dc, 'Prohibited · ' + snap.activeProhibited.label, 44, 125, 146, 14, Font.boldSystemFont(10), THEME.amber, 'left');
   } else {
-    drawEmeraldPill(dc, pillX, pillY, pillW, pillH, 19);
-    drawDot(dc, pillX + 16, pillY + pillH / 2, 3.2, '#FFFFFF', false);
-    const nextHero = snap.next ? snap.next.label + '  ·  ' + snap.next.display : '—';
-    drawTextBox(dc, nextHero, pillX + 26, pillY + 11.5, pillW - 36, 17, Font.boldSystemFont(12.5), '#FFFFFF', 'left');
+    drawEmeraldPill(dc, 22, 118, capW, capH, 13.5);
+    drawDot(dc, 35, 118 + capH / 2, 2.7, '#FFFFFF', false);
+    drawTextBox(dc, snap.countdown, 44, 124.5, 102, 15, Font.boldSystemFont(11), '#FFFFFF', 'left');
   }
 
-  // Carved-in 3D circular progress dial (right side of hero)
-  const dcx = 290;
-  const dcy = 71;
-  drawProgressRing(dc, dcx, dcy, 38, 5, snap.progress);
-  drawTextBox(dc, 'NEXT IN', dcx - 28, dcy - 16, 56, 10, Font.boldSystemFont(7), THEME.textMuted, 'center');
-  drawTextBox(dc, snap.compactCountdown, dcx - 30, dcy - 5, 60, 16, Font.boldSystemFont(12), THEME.textPrimary, 'center');
-  drawTextBox(dc, Math.round(snap.progress * 100) + '%', dcx - 24, dcy + 12, 48, 11, Font.semiboldSystemFont(8), THEME.emeraldGlow, 'center');
+  // Tall vertical emerald liquid tube inside hero
+  drawVerticalLiquidTube(dc, W - 22 - 30, 22, 30, 124, snap.progress);
 
-  // Tier 2: Middle Bento Card — 5 Minimalist Recessed Prayer Rows
-  drawRaisedCard(dc, 12, 142, W - 24, 170, 24);
-  const rowX = 24;
-  const rowW = W - 48;
-  const rowH = 27;
-  const rowGap = 4.5;
-  const rowStartY = 152;
+  // Subtle divider line separating hero from prayer rows
+  dc.addPath(makeRoundPath(22, 160, W - 44, 1, 0.5));
+  dc.setFillColor(new Color('#FFFFFF', 0.06));
+  dc.fillPath();
+
+  // Tier 2: 5 Minimalist Recessed/Lit Prayer Rows
+  const rowX = 20;
+  const rowW = W - 40;
+  const rowH = 28;
+  const rowGap = 6;
+  const rowStartY = 172;
 
   for (let i = 0; i < snap.slots.length; i++) {
     const s = snap.slots[i];
     const ry = rowStartY + i * (rowH + rowGap);
     if (s.isNext) {
-      drawEmeraldPill(dc, rowX, ry, rowW, rowH, 13.5);
-      drawDot(dc, rowX + 14, ry + rowH / 2, 2.8, '#FFFFFF', false);
-      drawTextBox(dc, s.label, rowX + 24, ry + 7, 110, 14, Font.boldSystemFont(11.5), '#FFFFFF', 'left');
-      drawTextBox(dc, 'NEXT', rowX + 135, ry + 8, 55, 12, Font.boldSystemFont(8.5), THEME.emeraldLight, 'center');
-      drawTextBox(dc, s.fullTime, rowX + 188, ry + 7, rowW - 202, 14, Font.boldSystemFont(11.5), '#FFFFFF', 'right');
+      drawEmeraldPill(dc, rowX, ry, rowW, rowH, 14);
+      drawDot(dc, rowX + 15, ry + rowH / 2, 2.8, '#FFFFFF', false);
+      drawTextBox(dc, s.label, rowX + 25, ry + 7.5, 115, 14, Font.boldSystemFont(11.8), '#FFFFFF', 'left');
+      drawTextBox(dc, 'NEXT', rowX + 140, ry + 8.5, 50, 12, Font.boldSystemFont(8.2), THEME.emeraldLight, 'center');
+      drawTextBox(dc, s.fullTime, rowX + 190, ry + 7.5, rowW - 205, 14, Font.boldSystemFont(11.8), '#FFFFFF', 'right');
     } else if (s.isNow) {
-      drawRaisedCard(dc, rowX, ry, rowW, rowH, 13.5, THEME.cardRaisedSoft);
-      drawDot(dc, rowX + 14, ry + rowH / 2, 2.8, THEME.emeraldMain, true);
-      drawTextBox(dc, s.label, rowX + 24, ry + 7, 110, 14, Font.boldSystemFont(11.5), THEME.emeraldGlow, 'left');
-      drawTextBox(dc, 'NOW', rowX + 135, ry + 8, 55, 12, Font.boldSystemFont(8.5), THEME.emeraldMain, 'center');
-      drawTextBox(dc, s.fullTime, rowX + 188, ry + 7, rowW - 202, 14, Font.semiboldSystemFont(11.5), THEME.textPrimary, 'right');
+      drawRaisedPill(dc, rowX, ry, rowW, rowH, 14, THEME.cardRaisedSoft);
+      drawDot(dc, rowX + 15, ry + rowH / 2, 2.8, THEME.emeraldMain, true);
+      drawTextBox(dc, s.label, rowX + 25, ry + 7.5, 115, 14, Font.boldSystemFont(11.8), THEME.emeraldGlow, 'left');
+      drawTextBox(dc, 'NOW', rowX + 140, ry + 8.5, 50, 12, Font.boldSystemFont(8.2), THEME.emeraldMain, 'center');
+      drawTextBox(dc, s.fullTime, rowX + 190, ry + 7.5, rowW - 205, 14, Font.semiboldSystemFont(11.8), THEME.textPrimary, 'right');
     } else {
-      drawRecessedWell(dc, rowX, ry, rowW, rowH, 13.5);
-      drawTextBox(dc, s.label, rowX + 16, ry + 7, 118, 14, Font.mediumSystemFont(11.2), THEME.textSecondary, 'left');
+      drawRecessedWell(dc, rowX, ry, rowW, rowH, 14);
+      drawTextBox(dc, s.label, rowX + 16, ry + 7.5, 120, 14, Font.mediumSystemFont(11.5), THEME.textSecondary, 'left');
       drawTextBox(
         dc,
         s.fullTime,
-        rowX + 140,
-        ry + 7.5,
-        rowW - 154,
+        rowX + 142,
+        ry + 8,
+        rowW - 157,
         14,
-        s.isCombined ? Font.mediumSystemFont(10) : Font.semiboldSystemFont(11.2),
+        s.isCombined ? Font.mediumSystemFont(10.2) : Font.semiboldSystemFont(11.5),
         s.isCombined ? THEME.textMuted : THEME.textPrimary,
         'right'
       );
     }
   }
 
-  // Tier 3: Bottom 2-Tile Bento Row
-  const tileY = 324;
-  const tileH = 46;
-  const tileW = (W - 36) / 2;
+  // Tier 3: Bottom 2-Tile Bento Row (clean raised tiles)
+  const tileY = 342;
+  const tileH = 26;
+  const tileW = (W - 50) / 2;
 
-  // Left Tile: Sunrise & Sunset
-  drawRaisedCard(dc, 12, tileY, tileW, tileH, 18);
-  drawTextBox(dc, 'SUNRISE  /  SUNSET', 24, tileY + 9, tileW - 24, 11, Font.boldSystemFont(7.8), THEME.textMuted, 'left');
+  drawRecessedWell(dc, 20, tileY, tileW, tileH, 13);
   drawTextBox(
     dc,
-    snap.sunrise + '  ·  ' + snap.sunset,
-    24,
-    tileY + 23,
-    tileW - 20,
-    15,
-    Font.semiboldSystemFont(10.5),
-    THEME.textPrimary,
-    'left'
+    '↑ ' + compactTime(snap.sunrise) + '   ·   ↓ ' + compactTime(snap.sunset),
+    20,
+    tileY + 7,
+    tileW,
+    13,
+    Font.semiboldSystemFont(9.5),
+    THEME.textSecondary,
+    'center'
   );
 
-  // Right Tile: Now / Friday Jumu'ah / Makruh
-  const rtX = 12 + tileW + 12;
-  drawRaisedCard(dc, rtX, tileY, tileW, tileH, 18);
+  const rtX = 20 + tileW + 10;
+  drawRecessedWell(dc, rtX, tileY, tileW, tileH, 13);
   if (snap.activeProhibited) {
-    drawDot(dc, rtX + 16, tileY + 14.5, 2.6, THEME.amber, true);
-    drawTextBox(dc, 'PROHIBITED TIME', rtX + 24, tileY + 9, tileW - 32, 11, Font.boldSystemFont(7.8), THEME.amber, 'left');
+    drawDot(dc, rtX + 14, tileY + tileH / 2, 2.5, THEME.amber, true);
     drawTextBox(
       dc,
-      snap.activeProhibited.label + ' until ' + formatMinutes12h(snap.activeProhibited.end),
-      rtX + 12,
-      tileY + 23,
-      tileW - 22,
-      15,
-      Font.semiboldSystemFont(10),
-      THEME.textPrimary,
+      snap.activeProhibited.label + ' until ' + compactTime(formatMinutes12h(snap.activeProhibited.end)),
+      rtX + 22,
+      tileY + 7,
+      tileW - 28,
+      13,
+      Font.semiboldSystemFont(9.2),
+      THEME.amber,
       'left'
     );
   } else {
-    drawDot(dc, rtX + 15, tileY + 14.5, 2.6, THEME.emeraldMain, true);
+    drawDot(dc, rtX + 14, tileY + tileH / 2, 2.5, THEME.emeraldMain, true);
     drawTextBox(
       dc,
-      snap.isFriday ? "JUMU'AH TODAY" : 'CURRENT PRAYER',
-      rtX + 23,
-      tileY + 9,
-      tileW - 31,
-      11,
-      Font.boldSystemFont(7.8),
+      snap.isFriday ? "Jumu'ah · 1:30p" : 'Now: ' + (snap.now ? snap.now.label + ' ' + compactTime(snap.now.display) : '—'),
+      rtX + 22,
+      tileY + 7,
+      tileW - 28,
+      13,
+      Font.semiboldSystemFont(9.5),
       THEME.emeraldGlow,
-      'left'
-    );
-    drawTextBox(
-      dc,
-      snap.isFriday ? "1:30 PM · Baitul Islam" : (snap.now ? snap.now.label + ' · ' + snap.now.display : '—'),
-      rtX + 12,
-      tileY + 23,
-      tileW - 22,
-      15,
-      Font.semiboldSystemFont(10.5),
-      THEME.textPrimary,
       'left'
     );
   }
@@ -1083,9 +1174,11 @@ function run() {
       : 'medium';
 
   let widget;
+  let timetable = null;
+  const now = new Date();
+
   try {
-    const timetable = decodeEmbeddedTimetable();
-    const now = new Date();
+    timetable = decodeEmbeddedTimetable();
     const snap = computeSnapshot(timetable, now);
 
     if (!snap) {
@@ -1114,9 +1207,17 @@ function run() {
     widget = buildErrorWidget(title, String(err && err.message ? err.message : err));
   }
 
+  // Always present/set the widget FIRST so rendering is instant
   if (typeof config !== 'undefined' && config.runsInWidget) {
     Script.setWidget(widget);
-    Script.complete();
+    if (timetable && ENABLE_NOTIFICATIONS && typeof Notification !== 'undefined') {
+      const notifJob = schedulePrayerNotifications(timetable, now).catch(function () {});
+      waitWithTimeout(notifJob, 1500).then(function () {
+        Script.complete();
+      });
+    } else {
+      Script.complete();
+    }
     return;
   }
 
@@ -1128,7 +1229,12 @@ function run() {
   } else {
     presentPromise = widget.presentMedium();
   }
-  Promise.resolve(presentPromise).finally(function () {
+  const notifJob =
+    timetable && ENABLE_NOTIFICATIONS && typeof Notification !== 'undefined'
+      ? waitWithTimeout(schedulePrayerNotifications(timetable, now).catch(function () {}), 1500)
+      : Promise.resolve();
+
+  Promise.all([Promise.resolve(presentPromise), notifJob]).finally(function () {
     Script.complete();
   });
 }
@@ -1141,6 +1247,7 @@ if (typeof Script !== 'undefined') {
     DEFAULT_TITLE,
     EMBEDDED_ROWS,
     decodeEmbeddedTimetable,
+    schedulePrayerNotifications,
     toIsoDate,
     formatMinutes12h,
     compactTime,

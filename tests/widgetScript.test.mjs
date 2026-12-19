@@ -275,3 +275,57 @@ test('runs Play-preview mode and awaits presentMedium before Script.complete', a
   assert.equal(calls.presentMedium, 1, 'presentMedium must be called in app preview');
   assert.equal(calls.complete, 1, 'Script.complete must be called after presentMedium');
 });
+
+test('schedulePrayerNotifications replaces old prayer-board alerts and schedules upcoming prayers', async () => {
+  const code = readFileSync(widgetScriptPath, 'utf8');
+  const removed = [];
+  const scheduled = [];
+
+  class MockNotification {
+    constructor() {
+      this.identifier = '';
+      this.title = '';
+      this.body = '';
+      this.sound = '';
+      this.openURL = '';
+      this.triggerDate = null;
+    }
+    setTriggerDate(d) { this.triggerDate = d; }
+    async schedule() { scheduled.push(this); }
+    static async allPending() {
+      return [
+        { identifier: 'prayer-board-2026-12-18-fajr', async remove() { removed.push(this.identifier); } },
+        { identifier: 'other-app-alert', async remove() { removed.push(this.identifier); } },
+      ];
+    }
+  }
+
+  const mod = { exports: {} };
+  const sandbox = {
+    module: mod,
+    exports: mod.exports,
+    Notification: MockNotification,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    JSON,
+    Promise,
+  };
+  vm.runInNewContext(code, sandbox, { filename: widgetScriptPath });
+
+  const w = mod.exports;
+  const tt = JSON.parse(readFileSync(publicTimetablePath, 'utf8'));
+  // Dec 18, 2026 at 12:00 PM (Friday): Jumu'ah, Asr, Maghrib, Ishaa + Dec 19 Fajr
+  const noon = new Date(2026, 11, 18, 12, 0, 0);
+  const count = await w.schedulePrayerNotifications(tt, noon);
+
+  assert.deepEqual(removed, ['prayer-board-2026-12-18-fajr'], 'must only remove old prayer-board notifications');
+  assert.ok(count >= 4, `expected at least 4 upcoming notifications, got ${count}`);
+  assert.equal(scheduled.length, count);
+  assert.ok(scheduled.every((n) => n.identifier.startsWith('prayer-board-')));
+  assert.ok(scheduled.every((n) => n.triggerDate.getTime() > noon.getTime()));
+});

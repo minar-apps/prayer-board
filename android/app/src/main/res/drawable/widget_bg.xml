@@ -1,36 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Matte dark charcoal 3D neumorphic widget card (RemoteViews-safe layer-list) -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Subtle outer bottom-right drop shadow -->
-    <item android:left="1dp" android:top="2dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#6607080C" />
-            <corners android:radius="24dp" />
-        </shape>
-    </item>
-    <!-- Soft top-left catchlight rim -->
-    <item android:bottom="2dp" android:right="1dp">
-        <shape android:shape="rectangle">
-            <solid android:color="#1AFFFFFF" />
-            <corners android:radius="24dp" />
-        </shape>
-    </item>
-    <!-- Main matte obsidian-charcoal surface -->
-    <item
-        android:left="1dp"
-        android:top="1dp"
-        android:right="1dp"
-        android:bottom="2dp">
-        <shape android:shape="rectangle">
-            <gradient
-                android:angle="315"
-                android:startColor="#242933"
-                android:endColor="#1A1D24"
-                android:type="linear" />
-            <corners android:radius="23dp" />
-            <stroke
-                android:width="0.75dp"
-                android:color="#14FFFFFF" />
-        </shape>
-    </item>
-</layer-list>
+<!-- Clean edge-to-edge matte dark charcoal widget surface (no double outer border) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#232732"
+        android:endColor="#171A21"
+        android:type="linear" />
+    <corners android:radius="24dp" />
+    <stroke
+        android:width="0.75dp"
+        android:color="#14FFFFFF" />
+</shape>

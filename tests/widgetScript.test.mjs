@@ -149,5 +149,83 @@ test('PrayerBoardWidget.js has no blocking network or iCloud calls', () => {
   const src = readFileSync(widgetScriptPath, 'utf8');
   assert.equal(src.includes('FileManager.iCloud'), false, 'must not call FileManager.iCloud');
   assert.equal(src.includes('loadJSON'), false, 'must not call blocking loadJSON');
-  assert.equal(src.includes('async function run'), false, 'run() should be synchronous');
+  assert.ok(
+    src.indexOf("typeof Script !== 'undefined'") < src.indexOf("typeof module !== 'undefined'"),
+    'Script check must run before module.exports check (Scriptable defines module.exports globally)'
+  );
+});
+
+function makeScriptableMocks(configObj) {
+  const calls = { setWidget: 0, complete: 0, presentSmall: 0, presentMedium: 0, presentLarge: 0 };
+  function makeStack() {
+    return {
+      layoutVertically() {},
+      setPadding() {},
+      centerAlignContent() {},
+      addSpacer() {},
+      addStack() { return makeStack(); },
+      addText() { return { centerAlignText() {}, rightAlignText() {} }; },
+    };
+  }
+  class MockListWidget {
+    constructor() { Object.assign(this, makeStack()); }
+    async presentSmall() { calls.presentSmall += 1; }
+    async presentMedium() { calls.presentMedium += 1; }
+    async presentLarge() { calls.presentLarge += 1; }
+  }
+  class MockColor {
+    constructor(hex, alpha) { this.hex = hex; this.alpha = alpha; }
+    static dynamic(l, d) { return { l, d }; }
+  }
+  class MockFont {
+    static boldSystemFont(s) { return { b: s }; }
+    static semiboldSystemFont(s) { return { sb: s }; }
+    static mediumSystemFont(s) { return { m: s }; }
+    static regularSystemFont(s) { return { r: s }; }
+    static systemFont(s) { return { s }; }
+  }
+  const sandbox = {
+    // Crucially define module.exports just like Scriptable does!
+    module: { exports: {} },
+    exports: {},
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    JSON,
+    args: { widgetParameter: '' },
+    config: configObj,
+    Script: {
+      setWidget() { calls.setWidget += 1; },
+      complete() { calls.complete += 1; },
+    },
+    ListWidget: MockListWidget,
+    Color: MockColor,
+    Font: MockFont,
+    LinearGradient: class {},
+    Point: class { constructor(x, y) { this.x = x; this.y = y; } },
+    Size: class { constructor(w, h) { this.w = w; this.h = h; } },
+  };
+  return { sandbox, calls };
+}
+
+test('runs widget mode even when module.exports exists (Scriptable environment)', () => {
+  const code = readFileSync(widgetScriptPath, 'utf8');
+  const { sandbox, calls } = makeScriptableMocks({ runsInWidget: true, widgetFamily: 'large' });
+  vm.runInNewContext(code, sandbox, { filename: widgetScriptPath });
+  assert.equal(calls.setWidget, 1, 'Script.setWidget must be called synchronously once');
+  assert.equal(calls.complete, 1, 'Script.complete must be called synchronously once');
+});
+
+test('runs Play-preview mode and awaits presentMedium before Script.complete', async () => {
+  const code = readFileSync(widgetScriptPath, 'utf8');
+  const { sandbox, calls } = makeScriptableMocks({ runsInWidget: false });
+  vm.runInNewContext(code, sandbox, { filename: widgetScriptPath });
+  // Allow microtask tick for awaited presentMedium()
+  await new Promise((r) => setImmediate(r));
+  assert.equal(calls.presentMedium, 1, 'presentMedium must be called in app preview');
+  assert.equal(calls.complete, 1, 'Script.complete must be called after presentMedium');
 });

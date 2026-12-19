@@ -857,7 +857,7 @@ function buildAccessoryInline(snap) {
   return w;
 }
 
-function run() {
+async function run() {
   const paramTitle =
     typeof args !== 'undefined' && args.widgetParameter
       ? String(args.widgetParameter).trim()
@@ -900,22 +900,28 @@ function run() {
     widget = buildErrorWidget(title, String(err && err.message ? err.message : err));
   }
 
+  if (typeof config !== 'undefined' && config.runsInWidget) {
+    Script.setWidget(widget);
+    Script.complete();
+    return;
+  }
+
   try {
-    if (typeof config !== 'undefined' && config.runsInWidget) {
-      Script.setWidget(widget);
-    } else if (family === 'small') {
-      widget.presentSmall();
+    if (family === 'small') {
+      await widget.presentSmall();
     } else if (family === 'large') {
-      widget.presentLarge();
+      await widget.presentLarge();
     } else {
-      widget.presentMedium();
+      await widget.presentMedium();
     }
   } finally {
     Script.complete();
   }
 }
 
-if (typeof module !== 'undefined' && module.exports) {
+if (typeof Script !== 'undefined') {
+  run();
+} else if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     APP_URL,
     DEFAULT_TITLE,
@@ -931,6 +937,4 @@ if (typeof module !== 'undefined' && module.exports) {
     getActiveProhibitedWindow,
     computeSnapshot,
   };
-} else if (typeof Script !== 'undefined') {
-  run();
 }

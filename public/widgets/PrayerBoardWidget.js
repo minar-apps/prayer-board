@@ -3,6 +3,7 @@
 // icon-color: deep-green; icon-glyph: moon;
 //
 // Prayer Board Widget for iPhone, iPad & Mac (via Scriptable)
+// Version: 3 (instant offline 2026-2027 schedule)
 // Official Baitul Islam / Vaughan 2026–2027 timetable (embedded for instant load)
 //
 // Setup:
@@ -857,7 +858,7 @@ function buildAccessoryInline(snap) {
   return w;
 }
 
-async function run() {
+function run() {
   const paramTitle =
     typeof args !== 'undefined' && args.widgetParameter
       ? String(args.widgetParameter).trim()
@@ -906,17 +907,17 @@ async function run() {
     return;
   }
 
-  try {
-    if (family === 'small') {
-      await widget.presentSmall();
-    } else if (family === 'large') {
-      await widget.presentLarge();
-    } else {
-      await widget.presentMedium();
-    }
-  } finally {
-    Script.complete();
+  let presentPromise;
+  if (family === 'small') {
+    presentPromise = widget.presentSmall();
+  } else if (family === 'large') {
+    presentPromise = widget.presentLarge();
+  } else {
+    presentPromise = widget.presentMedium();
   }
+  Promise.resolve(presentPromise).finally(function () {
+    Script.complete();
+  });
 }
 
 if (typeof Script !== 'undefined') {

@@ -488,7 +488,7 @@
         </ol>
         <div class="btn-row">
           <button id="btn-copy-script" class="btn btn-primary" type="button">Copy Script</button>
-          <a class="btn" href="./PrayerBoardWidget.js" download="PrayerBoardWidget.js">Download .js</a>
+          <a class="btn" href="./PrayerBoardWidget.js?v=3" download="PrayerBoardWidget.js">Download .js</a>
         </div>
         <p id="copy-status" class="note">Tip: In the widget's <em>Parameter</em> field, you can type a custom heading (e.g. "Baitul Ghaffar").</p>
       </article>
@@ -775,14 +775,66 @@
         render();
       });
 
-      document.getElementById('btn-copy-script').addEventListener('click', async () => {
-        const status = document.getElementById('copy-status');
+      let scriptSource = '';
+      const scriptPromise = fetch('./PrayerBoardWidget.js?v=3', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.text() : ''))
+        .then((text) => {
+          scriptSource = text;
+          return text;
+        })
+        .catch(() => '');
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        let ok = false;
         try {
-          const res = await fetch('./PrayerBoardWidget.js');
-          const text = await res.text();
-          await navigator.clipboard.writeText(text);
-          status.textContent = 'Copied! Open Scriptable → tap + → paste → name it PrayerBoardWidget.';
+          ok = document.execCommand('copy');
         } catch {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      document.getElementById('btn-copy-script').addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        const status = document.getElementById('copy-status');
+        if (!scriptSource) {
+          status.textContent = 'Still loading script — wait a moment and tap Copy Script again (or tap Download .js).';
+          scriptPromise;
+          return;
+        }
+
+        const markCopied = () => {
+          const orig = 'Copy Script';
+          btn.textContent = '✓ Copied (v3)!';
+          status.textContent = 'Copied v3! Open Scriptable → PrayerBoardWidget → Select All → Paste → Done → tap Play (▶).';
+          setTimeout(() => { btn.textContent = orig; }, 3000);
+        };
+
+        // Call synchronously within the user tap gesture so iOS Safari allows clipboard writes
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(scriptSource)
+            .then(markCopied)
+            .catch(() => {
+              if (fallbackCopy(scriptSource)) {
+                markCopied();
+              } else {
+                status.textContent = 'Could not copy automatically — tap "Download .js" and open it in Scriptable.';
+              }
+            });
+        } else if (fallbackCopy(scriptSource)) {
+          markCopied();
+        } else {
           status.textContent = 'Could not copy automatically — tap "Download .js" and open it in Scriptable.';
         }
       });

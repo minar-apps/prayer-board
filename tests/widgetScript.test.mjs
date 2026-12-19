@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import vm from 'node:vm';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const publicTimetablePath = join(root, 'public/timetable.json');
+const androidTimetablePath = join(root, 'android/app/src/main/assets/timetable.json');
+const widgetScriptPath = join(root, 'public/widgets/PrayerBoardWidget.js');
+const hubHtmlPath = join(root, 'public/widgets/index.html');
+
+function loadWidgetModule() {
+  const code = readFileSync(widgetScriptPath, 'utf8');
+  const mod = { exports: {} };
+  const sandbox = {
+    module: mod,
+    exports: mod.exports,
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    JSON,
+  };
+  vm.runInNewContext(code, sandbox, { filename: widgetScriptPath });
+  return mod.exports;
+}
+
+test('public/timetable.json matches Android asset and includes 2026 & 2027', () => {
+  assert.ok(existsSync(publicTimetablePath), 'public/timetable.json missing');
+  assert.ok(existsSync(androidTimetablePath), 'android timetable.json missing');
+
+  const pubRaw = readFileSync(publicTimetablePath, 'utf8');
+  const andRaw = readFileSync(androidTimetablePath, 'utf8');
+  assert.equal(pubRaw, andRaw, 'public and android timetable.json must be identical');
+
+  const parsed = JSON.parse(pubRaw);
+  assert.ok(parsed.yearsIncluded.includes(2026), 'missing 2026');
+  assert.ok(parsed.yearsIncluded.includes(2027), 'missing 2027');
+  assert.ok(parsed.entries.length >= 90, `expected >= 90 entries, got ${parsed.entries.length}`);
+});
+
+test('PrayerBoardWidget.js passes syntax check and hub page exists', () => {
+  execFileSync(process.execPath, ['--check', widgetScriptPath]);
+  assert.ok(existsSync(hubHtmlPath), 'public/widgets/index.html missing');
+});
+
+test('active entry lookup respects full YYYY-MM-DD for 2026 and 2027', () => {
+  const w = loadWidgetModule();
+  const tt = JSON.parse(readFileSync(publicTimetablePath, 'utf8'));
+
+  const e2026 = w.getActiveEntry(tt, new Date(2026, 0, 10)); // Jan 10, 2026
+  assert.equal(e2026.year, 2026);
+  assert.ok(e2026.date <= '2026-01-10');
+
+  const e2027 = w.getActiveEntry(tt, new Date(2027, 0, 10)); // Jan 10, 2027
+  assert.equal(e2027.year, 2027);
+  assert.ok(e2027.date <= '2027-01-10');
+});
+
+test('Friday replaces Zuhr with Jumuah at 1:30 PM', () => {
+  const w = loadWidgetModule();
+  const tt = JSON.parse(readFileSync(publicTimetablePath, 'utf8'));
+
+  // 2026-12-18 is a Friday
+  const friday = new Date(2026, 11, 18, 12, 0, 0);
+  assert.equal(friday.getDay(), 5);
+  const events = w.getEventsForDay(tt, friday);
+  const jumuah = events.find((e) => e.key === 'jumuah');
+  const zuhr = events.find((e) => e.key === 'zuhr');
+  assert.ok(jumuah, 'expected jumuah event on Friday');
+  assert.equal(zuhr, undefined, 'zuhr should be replaced by jumuah on Friday');
+  assert.equal(jumuah.minutes, 13 * 60 + 30);
+  assert.equal(jumuah.display, '1:30 PM');
+
+  // 2026-12-19 is a Saturday
+  const saturday = new Date(2026, 11, 19, 12, 0, 0);
+  const satSnap = w.computeSnapshot(tt, saturday);
+  assert.equal(satSnap.isFriday, false);
+  assert.ok(satSnap.slots.some((s) => s.key === 'zuhr'));
+});
+
+test('combined prayers are skipped as separate Now/Next countdown targets', () => {
+  const w = loadWidgetModule();
+  const tt = JSON.parse(readFileSync(publicTimetablePath, 'utf8'));
+
+  // 2026-01-02 has 'Asr "Combined with Zuhr"
+  const jan2 = new Date(2026, 0, 2, 14, 30, 0);
+  const events = w.getEventsForDay(tt, jan2);
+  assert.equal(events.find((e) => e.key === 'asr'), undefined, 'combined Asr must not be a separate event');
+
+  const snap = w.computeSnapshot(tt, jan2);
+  const asrSlot = snap.slots.find((s) => s.slotKey === 'asr');
+  assert.equal(asrSlot.isCombined, true);
+  assert.equal(asrSlot.shortTime, 'w/ Zuhr');
+  assert.equal(snap.next.key, 'maghrib');
+});
+
+test('prohibited window detection triggers for sunrise, zawal, and sunset only', () => {
+  const w = loadWidgetModule();
+  const entry = {
+    sunrise: { minutes: 7 * 60 },   // 420
+    sunset: { minutes: 17 * 60 },   // 1020 -> solarNoon = 720 (12:00 PM)
+  };
+
+  assert.equal(w.getActiveProhibitedWindow(entry, new Date(2026, 5, 1, 7, 5))?.key, 'sunrise');
+  assert.equal(w.getActiveProhibitedWindow(entry, new Date(2026, 5, 1, 11, 55))?.key, 'zawal');
+  assert.equal(w.getActiveProhibitedWindow(entry, new Date(2026, 5, 1, 16, 55))?.key, 'sunset');
+  assert.equal(w.getActiveProhibitedWindow(entry, new Date(2026, 5, 1, 10, 0)), null);
+  assert.equal(w.getActiveProhibitedWindow(entry, new Date(2026, 5, 1, 15, 0)), null);
+});
+
+test('formatCountdown handles hours, minutes, and zero/negative', () => {
+  const w = loadWidgetModule();
+  assert.equal(w.formatCountdown((83 * 60 + 5) * 1000), 'in 1h 23m');
+  assert.equal(w.formatCountdown(12 * 60 * 1000), 'in 12m');
+  assert.equal(w.formatCountdown(0), 'now');
+  assert.equal(w.formatCountdown(-5000), 'now');
+});

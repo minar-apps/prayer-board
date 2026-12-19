@@ -7,9 +7,11 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Prayer-time logic shared by the home-screen widget and the native alarms.
@@ -97,6 +99,46 @@ public final class PrayerTimes {
             this.now = now;
             this.next = next;
             this.nextInMillis = nextInMillis;
+        }
+    }
+
+    /** One slot in the 5-prayer horizontal widget strip. */
+    public static final class DaySlot {
+        public final String key;
+        public final String label;
+        public final String shortTime;
+        public final boolean isCombined;
+        public final boolean isNow;
+        public final boolean isNext;
+
+        DaySlot(String key, String label, String shortTime,
+                boolean isCombined, boolean isNow, boolean isNext) {
+            this.key = key;
+            this.label = label;
+            this.shortTime = shortTime;
+            this.isCombined = isCombined;
+            this.isNow = isNow;
+            this.isNext = isNext;
+        }
+    }
+
+    /** Full snapshot used by the upgraded 4x2 home-screen widget. */
+    public static final class WidgetSnapshot {
+        public final NowNext nowNext;
+        public final List<DaySlot> slots;
+        public final String sunrise;
+        public final String sunset;
+        public final boolean isFriday;
+        public final String dateLabel;
+
+        WidgetSnapshot(NowNext nowNext, List<DaySlot> slots, String sunrise,
+                       String sunset, boolean isFriday, String dateLabel) {
+            this.nowNext = nowNext;
+            this.slots = slots;
+            this.sunrise = sunrise;
+            this.sunset = sunset;
+            this.isFriday = isFriday;
+            this.dateLabel = dateLabel;
         }
     }
 
@@ -226,6 +268,86 @@ public final class PrayerTimes {
         nextTime.set(Calendar.SECOND, 0);
         nextTime.set(Calendar.MILLISECOND, 0);
         return new NowNext(nowEvent, nextEvent, nextTime.getTimeInMillis() - now.getTimeInMillis());
+    }
+
+    /** Full snapshot for the 4x2 widget strip (Now/Next, 5 slots, Sunrise/Sunset). */
+    public static WidgetSnapshot computeWidgetSnapshot(Context context, Calendar now) {
+        JSONObject timetable = loadTimetable(context);
+        if (timetable == null) return null;
+        return computeWidgetSnapshot(timetable, now);
+    }
+
+    public static WidgetSnapshot computeWidgetSnapshot(JSONObject timetable, Calendar now) {
+        Calendar today = stripTime((Calendar) now.clone());
+        JSONObject entry = activeEntry(timetable, today);
+        if (entry == null) return null;
+
+        NowNext nowNext = computeNowNext(timetable, now);
+        boolean isFriday = today.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY;
+        String dateLabel = new SimpleDateFormat("EEE, MMM d", Locale.US).format(today.getTime());
+
+        String sunrise = "—";
+        String sunset = "—";
+        List<DaySlot> slots = new ArrayList<>();
+        try {
+            JSONObject srObj = entry.optJSONObject("sunrise");
+            JSONObject ssObj = entry.optJSONObject("sunset");
+            if (srObj != null) sunrise = srObj.optString("display", "—");
+            if (ssObj != null) sunset = ssObj.optString("display", "—");
+
+            JSONObject prayers = entry.getJSONObject("prayers");
+            for (int i = 0; i < PRAYER_KEYS.length; i++) {
+                String key = PRAYER_KEYS[i];
+                JSONObject p = prayers.getJSONObject(key);
+                boolean useJumuah = isFriday && "zuhr".equals(key);
+                String combinedTarget = useJumuah || p.isNull("combinedWith")
+                        ? null : p.optString("combinedWith", null);
+                boolean isCombined = combinedTarget != null && !combinedTarget.isEmpty();
+
+                String eventKey = useJumuah ? "jumuah" : key;
+                String label = useJumuah ? "Jumu'ah" : PRAYER_LABELS[i];
+                String shortTime;
+                if (useJumuah) {
+                    shortTime = "1:30p";
+                } else if (isCombined) {
+                    shortTime = shortCombinedLabel(combinedTarget);
+                } else {
+                    shortTime = compactTime(p.optString("display", "—"));
+                }
+
+                boolean isNow = !isCombined
+                        && nowNext != null
+                        && nowNext.now != null
+                        && isSameDay(nowNext.now.day, today)
+                        && eventKey.equals(nowNext.now.key);
+                boolean isNext = !isCombined
+                        && nowNext != null
+                        && nowNext.next != null
+                        && isSameDay(nowNext.next.day, today)
+                        && eventKey.equals(nowNext.next.key);
+
+                slots.add(new DaySlot(eventKey, label, shortTime, isCombined, isNow, isNext));
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return new WidgetSnapshot(nowNext, slots, sunrise, sunset, isFriday, dateLabel);
+    }
+
+    private static String compactTime(String display) {
+        if (display == null) return "—";
+        return display.trim()
+                .replaceAll("(?i)\\s*AM$", "a")
+                .replaceAll("(?i)\\s*PM$", "p");
+    }
+
+    private static String shortCombinedLabel(String target) {
+        if ("zuhr".equalsIgnoreCase(target)) return "w/ Zuhr";
+        if ("maghrib".equalsIgnoreCase(target)) return "w/ Mgh";
+        if ("fajr".equalsIgnoreCase(target)) return "w/ Fjr";
+        if ("asr".equalsIgnoreCase(target)) return "w/ Asr";
+        if ("ishaa".equalsIgnoreCase(target)) return "w/ Ish";
+        return "w/ prev";
     }
 
     /** "in 1h 23m" / "in 12m" / "now". */

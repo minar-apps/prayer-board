@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prayer Board Widgets — Apple & Android</title>
+  <meta name="description" content="Home-screen and Lock Screen widgets for Prayer Board (Baitul Islam / Vaughan) on iPhone, iPad, Mac, and Android — no App Store or Play Store required." />
+  <link rel="icon" href="../icon-192.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --page-bg: #f3f5f4;
+      --surface: #ffffff;
+      --surface-border: rgba(6, 44, 51, 0.1);
+      --ink: #062c33;
+      --ink-muted: #526e73;
+      --gold: #9a7218;
+      --accent-btn: #062c33;
+      --accent-btn-text: #ffffff;
+      --shadow: 0 12px 32px rgba(6, 44, 51, 0.08);
+
+      /* Widget preview tokens (default dark inside card) */
+      --w-bg-top: #062c33;
+      --w-bg-bottom: #041b20;
+      --w-ink: #ffffff;
+      --w-secondary: #9cc2c8;
+      --w-muted: #6f9aa1;
+      --w-gold: #e3b952;
+      --w-gold-bg: rgba(227, 185, 82, 0.18);
+      --w-gold-border: rgba(227, 185, 82, 0.65);
+      --w-now: #4ade80;
+      --w-now-bg: rgba(74, 222, 128, 0.12);
+      --w-now-border: rgba(74, 222, 128, 0.4);
+      --w-card: rgba(20, 61, 69, 0.8);
+      --w-amber: #fbbf24;
+      --w-amber-bg: rgba(251, 191, 36, 0.18);
+      --w-divider: rgba(255, 255, 255, 0.12);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page-bg: #07191d;
+        --surface: #0c262c;
+        --surface-border: rgba(227, 185, 82, 0.16);
+        --ink: #f4f7f7;
+        --ink-muted: #98b8bd;
+        --gold: #e3b952;
+        --accent-btn: #e3b952;
+        --accent-btn-text: #062c33;
+        --shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    .preview-light {
+      --w-bg-top: #f7f4ec;
+      --w-bg-bottom: #edf2f0;
+      --w-ink: #062c33;
+      --w-secondary: #4b676b;
+      --w-muted: #6d8588;
+      --w-gold: #9a7218;
+      --w-gold-bg: rgba(227, 185, 82, 0.2);
+      --w-gold-border: rgba(166, 124, 30, 0.55);
+      --w-now: #15803d;
+      --w-now-bg: rgba(21, 128, 61, 0.1);
+      --w-now-border: rgba(21, 128, 61, 0.35);
+      --w-card: rgba(220, 230, 227, 0.72);
+      --w-amber: #b45309;
+      --w-amber-bg: rgba(245, 158, 11, 0.18);
+      --w-divider: rgba(6, 44, 51, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--page-bg);
+      color: var(--ink);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 18px 56px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--ink-muted);
+      font-weight: 600;
+      font-size: 14px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+    }
+    .back-link:hover { color: var(--ink); }
+
+    h1 {
+      font-size: clamp(26px, 4vw, 34px);
+      letter-spacing: -0.02em;
+      margin: 0 0 6px;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--ink-muted);
+      font-size: 15px;
+      max-width: 640px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 22px 0 18px;
+    }
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--surface-border);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn.active {
+      background: var(--accent-btn);
+      color: var(--accent-btn-text);
+      border-color: transparent;
+    }
+
+    /* Widget Preview Grid */
+    .preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 34px;
+    }
+    .preview-left {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .preview-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      margin: 0 0 8px 4px;
+    }
+
+    .w-surface {
+      background: linear-gradient(145deg, var(--w-bg-top), var(--w-bg-bottom));
+      color: var(--w-ink);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      border: 1px solid rgba(227, 185, 82, 0.25);
+      overflow: hidden;
+    }
+
+    /* Small Widget */
+    .w-small {
+      width: 170px;
+      height: 170px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .w-eyebrow {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      color: var(--w-secondary);
+      text-transform: uppercase;
+    }
+    .w-pill {
+      display: inline-block;
+      font-size: 8px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--w-gold-bg);
+      color: var(--w-gold);
+      letter-spacing: 0.04em;
+    }
+    .w-pill.amber {
+      background: var(--w-amber-bg);
+      color: var(--w-amber);
+    }
+    .w-pill.now {
+      background: var(--w-now-bg);
+      color: var(--w-now);
+    }
+    .w-small-next-lbl {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--w-gold);
+      letter-spacing: 0.06em;
+    }
+    .w-small-prayer {
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin: 2px 0;
+    }
+    .w-small-time {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--w-gold);
+      line-height: 1.15;
+    }
+    .w-small-cd {
+      font-size: 11px;
+      color: var(--w-secondary);
+      font-weight: 500;
+      margin-top: 1px;
+    }
+    .w-sep {
+      height: 1px;
+      background: var(--w-divider);
+      margin: 4px 0 5px;
+    }
+    .w-small-foot {
+      font-size: 9px;
+      color: var(--w-secondary);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .w-dot { color: var(--w-now); font-size: 7px; vertical-align: middle; margin-right: 3px; }
+
+    /* Medium Widget */
+    .w-medium {
+      width: 100%;
+      max-width: 364px;
+      min-height: 170px;
+      padding: 13px 15px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .w-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .w-title { font-size: 12.5px; font-weight: 700; }
+    .w-date { font-size: 10px; color: var(--w-secondary); font-weight: 500; }
+    .w-next-badge {
+      background: var(--w-gold-bg);
+      border: 1px solid var(--w-gold-border);
+      color: var(--w-gold);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 9px;
+      white-space: nowrap;
+    }
+    .w-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .w-slot {
+      background: var(--w-card);
+      border-radius: 12px;
+      padding: 9px 3px;
+      text-align: center;
+      border: 1px solid transparent;
+    }
+    .w-slot.is-next {
+      background: var(--w-gold-bg);
+      border-color: var(--w-gold-border);
+    }
+    .w-slot.is-now {
+      background: var(--w-now-bg);
+      border-color: var(--w-now-border);
+    }
+    .w-slot-name {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--w-secondary);
+      white-space: nowrap;
+    }
+    .w-slot.is-next .w-slot-name { color: var(--w-gold); font-weight: 700; }
+    .w-slot-time {
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 4px;
+      white-space: nowrap;
+    }
+    .w-slot-time.combined {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--w-muted);
+    }
+    .w-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--w-muted);
+      font-weight: 500;
+    }
+    .w-footer .now-txt { color: var(--w-now); }
+
+    /* Large Widget */
+    .w-large {
+      width: 100%;
+      max-width: 364px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .w-hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--w-gold-bg);
+      border: 1px solid var(--w-gold-border);
+      border-radius: 14px;
+      padding: 11px 14px;
+    }
+    .w-hero-val { font-size: 18px; font-weight: 700; line-height: 1.2; }
+    .w-hero-cd { font-size: 14px; font-weight: 700; color: var(--w-gold); text-align: right; }
+    .w-hero-now { font-size: 10px; color: var(--w-now); font-weight: 600; text-align: right; }
+    .w-rows { display: flex; flex-direction: column; gap: 5px; }
+    .w-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--w-card);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      border: 1px solid transparent;
+    }
+    .w-row.is-next { background: var(--w-gold-bg); border-color: var(--w-gold-border); }
+    .w-row.is-now { background: var(--w-now-bg); border-color: var(--w-now-border); }
+    .w-row-left { display: flex; align-items: center; gap: 4px; font-weight: 500; }
+    .w-row.is-next .w-row-left { color: var(--w-gold); font-weight: 700; }
+    .w-row.is-now .w-row-left { font-weight: 700; }
+    .w-row-right { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+    .w-row-right.combined { font-size: 11px; color: var(--w-muted); font-weight: 500; }
+    .w-prohibited { font-size: 9.5px; color: var(--w-muted); line-height: 1.35; }
+
+    /* Setup Cards */
+    .setup-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 19px;
+      letter-spacing: -0.01em;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(227, 185, 82, 0.2);
+      color: var(--gold);
+      align-self: flex-start;
+    }
+    .steps {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--ink-muted);
+      font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .steps strong { color: var(--ink); }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: auto;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--surface-border);
+      text-decoration: none;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: transparent;
+      color: var(--ink);
+    }
+    .btn-primary {
+      background: var(--accent-btn);
+      color: var(--accent-btn-text);
+      border-color: transparent;
+    }
+    .note {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="back-link" href="../">← Back to Prayer Board</a>
+      <span class="badge">Baitul Islam · Vaughan · 2026–2027</span>
+    </div>
+
+    <h1>Prayer Board Widgets</h1>
+    <p class="subtitle">
+      Add the live Baitul Islam / Vaughan schedule to your iPhone, iPad, Mac, and Android phone — no App Store or Play Store publishing needed. Works offline after first load.
+    </p>
+
+    <div class="controls" role="group" aria-label="Preview options">
+      <button id="btn-theme" class="pill-btn" type="button">Preview: Dark Mode</button>
+      <button id="btn-friday" class="pill-btn" type="button">Simulate Friday (Jumu'ah)</button>
+    </div>
+
+    <section id="preview-wrap" class="preview-grid" aria-label="Live widget previews">
+      <div class="preview-left">
+        <div>
+          <p class="preview-label">Small (2×2)</p>
+          <div id="preview-small" class="w-surface w-small">Loading…</div>
+        </div>
+        <div>
+          <p class="preview-label">Medium (4×2) — Recommended</p>
+          <div id="preview-medium" class="w-surface w-medium">Loading…</div>
+        </div>
+      </div>
+      <div>
+        <p class="preview-label">Large (4×4)</p>
+        <div id="preview-large" class="w-surface w-large">Loading…</div>
+      </div>
+    </section>
+
+    <section class="setup-grid" aria-label="Installation instructions">
+      <article class="card">
+        <span class="badge">iPhone · iPad · Mac</span>
+        <h2>Apple Widget (Free via Scriptable)</h2>
+        <ol class="steps">
+          <li>Install the free <strong>Scriptable</strong> app from the App Store (uses your normal Apple ID — no extra account).</li>
+          <li>Tap <strong>Copy Script</strong> below (or download the file), open Scriptable, tap <strong>+</strong>, paste it in, and name it <strong>PrayerBoardWidget</strong>. Saved in iCloud, it syncs to both iPhone and iPad.</li>
+          <li>Long-press your Home Screen → <strong>+</strong> → <strong>Scriptable</strong> → pick Small, Medium, or Large → choose <strong>PrayerBoardWidget</strong>. On Mac, right-click the desktop → <strong>Edit Widgets</strong> and add your iPhone's widget.</li>
+        </ol>
+        <div class="btn-row">
+          <button id="btn-copy-script" class="btn btn-primary" type="button">Copy Script</button>
+          <a class="btn" href="./PrayerBoardWidget.js" download="PrayerBoardWidget.js">Download .js</a>
+        </div>
+        <p id="copy-status" class="note">Tip: In the widget's <em>Parameter</em> field, you can type a custom heading (e.g. "Baitul Ghaffar").</p>
+      </article>
+
+      <article class="card">
+        <span class="badge">Android Phone</span>
+        <h2>Android Home-Screen Widget (.apk)</h2>
+        <ol class="steps">
+          <li>Tap <strong>Download APK</strong> below on your Android phone to grab <code>prayer-board-widget.apk</code> from GitHub Releases.</li>
+          <li>Open the downloaded file and tap <strong>Install</strong> (allow "Install unknown apps" once if Android asks). No Play Store account needed and it never expires.</li>
+          <li>Long-press your home screen → <strong>Widgets</strong> → <strong>Prayer Board</strong> → drag the 4×2 card onto your screen.</li>
+        </ol>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="https://github.com/minar-apps/prayer-board/releases/latest" target="_blank" rel="noopener">Download APK</a>
+          <a class="btn" href="https://github.com/minar-apps/prayer-board" target="_blank" rel="noopener">View Repo</a>
+        </div>
+        <p class="note">Note: The APK uses the exact same official 2026–2027 timetable bundled inside Prayer Board and refreshes automatically every 30 minutes.</p>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const PRAYER_KEYS = ['fajr', 'zuhr', 'asr', 'maghrib', 'ishaa'];
+      const LABELS = {
+        fajr: 'Fajr',
+        zuhr: 'Zuhr',
+        jumuah: "Jumu'ah",
+        asr: "'Asr",
+        maghrib: 'Maghrib',
+        ishaa: "'Ishaa'",
+      };
+      const SHORT_COMBINED = {
+        fajr: 'w/ Fjr',
+        zuhr: 'w/ Zuhr',
+        jumuah: 'w/ Jum',
+        asr: 'w/ Asr',
+        maghrib: 'w/ Mgh',
+        ishaa: 'w/ Ish',
+      };
+
+      let timetable = null;
+      let isLight = false;
+      let forceFriday = false;
+
+      function pad2(n) { return n < 10 ? '0' + n : String(n); }
+      function toIso(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+      function compact(s) {
+        return s ? String(s).replace(/\s*(AM|PM)$/i, (_, ap) => (ap.toLowerCase() === 'am' ? 'a' : 'p')) : '—';
+      }
+      function fmt12(mins) {
+        const n = ((Math.round(mins) % 1440) + 1440) % 1440;
+        let h = Math.floor(n / 60);
+        const m = n % 60;
+        const ap = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return h + ':' + pad2(m) + ' ' + ap;
+      }
+      function fmtCountdown(ms) {
+        if (ms <= 0) return 'now';
+        const total = Math.floor(ms / 60000);
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        return h > 0 ? `in ${h}h ${m}m` : `in ${m}m`;
+      }
+      function esc(str) {
+        return String(str).replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[c]);
+      }
+
+      function activeEntry(date) {
+        const iso = toIso(date);
+        let best = null;
+        for (const e of timetable.entries) {
+          if (e.date <= iso && (!best || e.date > best.date)) best = e;
+        }
+        return best || timetable.entries[0];
+      }
+
+      function eventsForDay(day, fridayOverride) {
+        const entry = activeEntry(day);
+        const isFri = fridayOverride != null ? fridayOverride : day.getDay() === 5;
+        const jMin = timetable.jumuahMinutes || 810;
+        const list = [];
+        for (const key of PRAYER_KEYS) {
+          const p = entry.prayers[key];
+          if (!p || p.minutes == null) continue;
+          const useJ = isFri && key === 'zuhr';
+          const mins = useJ ? jMin : p.minutes;
+          list.push({
+            key: useJ ? 'jumuah' : key,
+            label: useJ ? "Jumu'ah" : LABELS[key],
+            minutes: mins,
+            display: useJ ? fmt12(jMin) : p.display,
+            timestamp: new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(mins / 60), mins % 60, 0, 0),
+            day: new Date(day.getFullYear(), day.getMonth(), day.getDate()),
+          });
+        }
+        return list.sort((a, b) => a.minutes - b.minutes);
+      }
+
+      function buildSnapshot() {
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const yesterday = new Date(today.getTime() - 86400000);
+        const tomorrow = new Date(today.getTime() + 86400000);
+        const isFriday = forceFriday || today.getDay() === 5;
+        const entry = activeEntry(today);
+
+        const yEv = eventsForDay(yesterday, false);
+        const tEv = eventsForDay(today, isFriday);
+        const tmEv = eventsForDay(tomorrow, false);
+        const all = yEv.concat(tEv, tmEv);
+
+        let nowEv = null;
+        let nextEv = null;
+        for (const ev of all) {
+          const isToday = ev.day.getTime() === today.getTime();
+          if (isToday && ev.timestamp <= now) nowEv = ev;
+          else if (ev.timestamp > now && !nextEv) nextEv = ev;
+        }
+        if (!nowEv && yEv.length) nowEv = yEv[yEv.length - 1];
+
+        const jMin = timetable.jumuahMinutes || 810;
+        const slots = PRAYER_KEYS.map((key) => {
+          const p = entry.prayers[key];
+          const useJ = isFriday && key === 'zuhr';
+          const isCombined = !useJ && p && p.combinedWith != null;
+          const evKey = useJ ? 'jumuah' : key;
+          return {
+            key: evKey,
+            label: useJ ? "Jumu'ah" : LABELS[key],
+            fullTime: useJ
+              ? fmt12(jMin)
+              : isCombined
+                ? `Combined with ${LABELS[p.combinedWith] || p.combinedWith}`
+                : p.display,
+            shortTime: useJ
+              ? compact(fmt12(jMin))
+              : isCombined
+                ? (SHORT_COMBINED[p.combinedWith] || 'w/ prev')
+                : compact(p.display),
+            isCombined,
+            isNow: !isCombined && nowEv && nowEv.day.getTime() === today.getTime() && nowEv.key === evKey,
+            isNext: !isCombined && nextEv && nextEv.day.getTime() === today.getTime() && nextEv.key === evKey,
+          };
+        });
+
+        const sr = entry.sunrise.minutes;
+        const ss = entry.sunset.minutes;
+        const noon = Math.round((sr + ss) / 2);
+        const prohibited = [
+          { label: 'Sunrise', start: sr, end: sr + 15 },
+          { label: 'Zawal', start: noon - 10, end: noon },
+          { label: 'Sunset', start: ss - 15, end: ss },
+        ];
+        const curMin = now.getHours() * 60 + now.getMinutes();
+        const activeProhibited = prohibited.find((w) => curMin >= w.start && curMin <= w.end) || null;
+
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const dateLabel = `${days[today.getDay()]}, ${months[today.getMonth()]} ${today.getDate()}`;
+
+        return {
+          isFriday,
+          dateLabel,
+          sunrise: entry.sunrise.display,
+          sunset: entry.sunset.display,
+          now: nowEv,
+          next: nextEv,
+          countdown: nextEv ? fmtCountdown(nextEv.timestamp - now) : '—',
+          slots,
+          prohibited,
+          activeProhibited,
+        };
+      }
+
+      function render() {
+        if (!timetable) return;
+        const s = buildSnapshot();
+        const pill = s.activeProhibited
+          ? `<span class="w-pill amber">Prohibited</span>`
+          : s.isFriday
+            ? `<span class="w-pill">JUMU'AH</span>`
+            : '';
+
+        document.getElementById('preview-small').innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="w-eyebrow">BAITUL ISLAM</span>
+            ${s.activeProhibited ? '<span class="w-pill amber">MAKRUH</span>' : s.isFriday ? '<span class="w-pill">FRI</span>' : ''}
+          </div>
+          <div>
+            <div class="w-small-next-lbl">NEXT PRAYER</div>
+            <div class="w-small-prayer">${esc(s.next ? s.next.label : '—')}</div>
+            <div class="w-small-time">${esc(s.next ? s.next.display : '—')}</div>
+            <div class="w-small-cd">${esc(s.countdown)}</div>
+          </div>
+          <div>
+            <div class="w-sep"></div>
+            <div class="w-small-foot">
+              <div><span class="w-dot">●</span>Now: ${esc(s.now ? s.now.label + ' ' + compact(s.now.display) : '—')}</div>
+              <div style="color:var(--w-muted);">↑ ${esc(compact(s.sunrise))} &nbsp; ↓ ${esc(compact(s.sunset))}</div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('preview-medium').innerHTML = `
+          <div class="w-head">
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="w-title">Baitul Islam · Vaughan</span>
+                ${pill}
+              </div>
+              <div class="w-date">${esc(s.dateLabel)}</div>
+            </div>
+            <div class="w-next-badge">Next: ${esc(s.next ? s.next.label + ' · ' + s.countdown : '—')}</div>
+          </div>
+          <div class="w-strip">
+            ${s.slots.map((slot) => `
+              <div class="w-slot ${slot.isNext ? 'is-next' : slot.isNow ? 'is-now' : ''}">
+                <div class="w-slot-name">${slot.isNow ? '<span class="w-dot">●</span>' : ''}${esc(slot.label)}</div>
+                <div class="w-slot-time ${slot.isCombined ? 'combined' : ''}">${esc(slot.shortTime)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="w-footer">
+            <span>Sunrise ${esc(s.sunrise)} &nbsp;·&nbsp; Sunset ${esc(s.sunset)}</span>
+            <span class="now-txt">Now: ${esc(s.now ? s.now.label : '—')}</span>
+          </div>
+        `;
+
+        document.getElementById('preview-large').innerHTML = `
+          <div class="w-head">
+            <div>
+              <div class="w-title" style="font-size:14px;">Baitul Islam · Vaughan</div>
+              <div class="w-date" style="font-size:11px;">${esc(s.dateLabel)}${s.isFriday ? " · Jumu'ah Mubarak" : ''}</div>
+            </div>
+            ${s.activeProhibited ? `<span class="w-pill amber">Prohibited: ${esc(s.activeProhibited.label)}</span>` : s.isFriday ? `<span class="w-pill">JUMU'AH</span>` : ''}
+          </div>
+          <div class="w-hero">
+            <div>
+              <div class="w-small-next-lbl">NEXT PRAYER</div>
+              <div class="w-hero-val">${esc(s.next ? s.next.label + ' · ' + s.next.display : '—')}</div>
+            </div>
+            <div>
+              <div class="w-hero-cd">${esc(s.countdown)}</div>
+              <div class="w-hero-now">Now: ${esc(s.now ? s.now.label : '—')}</div>
+            </div>
+          </div>
+          <div class="w-rows">
+            ${s.slots.map((slot) => `
+              <div class="w-row ${slot.isNext ? 'is-next' : slot.isNow ? 'is-now' : ''}">
+                <span class="w-row-left">${slot.isNow ? '<span class="w-dot">●</span>' : ''}${esc(slot.label)}</span>
+                <span class="w-row-right ${slot.isCombined ? 'combined' : ''}">
+                  ${slot.isNext ? '<span class="w-pill">NEXT</span>' : slot.isNow ? '<span class="w-pill now">NOW</span>' : ''}
+                  ${esc(slot.fullTime)}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+          <div>
+            <div class="w-footer" style="font-size:11px;color:var(--w-secondary);margin-bottom:3px;">
+              <span>Sunrise: ${esc(s.sunrise)} &nbsp;·&nbsp; Sunset: ${esc(s.sunset)}</span>
+              ${s.isFriday ? `<span style="color:var(--w-gold);font-weight:600;">Jumu'ah 1:30 PM</span>` : ''}
+            </div>
+            <div class="w-prohibited">
+              Prohibited: ${s.prohibited.map((pw) => `${esc(pw.label)} ${fmt12(pw.start)}–${fmt12(pw.end)}`).join(' · ')}
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById('btn-theme').addEventListener('click', (e) => {
+        isLight = !isLight;
+        document.getElementById('preview-wrap').classList.toggle('preview-light', isLight);
+        e.currentTarget.textContent = isLight ? 'Preview: Light Mode' : 'Preview: Dark Mode';
+        e.currentTarget.classList.toggle('active', isLight);
+      });
+
+      document.getElementById('btn-friday').addEventListener('click', (e) => {
+        forceFriday = !forceFriday;
+        e.currentTarget.classList.toggle('active', forceFriday);
+        render();
+      });
+
+      document.getElementById('btn-copy-script').addEventListener('click', async () => {
+        const status = document.getElementById('copy-status');
+        try {
+          const res = await fetch('./PrayerBoardWidget.js');
+          const text = await res.text();
+          await navigator.clipboard.writeText(text);
+          status.textContent = 'Copied! Open Scriptable → tap + → paste → name it PrayerBoardWidget.';
+        } catch {
+          status.textContent = 'Could not copy automatically — tap "Download .js" and open it in Scriptable.';
+        }
+      });
+
+      fetch('../timetable.json')
+        .then((r) => r.json())
+        .then((data) => {
+          timetable = data;
+          render();
+          setInterval(render, 60000);
+        })
+        .catch(() => {
+          const msg = 'Could not load timetable.json';
+          document.getElementById('preview-small').textContent = msg;
+          document.getElementById('preview-medium').textContent = msg;
+          document.getElementById('preview-large').textContent = msg;
+        });
+    })();
+  </script>
+</body>
+</html>

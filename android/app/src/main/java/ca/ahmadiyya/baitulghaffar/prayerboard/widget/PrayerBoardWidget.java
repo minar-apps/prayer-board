@@ -7,31 +7,47 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.SystemClock;
+import android.util.TypedValue;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import ca.ahmadiyya.baitulghaffar.prayerboard.MainActivity;
 import ca.ahmadiyya.baitulghaffar.prayerboard.R;
 
-import java.text.SimpleDateFormat;
 import java.util.Calendar;
-import java.util.Locale;
 
 /**
- * Home-screen widget: Now / Next prayer + countdown, fed by the shared
- * timetable.json (same official Tarbiyat table as the web board).
+ * Upgraded 4x2 home-screen widget: header with date, optional Friday Jumu'ah
+ * badge, Next prayer countdown pill, 5-column prayer strip with active/next
+ * highlights, and Sunrise/Sunset footer — fed by the shared timetable.json.
  *
  * Refresh: updatePeriodMillis is 0 — the widget drives its own refresh with
  * an inexact-repeating AlarmManager alarm every 30 minutes
  * (WidgetUpdateReceiver), plus an update on every onUpdate/onReceive and
- * when the device boots. The countdown text is minute-granular, so a
- * 30-minute refresh cadence is enough; tapping the widget opens the app
- * for live seconds.
+ * when the device boots. Tapping anywhere opens the app.
  */
 public class PrayerBoardWidget extends AppWidgetProvider {
 
     public static final String ACTION_UPDATE_WIDGET =
             "ca.ahmadiyya.baitulghaffar.prayerboard.action.UPDATE_WIDGET";
+
+    private static final int[] SLOT_CONTAINER_IDS = {
+            R.id.slot_0, R.id.slot_1, R.id.slot_2, R.id.slot_3, R.id.slot_4
+    };
+    private static final int[] SLOT_LABEL_IDS = {
+            R.id.slot_0_label, R.id.slot_1_label, R.id.slot_2_label, R.id.slot_3_label, R.id.slot_4_label
+    };
+    private static final int[] SLOT_TIME_IDS = {
+            R.id.slot_0_time, R.id.slot_1_time, R.id.slot_2_time, R.id.slot_3_time, R.id.slot_4_time
+    };
+
+    private static final int COLOR_WHITE = Color.parseColor("#FFFFFF");
+    private static final int COLOR_SECONDARY = Color.parseColor("#9CC2C8");
+    private static final int COLOR_MUTED = Color.parseColor("#7CA1A7");
+    private static final int COLOR_GOLD = Color.parseColor("#E3B952");
+    private static final int COLOR_NOW_GREEN = Color.parseColor("#4ADE80");
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
@@ -81,27 +97,58 @@ public class PrayerBoardWidget extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_root, pendingOpen);
 
-        // Ramadan 2027 (Feb 8–Mar 9): no Ramadan times exist yet, but the
-        // widget is NOT replaced by a notice (Musty, 2026-12-05) — it keeps
-        // showing Now/Next on the normal (Feb 5) times until a Ramadan
-        // timetable is uploaded. The small notice lives in the app only.
-        PrayerTimes.NowNext nowNext = PrayerTimes.computeNowNext(context, Calendar.getInstance());
-        if (nowNext == null || nowNext.next == null) {
-            views.setTextViewText(R.id.widget_now, "Baitul Ghaffar");
-            views.setTextViewText(R.id.widget_next, "Prayer times unavailable");
-            views.setTextViewText(R.id.widget_countdown, "Open the app to reload the timetable.");
+        PrayerTimes.WidgetSnapshot snap =
+                PrayerTimes.computeWidgetSnapshot(context, Calendar.getInstance());
+        if (snap == null || snap.nowNext == null || snap.nowNext.next == null) {
+            views.setTextViewText(R.id.widget_title, "Baitul Islam · Vaughan");
+            views.setTextViewText(R.id.widget_date, "Prayer times unavailable");
+            views.setTextViewText(R.id.widget_countdown_badge, "Open app");
+            views.setViewVisibility(R.id.widget_friday_badge, View.GONE);
+            views.setTextViewText(R.id.widget_sun, "Open the app to reload the timetable.");
+            views.setTextViewText(R.id.widget_now_footer, "");
             return views;
         }
 
-        String nowLabel = nowNext.now != null ? nowNext.now.label + " " + nowNext.now.display : "—";
-        views.setTextViewText(R.id.widget_now, "Now: " + nowLabel);
-        views.setTextViewText(R.id.widget_next,
-                "Next: " + nowNext.next.label + " · " + nowNext.next.display);
-        views.setTextViewText(R.id.widget_countdown, PrayerTimes.formatCountdown(nowNext.nextInMillis));
+        views.setTextViewText(R.id.widget_title, "Baitul Islam · Vaughan");
+        views.setTextViewText(R.id.widget_date, snap.dateLabel);
+        views.setViewVisibility(R.id.widget_friday_badge, snap.isFriday ? View.VISIBLE : View.GONE);
 
-        String updated = new SimpleDateFormat("h:mm a", Locale.getDefault())
-                .format(Calendar.getInstance().getTime());
-        views.setTextViewText(R.id.widget_updated, "Baitul Ghaffar · updated " + updated);
+        String countdownText = "Next: " + snap.nowNext.next.label
+                + " · " + PrayerTimes.formatCountdown(snap.nowNext.nextInMillis);
+        views.setTextViewText(R.id.widget_countdown_badge, countdownText);
+
+        for (int i = 0; i < Math.min(snap.slots.size(), SLOT_CONTAINER_IDS.length); i++) {
+            PrayerTimes.DaySlot slot = snap.slots.get(i);
+            int containerId = SLOT_CONTAINER_IDS[i];
+            int labelId = SLOT_LABEL_IDS[i];
+            int timeId = SLOT_TIME_IDS[i];
+
+            String labelText = slot.isNow ? "● " + slot.label : slot.label;
+            views.setTextViewText(labelId, labelText);
+            views.setTextViewText(timeId, slot.shortTime);
+
+            if (slot.isNext) {
+                views.setInt(containerId, "setBackgroundResource", R.drawable.widget_slot_next);
+                views.setTextColor(labelId, COLOR_GOLD);
+                views.setTextColor(timeId, COLOR_WHITE);
+            } else if (slot.isNow) {
+                views.setInt(containerId, "setBackgroundResource", R.drawable.widget_slot_now);
+                views.setTextColor(labelId, COLOR_NOW_GREEN);
+                views.setTextColor(timeId, COLOR_WHITE);
+            } else {
+                views.setInt(containerId, "setBackgroundResource", R.drawable.widget_slot_normal);
+                views.setTextColor(labelId, COLOR_SECONDARY);
+                views.setTextColor(timeId, slot.isCombined ? COLOR_MUTED : COLOR_WHITE);
+            }
+            views.setTextViewTextSize(
+                    timeId, TypedValue.COMPLEX_UNIT_SP, slot.isCombined ? 9.5f : 11.5f);
+        }
+
+        views.setTextViewText(R.id.widget_sun,
+                "Sunrise " + snap.sunrise + "  ·  Sunset " + snap.sunset);
+        String nowName = snap.nowNext.now != null ? snap.nowNext.now.label : "—";
+        views.setTextViewText(R.id.widget_now_footer, "Now: " + nowName);
+
         return views;
     }
 

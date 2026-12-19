@@ -1,0 +1,73 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'src/data/**'
+      - 'scripts/generate-timetable-json.mjs'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies & build web bundle
+        run: |
+          npm ci
+          node scripts/generate-timetable-json.mjs
+          npm run build
+          npx cap sync android
+
+      - name: Build debug APK (self-signed, no keystore needed)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Copy APK with friendly name
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk prayer-board-widget.apk
+          ls -lh prayer-board-widget.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: prayer-board-widget-apk
+          path: prayer-board-widget.apk
+
+      - name: Publish to GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Prayer Board Widget (Android APK)
+          body: |
+            Install **prayer-board-widget.apk** directly on your Android phone — no Play Store required.
+
+            1. Download `prayer-board-widget.apk` below.
+            2. Tap the file and choose **Install** (allow "Install unknown apps" once if prompted).
+            3. Long-press your home screen → **Widgets** → **Prayer Board** → drag the 4×2 card onto your screen.
+
+            Uses the official Baitul Islam / Vaughan 2026–2027 timetable and refreshes every 30 minutes offline.
+          files: prayer-board-widget.apk
+          make_latest: true

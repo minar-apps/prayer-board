@@ -20,7 +20,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outPath = join(root, 'android/app/src/main/assets/timetable.json');
+const outPaths = [
+  join(root, 'android/app/src/main/assets/timetable.json'),
+  join(root, 'public/timetable.json'),
+];
 
 function toMinutes(timeStr) {
   // "6:45 AM" -> 405 ; "Combined with Zuhr" / "Combined with Maghrib" -> null
@@ -94,8 +97,11 @@ const out = {
   entries,
 };
 
-writeFileSync(outPath, JSON.stringify(out, null, 2) + '\n');
-console.log(`Wrote ${outPath}: ${entries.length} entries, years [${out.yearsIncluded.join(', ')}]`);
+const payload = JSON.stringify(out, null, 2) + '\n';
+for (const outPath of outPaths) {
+  writeFileSync(outPath, payload);
+  console.log(`Wrote ${outPath}: ${entries.length} entries, years [${out.yearsIncluded.join(', ')}]`);
+}
 if (!out.yearsIncluded.includes(2027)) {
   console.warn('WARNING: no 2027 table — do not ship a Play release with this file alone.');
 }

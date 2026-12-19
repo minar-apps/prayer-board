@@ -122,3 +122,32 @@ test('formatCountdown handles hours, minutes, and zero/negative', () => {
   assert.equal(w.formatCountdown(0), 'now');
   assert.equal(w.formatCountdown(-5000), 'now');
 });
+
+test('embedded timetable matches public/timetable.json exactly', () => {
+  const w = loadWidgetModule();
+  const tt = JSON.parse(readFileSync(publicTimetablePath, 'utf8'));
+  const embedded = w.decodeEmbeddedTimetable();
+
+  assert.equal(embedded.jumuahMinutes, tt.jumuahMinutes);
+  assert.equal(embedded.entries.length, tt.entries.length);
+
+  for (let i = 0; i < tt.entries.length; i++) {
+    const exp = tt.entries[i];
+    const act = embedded.entries[i];
+    assert.equal(act.date, exp.date, `date mismatch at ${i}`);
+    assert.equal(act.year, exp.year, `year mismatch at ${exp.date}`);
+    assert.equal(act.sunrise.minutes, exp.sunrise.minutes, `sunrise mismatch at ${exp.date}`);
+    assert.equal(act.sunset.minutes, exp.sunset.minutes, `sunset mismatch at ${exp.date}`);
+    for (const k of ['fajr', 'zuhr', 'asr', 'maghrib', 'ishaa']) {
+      assert.equal(act.prayers[k].minutes, exp.prayers[k].minutes, `${k} minutes mismatch at ${exp.date}`);
+      assert.equal(act.prayers[k].combinedWith, exp.prayers[k].combinedWith, `${k} combinedWith mismatch at ${exp.date}`);
+    }
+  }
+});
+
+test('PrayerBoardWidget.js has no blocking network or iCloud calls', () => {
+  const src = readFileSync(widgetScriptPath, 'utf8');
+  assert.equal(src.includes('FileManager.iCloud'), false, 'must not call FileManager.iCloud');
+  assert.equal(src.includes('loadJSON'), false, 'must not call blocking loadJSON');
+  assert.equal(src.includes('async function run'), false, 'run() should be synchronous');
+});

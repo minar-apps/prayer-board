@@ -3,22 +3,126 @@
 // icon-color: deep-green; icon-glyph: moon;
 //
 // Prayer Board Widget for iPhone, iPad & Mac (via Scriptable)
-// Official Baitul Islam / Vaughan 2026–2027 timetable
-// Source: https://minar-apps.github.io/prayer-board/timetable.json
+// Official Baitul Islam / Vaughan 2026–2027 timetable (embedded for instant load)
 //
 // Setup:
 //   1. Install the free "Scriptable" app from the App Store.
-//   2. Paste or save this file as "PrayerBoardWidget" in Scriptable (iCloud).
+//   2. Paste or save this file as "PrayerBoardWidget" in Scriptable.
 //   3. Add a Scriptable widget to your Home Screen, Lock Screen, or Mac Desktop
 //      and choose "PrayerBoardWidget".
 //   Optional parameter: type a custom title (e.g. "Baitul Ghaffar") to override
 //   the default "Baitul Islam · Vaughan" label.
 
-const TIMETABLE_URL = 'https://minar-apps.github.io/prayer-board/timetable.json';
 const APP_URL = 'https://minar-apps.github.io/prayer-board/';
-const CACHE_FILENAME = 'prayer-board-timetable-cache.json';
 const DEFAULT_TITLE = 'Baitul Islam · Vaughan';
 const DEFAULT_JUMUAH_MIN = 13 * 60 + 30;
+
+// __EMBEDDED_TIMETABLE_START__
+const EMBEDDED_JUMUAH_MINUTES = 810;
+const EMBEDDED_ROWS = [
+  ["2026-01-02",472,1012,405,840,"zuhr",1030,1170],
+  ["2026-01-09",471,1019,405,840,960,1035,1170],
+  ["2026-01-16",468,1027,405,840,960,1045,1170],
+  ["2026-01-23",463,1036,390,840,960,1055,1170],
+  ["2026-01-30",457,1046,390,840,960,1065,1170],
+  ["2026-02-06",449,1055,375,840,960,1075,1170],
+  ["2026-02-13",439,1065,375,840,960,1085,1170],
+  ["2026-03-20",441,1170,375,840,1020,1190,1290],
+  ["2026-03-27",428,1179,360,840,1020,1195,1290],
+  ["2026-04-03",415,1187,345,840,1020,1205,1290],
+  ["2026-04-10",403,1195,330,840,1020,1215,1290],
+  ["2026-04-17",391,1204,330,840,1020,1220,1290],
+  ["2026-04-24",380,1212,315,840,1020,1230,1290],
+  ["2026-05-01",369,1221,300,840,1080,1240,"maghrib"],
+  ["2026-05-08",360,1229,300,840,1080,1245,"maghrib"],
+  ["2026-05-15",352,1237,285,840,1080,1255,"maghrib"],
+  ["2026-05-22",345,1244,285,840,1080,1260,"maghrib"],
+  ["2026-05-29",340,1251,270,840,1080,1265,"maghrib"],
+  ["2026-06-05",336,1256,270,840,1080,1270,"maghrib"],
+  ["2026-06-12",335,1260,270,840,1080,1275,"maghrib"],
+  ["2026-06-19",335,1263,270,840,1080,1275,"maghrib"],
+  ["2026-06-26",337,1264,270,840,1080,1275,"maghrib"],
+  ["2026-07-03",340,1263,270,840,1080,1275,"maghrib"],
+  ["2026-07-10",345,1260,285,840,1080,1270,"maghrib"],
+  ["2026-07-17",351,1256,285,840,1080,1270,"maghrib"],
+  ["2026-07-24",358,1250,300,840,1080,1260,"maghrib"],
+  ["2026-07-31",365,1242,300,840,1080,1255,"maghrib"],
+  ["2026-08-07",373,1233,315,840,1080,1245,"maghrib"],
+  ["2026-08-14",381,1223,315,840,1080,1235,"maghrib"],
+  ["2026-08-21",389,1212,330,840,1020,1225,1290],
+  ["2026-08-28",397,1200,330,840,1020,1210,1290],
+  ["2026-09-04",405,1188,345,840,1020,1200,1290],
+  ["2026-09-11",412,1175,345,840,1020,1185,1260],
+  ["2026-09-18",420,1162,360,840,1020,1175,1260],
+  ["2026-09-25",428,1149,360,840,1020,1160,1230],
+  ["2026-10-02",436,1136,375,840,1020,1145,1230],
+  ["2026-10-09",445,1124,375,840,1020,1135,1230],
+  ["2026-10-16",453,1112,390,840,1020,1125,1200],
+  ["2026-10-23",462,1101,405,840,1020,1110,1200],
+  ["2026-10-30",471,1091,405,840,1020,1105,1200],
+  ["2026-11-01",414,1028,345,840,"zuhr",1040,1170],
+  ["2026-11-06",420,1021,360,840,"zuhr",1030,1170],
+  ["2026-11-13",430,1014,360,840,"zuhr",1025,1170],
+  ["2026-11-20",439,1007,375,840,"zuhr",1020,1170],
+  ["2026-11-27",447,1003,390,840,"zuhr",1015,1170],
+  ["2026-12-04",455,1000,390,840,"zuhr",1015,1170],
+  ["2026-12-11",462,1000,405,840,"zuhr",1015,1170],
+  ["2026-12-18",467,1002,405,840,"zuhr",1015,1170],
+  ["2026-12-25",470,1005,405,840,"zuhr",1020,1170],
+  ["2027-01-01",472,1011,405,840,"zuhr",1030,1170],
+  ["2027-01-08",471,1018,405,840,960,1035,1170],
+  ["2027-01-15",469,1026,405,840,960,1045,1170],
+  ["2027-01-22",464,1035,390,840,960,1055,1170],
+  ["2027-01-29",458,1044,390,840,960,1065,1170],
+  ["2027-02-05",450,1054,375,840,960,1075,1170],
+  ["2027-03-10",399,1097,330,840,1020,1115,1200],
+  ["2027-03-12",395,1100,330,840,1020,1115,1200],
+  ["2027-03-14",452,1162,390,840,1020,1180,1260],
+  ["2027-03-19",443,1169,375,840,1020,1190,1275],
+  ["2027-03-26",430,1177,360,840,1020,1195,1290],
+  ["2027-04-02",418,1186,345,840,1080,1205,1290],
+  ["2027-04-09",405,1194,330,840,1080,1215,1290],
+  ["2027-04-16",393,1202,330,840,1080,1220,1290],
+  ["2027-04-23",382,1211,315,840,1080,1230,1290],
+  ["2027-04-30",371,1219,300,840,1080,1240,"maghrib"],
+  ["2027-05-07",362,1227,300,840,1080,1245,"maghrib"],
+  ["2027-05-14",353,1235,285,840,1080,1255,"maghrib"],
+  ["2027-05-21",346,1243,285,840,1080,1260,"maghrib"],
+  ["2027-05-28",341,1249,270,840,1080,1265,"maghrib"],
+  ["2027-06-04",337,1255,270,840,1080,1270,"maghrib"],
+  ["2027-06-11",335,1260,270,840,1080,1275,"maghrib"],
+  ["2027-06-18",335,1263,270,840,1080,1275,"maghrib"],
+  ["2027-06-25",336,1264,270,840,1080,1275,"maghrib"],
+  ["2027-07-02",340,1263,270,840,1080,1275,"maghrib"],
+  ["2027-07-09",344,1261,285,840,1080,1275,"maghrib"],
+  ["2027-07-16",350,1257,285,840,1080,1270,"maghrib"],
+  ["2027-07-23",357,1251,300,840,1080,1265,"maghrib"],
+  ["2027-07-30",364,1244,300,840,1080,1255,"maghrib"],
+  ["2027-08-06",372,1235,315,840,1080,1245,"maghrib"],
+  ["2027-08-13",379,1225,315,840,1080,1235,"maghrib"],
+  ["2027-08-20",387,1214,330,840,1080,1225,1290],
+  ["2027-08-27",395,1202,330,840,1080,1215,1290],
+  ["2027-09-03",403,1190,345,840,1020,1200,1290],
+  ["2027-09-10",411,1177,345,840,1020,1190,1275],
+  ["2027-09-17",419,1164,360,840,1020,1175,1260],
+  ["2027-09-24",427,1152,360,840,1020,1165,1245],
+  ["2027-10-01",435,1139,375,840,1020,1150,1230],
+  ["2027-10-08",443,1126,375,840,1020,1140,1230],
+  ["2027-10-15",452,1114,390,840,1020,1125,1215],
+  ["2027-10-22",461,1103,405,840,1020,1115,1200],
+  ["2027-10-29",470,1092,405,840,1020,1105,1200],
+  ["2027-11-05",479,1083,405,840,1020,1095,1200],
+  ["2027-11-07",421,1021,360,840,"zuhr",1035,1170],
+  ["2027-11-12",428,1015,360,840,"zuhr",1030,1170],
+  ["2027-11-19",437,1008,375,840,"zuhr",1020,1170],
+  ["2027-11-26",446,1004,390,840,"zuhr",1015,1170],
+  ["2027-12-03",454,1001,390,840,"zuhr",1015,1170],
+  ["2027-12-10",461,1000,405,840,"zuhr",1015,1170],
+  ["2027-12-17",466,1001,405,840,"zuhr",1015,1170],
+  ["2027-12-24",470,1004,405,840,"zuhr",1015,1170],
+  ["2027-12-31",472,1010,405,840,"zuhr",1020,1170],
+];
+// __EMBEDDED_TIMETABLE_END__
 
 const PRAYER_KEYS = ['fajr', 'zuhr', 'asr', 'maghrib', 'ishaa'];
 const PRAYER_LABELS = {
@@ -95,6 +199,46 @@ function formatCountdown(millis) {
   const m = totalMinutes % 60;
   if (h > 0) return 'in ' + h + 'h ' + m + 'm';
   return 'in ' + m + 'm';
+}
+
+function decodeEmbeddedTimetable() {
+  const entries = EMBEDDED_ROWS.map(function (row) {
+    const date = row[0];
+    const srMin = row[1];
+    const ssMin = row[2];
+    const prayers = {};
+    for (let i = 0; i < PRAYER_KEYS.length; i++) {
+      const key = PRAYER_KEYS[i];
+      const val = row[3 + i];
+      if (typeof val === 'number') {
+        prayers[key] = {
+          display: formatMinutes12h(val),
+          minutes: val,
+          combinedWith: null,
+        };
+      } else {
+        const targetLabel = PRAYER_LABELS[val] || val;
+        prayers[key] = {
+          display: 'Combined with ' + targetLabel,
+          minutes: null,
+          combinedWith: val,
+        };
+      }
+    }
+    return {
+      date: date,
+      year: parseInt(date.slice(0, 4), 10),
+      sunrise: { display: formatMinutes12h(srMin), minutes: srMin },
+      sunset: { display: formatMinutes12h(ssMin), minutes: ssMin },
+      prayers: prayers,
+    };
+  });
+  return {
+    jumuahMinutes: Number.isFinite(EMBEDDED_JUMUAH_MINUTES)
+      ? EMBEDDED_JUMUAH_MINUTES
+      : DEFAULT_JUMUAH_MIN,
+    entries: entries,
+  };
 }
 
 function getActiveEntry(timetable, date) {
@@ -281,57 +425,8 @@ function computeSnapshot(timetable, now) {
 }
 
 // ---------------------------------------------------------------------------
-// Scriptable I/O & UI Rendering
+// Scriptable UI Rendering (100% synchronous — never times out)
 // ---------------------------------------------------------------------------
-
-function getFileManager() {
-  try {
-    const icloud = FileManager.iCloud();
-    // Touch documentsDirectory to verify iCloud access
-    icloud.documentsDirectory();
-    return icloud;
-  } catch (e) {
-    return FileManager.local();
-  }
-}
-
-async function loadTimetable() {
-  const fm = getFileManager();
-  const cachePath = fm.joinPath(fm.documentsDirectory(), CACHE_FILENAME);
-
-  try {
-    const req = new Request(TIMETABLE_URL);
-    req.timeoutInterval = 8;
-    const data = await req.loadJSON();
-    if (data && Array.isArray(data.entries) && data.entries.length > 0) {
-      try {
-        fm.writeString(cachePath, JSON.stringify(data));
-      } catch (writeErr) {
-        // Ignore cache write errors
-      }
-      return data;
-    }
-  } catch (fetchErr) {
-    // Fall back to cached copy when offline
-  }
-
-  try {
-    if (fm.fileExists(cachePath)) {
-      if (fm.isFileStoredIniCloud && fm.isFileStoredIniCloud(cachePath) && !fm.isFileDownloaded(cachePath)) {
-        await fm.downloadFileFromiCloud(cachePath);
-      }
-      const raw = fm.readString(cachePath);
-      const cached = JSON.parse(raw);
-      if (cached && Array.isArray(cached.entries) && cached.entries.length > 0) {
-        return cached;
-      }
-    }
-  } catch (cacheErr) {
-    // Ignore cache read errors
-  }
-
-  return null;
-}
 
 function getPalette() {
   return {
@@ -375,7 +470,7 @@ function addPill(parent, text, textColor, bgColor, fontSize) {
   return pill;
 }
 
-function buildErrorWidget(title) {
+function buildErrorWidget(title, detail) {
   const p = getPalette();
   const w = new ListWidget();
   w.backgroundGradient = makeGradient(p);
@@ -387,8 +482,8 @@ function buildErrorWidget(title) {
   h.textColor = p.gold;
   w.addSpacer(6);
 
-  const msg = w.addText('Prayer times unavailable.\nConnect once to cache the timetable.');
-  msg.font = Font.mediumSystemFont(12);
+  const msg = w.addText(detail || 'Prayer times unavailable.');
+  msg.font = Font.mediumSystemFont(11);
   msg.textColor = p.textSecondary;
   return w;
 }
@@ -470,7 +565,6 @@ function buildMediumWidget(snap, title) {
   w.setPadding(12, 14, 11, 14);
   w.url = APP_URL;
 
-  // Top header row
   const header = w.addStack();
   header.centerAlignContent();
 
@@ -513,7 +607,6 @@ function buildMediumWidget(snap, title) {
 
   w.addSpacer(10);
 
-  // 5-column prayer strip
   const row = w.addStack();
   row.spacing = 6;
   row.centerAlignContent();
@@ -568,7 +661,6 @@ function buildMediumWidget(snap, title) {
 
   w.addSpacer(9);
 
-  // Footer
   const footer = w.addStack();
   footer.centerAlignContent();
   const sunEl = footer.addText('Sunrise ' + snap.sunrise + '   ·   Sunset ' + snap.sunset);
@@ -576,9 +668,7 @@ function buildMediumWidget(snap, title) {
   sunEl.textColor = p.textMuted;
   sunEl.lineLimit = 1;
   footer.addSpacer();
-  const nowEl = footer.addText(
-    'Now: ' + (snap.now ? snap.now.label : '—')
-  );
+  const nowEl = footer.addText('Now: ' + (snap.now ? snap.now.label : '—'));
   nowEl.font = Font.mediumSystemFont(10);
   nowEl.textColor = p.nowGreen;
   nowEl.lineLimit = 1;
@@ -593,7 +683,6 @@ function buildLargeWidget(snap, title) {
   w.setPadding(16, 16, 14, 16);
   w.url = APP_URL;
 
-  // Header
   const header = w.addStack();
   header.centerAlignContent();
   const left = header.addStack();
@@ -613,7 +702,6 @@ function buildLargeWidget(snap, title) {
 
   w.addSpacer(10);
 
-  // Hero Now/Next card
   const hero = w.addStack();
   hero.backgroundColor = p.goldBg;
   hero.borderColor = p.goldBorder;
@@ -643,16 +731,13 @@ function buildLargeWidget(snap, title) {
   cdEl.font = Font.boldSystemFont(14);
   cdEl.textColor = p.gold;
   cdEl.rightAlignText();
-  const nowSub = heroRight.addText(
-    'Now: ' + (snap.now ? snap.now.label : '—')
-  );
+  const nowSub = heroRight.addText('Now: ' + (snap.now ? snap.now.label : '—'));
   nowSub.font = Font.mediumSystemFont(10);
   nowSub.textColor = p.nowGreen;
   nowSub.rightAlignText();
 
   w.addSpacer(10);
 
-  // Full 5-prayer rows
   for (let i = 0; i < snap.slots.length; i++) {
     const s = snap.slots[i];
     const row = w.addStack();
@@ -702,7 +787,6 @@ function buildLargeWidget(snap, title) {
 
   w.addSpacer();
 
-  // Footer with Sunrise / Sunset / Prohibited windows
   const sunRow = w.addStack();
   sunRow.centerAlignContent();
   const sunText = sunRow.addText('Sunrise: ' + snap.sunrise + '   ·   Sunset: ' + snap.sunset);
@@ -737,14 +821,10 @@ function buildAccessoryRectangular(snap) {
   header.font = Font.boldSystemFont(9);
   header.textOpacity = 0.75;
   header.lineLimit = 1;
-  const main = w.addText(
-    snap.next ? snap.next.label + '  ' + snap.next.display : 'Unavailable'
-  );
+  const main = w.addText(snap.next ? snap.next.label + '  ' + snap.next.display : 'Unavailable');
   main.font = Font.boldSystemFont(15);
   main.lineLimit = 1;
-  const sub = w.addText(
-    snap.countdown + ' · Now: ' + (snap.now ? snap.now.label : '—')
-  );
+  const sub = w.addText(snap.countdown + ' · Now: ' + (snap.now ? snap.now.label : '—'));
   sub.font = Font.mediumSystemFont(11);
   sub.textOpacity = 0.8;
   sub.lineLimit = 1;
@@ -777,7 +857,7 @@ function buildAccessoryInline(snap) {
   return w;
 }
 
-async function run() {
+function run() {
   const paramTitle =
     typeof args !== 'undefined' && args.widgetParameter
       ? String(args.widgetParameter).trim()
@@ -788,52 +868,59 @@ async function run() {
       ? config.widgetFamily
       : 'medium';
 
-  const timetable = await loadTimetable();
-  const now = new Date();
-  const snap = timetable ? computeSnapshot(timetable, now) : null;
-
   let widget;
-  if (!snap) {
-    widget = buildErrorWidget(title);
-  } else if (family === 'small') {
-    widget = buildSmallWidget(snap, title);
-  } else if (family === 'large') {
-    widget = buildLargeWidget(snap, title);
-  } else if (family === 'accessoryRectangular') {
-    widget = buildAccessoryRectangular(snap);
-  } else if (family === 'accessoryCircular') {
-    widget = buildAccessoryCircular(snap);
-  } else if (family === 'accessoryInline') {
-    widget = buildAccessoryInline(snap);
-  } else {
-    widget = buildMediumWidget(snap, title);
+  try {
+    const timetable = decodeEmbeddedTimetable();
+    const now = new Date();
+    const snap = computeSnapshot(timetable, now);
+
+    if (!snap) {
+      widget = buildErrorWidget(title, 'No schedule entry found for today.');
+    } else if (family === 'small') {
+      widget = buildSmallWidget(snap, title);
+    } else if (family === 'large') {
+      widget = buildLargeWidget(snap, title);
+    } else if (family === 'accessoryRectangular') {
+      widget = buildAccessoryRectangular(snap);
+    } else if (family === 'accessoryCircular') {
+      widget = buildAccessoryCircular(snap);
+    } else if (family === 'accessoryInline') {
+      widget = buildAccessoryInline(snap);
+    } else {
+      widget = buildMediumWidget(snap, title);
+    }
+
+    const fifteenMinMs = now.getTime() + 15 * 60 * 1000;
+    const nextRefreshMs =
+      snap && snap.next
+        ? Math.min(snap.next.timestamp.getTime(), fifteenMinMs)
+        : fifteenMinMs;
+    widget.refreshAfterDate = new Date(nextRefreshMs);
+  } catch (err) {
+    widget = buildErrorWidget(title, String(err && err.message ? err.message : err));
   }
 
-  // Refresh at the next prayer or in 15 minutes, whichever is sooner
-  const fifteenMinMs = now.getTime() + 15 * 60 * 1000;
-  const nextRefreshMs =
-    snap && snap.next
-      ? Math.min(snap.next.timestamp.getTime(), fifteenMinMs)
-      : fifteenMinMs;
-  widget.refreshAfterDate = new Date(nextRefreshMs);
-
-  if (typeof config !== 'undefined' && config.runsInWidget) {
-    Script.setWidget(widget);
-  } else if (family === 'small') {
-    await widget.presentSmall();
-  } else if (family === 'large') {
-    await widget.presentLarge();
-  } else {
-    await widget.presentMedium();
+  try {
+    if (typeof config !== 'undefined' && config.runsInWidget) {
+      Script.setWidget(widget);
+    } else if (family === 'small') {
+      widget.presentSmall();
+    } else if (family === 'large') {
+      widget.presentLarge();
+    } else {
+      widget.presentMedium();
+    }
+  } finally {
+    Script.complete();
   }
-  Script.complete();
 }
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    TIMETABLE_URL,
     APP_URL,
     DEFAULT_TITLE,
+    EMBEDDED_ROWS,
+    decodeEmbeddedTimetable,
     toIsoDate,
     formatMinutes12h,
     compactTime,

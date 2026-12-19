@@ -15,7 +15,7 @@
 // the script warns and the file falls back to 2026-only — do NOT ship a
 // Play release with only that file.
 
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -102,6 +102,41 @@ for (const outPath of outPaths) {
   writeFileSync(outPath, payload);
   console.log(`Wrote ${outPath}: ${entries.length} entries, years [${out.yearsIncluded.join(', ')}]`);
 }
+
+// Keep the compact embedded timetable inside public/widgets/PrayerBoardWidget.js in sync
+const widgetScriptPath = join(root, 'public/widgets/PrayerBoardWidget.js');
+if (existsSync(widgetScriptPath)) {
+  const startMarker = '// __EMBEDDED_TIMETABLE_START__';
+  const endMarker = '// __EMBEDDED_TIMETABLE_END__';
+  const src = readFileSync(widgetScriptPath, 'utf8');
+  const startIdx = src.indexOf(startMarker);
+  const endIdx = src.indexOf(endMarker);
+  if (startIdx !== -1 && endIdx !== -1 && endIdx > startIdx) {
+    const compactRows = entries.map((e) => [
+      e.date,
+      e.sunrise.minutes,
+      e.sunset.minutes,
+      e.prayers.fajr.minutes ?? e.prayers.fajr.combinedWith,
+      e.prayers.zuhr.minutes ?? e.prayers.zuhr.combinedWith,
+      e.prayers.asr.minutes ?? e.prayers.asr.combinedWith,
+      e.prayers.maghrib.minutes ?? e.prayers.maghrib.combinedWith,
+      e.prayers.ishaa.minutes ?? e.prayers.ishaa.combinedWith,
+    ]);
+    const lines = compactRows.map((r) => '  ' + JSON.stringify(r) + ',');
+    const block =
+      startMarker +
+      '\nconst EMBEDDED_JUMUAH_MINUTES = ' +
+      JSON.stringify(out.jumuahMinutes) +
+      ';\nconst EMBEDDED_ROWS = [\n' +
+      lines.join('\n') +
+      '\n];\n' +
+      endMarker;
+    const updated = src.slice(0, startIdx) + block + src.slice(endIdx + endMarker.length);
+    writeFileSync(widgetScriptPath, updated);
+    console.log(`Updated embedded timetable in ${widgetScriptPath}: ${compactRows.length} rows`);
+  }
+}
+
 if (!out.yearsIncluded.includes(2027)) {
   console.warn('WARNING: no 2027 table — do not ship a Play release with this file alone.');
 }

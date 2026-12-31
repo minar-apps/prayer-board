@@ -74,7 +74,7 @@ function loadState() {
     // mode that switched it off is reverted. The toggle in Settings
     // ("Gentle Ambient Camera Motion") is still the user's off switch.
     motionEnabled: true,
-    flatView: false,
+    flatView: true, // Simple flat board is the opening view (30 Dec 2026, Musty); dynamic/immersive is opt-in
     wakeLock: false, // 'Keep screen on' — restored on load (see wake-lock block)
     lang: 'en' // 'en' | 'ur' — whole-board language (English / Urdu)
   };
@@ -97,6 +97,10 @@ function loadState() {
     // choice. localStorage is per-origin, so it carries across the
     // preview2/3/4 paths on raw.githack.com.
     if (!parsed.motionExplicit) merged.motionEnabled = true;
+    // Flat-first migration (30 Dec 2026): stored flatView:false from the
+    // old immersive default must not override the new opening view;
+    // only an explicit Flat/Immersive choice counts.
+    if (!parsed.flatExplicit) merged.flatView = true;
     // One-time migration: a table imported with the old "Import 2027
     // JSON" button moves into the managed custom-timetable slot, so the
     // board keeps using it and the import section can show/switch it.
@@ -2549,7 +2553,7 @@ function syncFlatBoardCanvas(barText = null) {
 
 function setFlatView(enabled, { persist = true } = {}) {
   appState.flatView = !!enabled;
-  if (persist) saveState();
+  if (persist) { appState.flatExplicit = true; saveState(); }
   document.body.classList.toggle('flat-view', appState.flatView);
   if (elFlatBoardView) elFlatBoardView.classList.toggle('hidden', !appState.flatView);
   if (elBtnDisplayRoom) elBtnDisplayRoom.classList.toggle('active', !appState.flatView);
@@ -2951,6 +2955,19 @@ renderNearestMosques();
 renderPrayerAlarmToggles();
 applyStaticI18n();
 setFlatView(appState.flatView, { persist: false });
+
+// New Year Tahajjud notice (temporary, 30 Dec 2026 - 1 Jan 2027 Toronto):
+// Tahajjud at Baitul Islam and Baitul Ghaffar, 5:45 am, 1 Jan 2027.
+(function () {
+  var el = document.getElementById('newyear-tahajjud-banner');
+  if (!el) return;
+  try {
+    var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    var by = {}; parts.forEach(function (x) { by[x.type] = x.value; });
+    var today = by.year + '-' + by.month + '-' + by.day;
+    if (today >= '2026-12-30' && today <= '2027-01-01') el.classList.remove('hidden');
+  } catch (e) {}
+})();
 syncRoomBtn();
 updateScrubberLabel();
 tick();
